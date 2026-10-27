@@ -9,6 +9,7 @@ import { useToast } from '../context/ToastContext';
 import PageErrorBanner from '../components/PageErrorBanner';
 import { Badge } from '../components/ui/Badge';
 import { Loader } from '../components/ui/Loader';
+import { PageHeader } from '../components/ui/PageHeader';
 import { Chip } from '../components/ui/Chip';
 import { Dialog } from '../components/ui/Dialog';
 import { AuditDetailDrawer } from '../components/audit/AuditDetailDrawer';
@@ -198,14 +199,11 @@ export default function AuditLogPage() {
   return <div className="relative flex h-screen overflow-hidden bg-background page-transition-enter">
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_86%_0%,rgba(0,232,135,0.09),transparent_32%),radial-gradient(circle_at_12%_100%,rgba(0,196,140,0.06),transparent_28%)]" />
     <Sidebar />
-    <main className="custom-scrollbar relative z-10 min-w-0 flex-1 overflow-y-auto p-4 md:p-6 xl:p-7">
-      <header className="mb-5 flex flex-col justify-between gap-4 xl:flex-row xl:items-end">
-        <div><p className="mb-1 text-[11px] font-black uppercase tracking-[0.2em] text-brand-primary">Superadmin</p><h1 className="text-3xl font-black tracking-tight text-text-primary">Auditoría global</h1><p className="mt-1 text-sm text-text-secondary">Trazabilidad de las acciones administrativas y operativas de toda la plataforma.</p></div>
-        <div className="flex flex-wrap gap-2">
+    <main className="custom-scrollbar relative z-10 min-w-0 flex-1 overflow-y-auto px-4 pb-4 pt-[calc(env(safe-area-inset-top)+4.75rem)] sm:pt-6 md:p-6 xl:p-7">
+      <PageHeader badge="SUPERADMIN" title="Auditoría global" subtitle="Trazabilidad de las acciones administrativas y operativas de toda la plataforma." actions={<>
           <button type="button" onClick={exportLogs} disabled={exporting || loading} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-brand-primary bg-brand-primary/[.07] px-4 text-xs font-bold text-brand-primary transition hover:bg-brand-primary hover:text-black disabled:cursor-not-allowed disabled:opacity-50"><Download size={17} aria-hidden="true" />{exporting ? 'Exportando…' : 'Exportar registro'}</button>
           <button type="button" onClick={() => setRefreshKey((value) => value + 1)} disabled={loading} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-surface px-4 text-xs font-bold text-text-primary transition hover:border-brand-primary disabled:cursor-not-allowed disabled:opacity-50"><RefreshCw size={17} className={loading ? 'animate-spin' : ''} aria-hidden="true" />{loading ? 'Actualizando…' : 'Actualizar'}</button>
-        </div>
-      </header>
+      </>} />
 
       <PageErrorBanner message={error} onRetry={() => setRefreshKey((value) => value + 1)} />
 

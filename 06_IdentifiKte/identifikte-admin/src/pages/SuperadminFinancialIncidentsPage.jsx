@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { Sidebar } from '../components/layout/Sidebar';
 import api from '../services/api';
+import { PageHeader } from '../components/ui/PageHeader';
 
 const labels = { open: 'Abierto', in_review: 'En revisión', waiting_reply: 'Esperando respuesta', referred_provider: 'Derivado al proveedor', resolved: 'Resuelto', closed: 'Cerrado' };
 const categoryLabels = { payment_missing: 'El pago no aparece', ticket_missing: 'Falta la entrada', funds_unavailable: 'Dinero no disponible', amount_mismatch: 'Importe diferente', refund: 'Consulta sobre una devolución', duplicate_charge: 'Posible cobro duplicado', other: 'Consulta general' };
@@ -65,14 +66,7 @@ export default function SuperadminFinancialIncidentsPage() {
     <Sidebar className="z-10" />
     <main className="min-w-0 flex-1 overflow-y-auto p-4 pt-[calc(env(safe-area-inset-top)+4.75rem)] sm:p-6 sm:pt-6 md:p-8">
       <div className="mx-auto max-w-7xl">
-        <header className="mb-6 flex flex-wrap items-end justify-between gap-3 border-b border-border-subtle pb-5">
-          <div>
-            <p className="text-sm font-semibold text-brand-primary">Superadmin · Finanzas</p>
-            <h1 className="mt-1 text-3xl font-bold text-text-primary">Incidencias financieras</h1>
-            <p className="mt-2 max-w-2xl text-sm text-text-secondary">Casos de soporte de todas las organizaciones e incidencias técnicas de conciliación. Esta bandeja es global; cada organización solo ve sus propios casos.</p>
-          </div>
-          <button type="button" onClick={() => void load()} disabled={loading} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-semibold text-text-primary"><RefreshCw size={15} className={loading ? 'animate-spin' : ''} />Actualizar</button>
-        </header>
+        <PageHeader badge="SUPERADMIN · FINANZAS" title="Incidencias financieras" subtitle="Casos de soporte de todas las organizaciones e incidencias técnicas de conciliación. Esta bandeja es global; cada organización solo ve sus propios casos." actions={<button type="button" onClick={() => void load()} disabled={loading} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border bg-surface px-3 text-sm font-semibold text-text-primary transition hover:border-brand-primary/40 disabled:opacity-50"><RefreshCw size={15} className={loading ? 'animate-spin' : ''} />Actualizar</button>} />
 
         {error && <p role="alert" className="mb-4 border-l-2 border-danger bg-danger/10 p-3 text-sm text-danger">{error}</p>}
 

@@ -7,6 +7,7 @@ import { Sidebar } from '../components/layout/Sidebar';
 import { Button } from '../components/ui/Button';
 import { Dialog } from '../components/ui/Dialog';
 import { PageLoader } from '../components/ui/PageLoader';
+import { PageHeader } from '../components/ui/PageHeader';
 import EmergencyControlsSection from '../components/settings/EmergencyControlsSection';
 import PageErrorBanner from '../components/PageErrorBanner';
 import { useToast } from '../context/ToastContext';
@@ -154,14 +155,11 @@ export default function SaaSSuperAdminConfigurationPage() {
   return (
     <div className="flex min-h-screen bg-background">
       <Sidebar />
-      <main className="relative min-w-0 flex-1 overflow-y-auto">
+      <main className="relative min-w-0 flex-1 overflow-y-auto pt-[calc(env(safe-area-inset-top)+4.75rem)] sm:pt-6">
         <div className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-[radial-gradient(circle_at_78%_0%,rgba(0,232,135,.075),transparent_48%)]" />
         <div className="relative w-full px-5 py-6 md:px-8 md:py-8 xl:px-10">
           {error && <PageErrorBanner title="Configuración" message={error} />}
-          <header className="mb-7 flex flex-wrap items-end justify-between gap-5 border-b border-border-subtle pb-6">
-            <div><p className="text-xs font-bold tracking-[.2em] text-brand-primary">SUPERADMIN</p><h1 className="mt-2 text-3xl font-bold tracking-tight text-text-primary md:text-4xl">Configuración de IdentifiKte</h1><p className="mt-2 text-sm text-text-secondary md:text-base">Servicios centrales, políticas globales y controles de toda la plataforma.</p></div>
-            <div className="flex items-center gap-3 rounded-xl border border-border-subtle bg-surface/60 px-4 py-3 text-sm text-text-secondary"><Activity size={18} className="text-brand-primary" aria-hidden="true" />Los cambios sensibles quedan auditados</div>
-          </header>
+          <PageHeader badge="SUPERADMIN · GOBIERNO" title="Configuración de IdentifiKte" subtitle="Servicios centrales, políticas globales y controles de toda la plataforma." actions={<div className="flex items-center gap-3 rounded-xl border border-border-subtle bg-surface/60 px-4 py-3 text-sm text-text-secondary"><Activity size={18} className="text-brand-primary" aria-hidden="true" />Los cambios sensibles quedan auditados</div>} />
 
           <section aria-labelledby="configuration-sections">
             <div className="mb-4 flex items-end justify-between gap-4"><div><h2 id="configuration-sections" className="text-xl font-bold text-text-primary">Controles de plataforma</h2><p className="mt-1 text-sm text-text-secondary">Elegí una sección para revisar su estado y modificarla.</p></div><p className="hidden text-xs font-semibold uppercase tracking-[.16em] text-text-muted md:block">6 áreas globales</p></div>

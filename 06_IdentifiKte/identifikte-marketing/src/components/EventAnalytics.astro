@@ -16,7 +16,7 @@ const benefits = [
         {benefits.map(benefit => <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={benefit.path}/></svg><div><h3>{benefit.title}</h3><p>{benefit.text}</p></div></li>)}
       </ul>
     </div>
-    <figure class="analytics-visual"><Image src={eventReplay} alt="Replay operativo ilustrativo: mapa del predio, asistencia, ingresos, incidentes y línea de tiempo de un evento." widths={[768,1080,eventReplay.width]} sizes="(max-width: 850px) 94vw, 68vw" format="webp" quality={95} loading="lazy" decoding="async" /></figure>
+    <figure class="analytics-visual"><Image src={eventReplay} alt="Ilustración conceptual de un reporte operativo; cantidades, importes, incidentes y horarios son datos de ejemplo." widths={[768,1080,eventReplay.width]} sizes="(max-width: 850px) 94vw, 68vw" format="webp" quality={95} loading="lazy" decoding="async" /><figcaption class="illustration-note">Vista conceptual · los importes, cantidades y estados son datos de ejemplo.</figcaption></figure>
   </div>
 </section>
 <style>

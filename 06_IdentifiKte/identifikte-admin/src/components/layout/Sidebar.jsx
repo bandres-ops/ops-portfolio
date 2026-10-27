@@ -19,6 +19,7 @@ import {
   Bell,
   LifeBuoy,
   ArrowUpRight,
+  History,
 } from 'lucide-react';
 import {
   canUseEventSection,
@@ -29,18 +30,21 @@ import { buildEventNavigation, buildOrganizationNavigation, eventContextStatusLa
 import { getEventTemporalStatusLabel } from '../../utils/eventCompletion';
 
 const superadminNav = [
+  { type: 'section', label: 'Plataforma' },
   { to: '/superadmin/saas', label: 'Panel SaaS', icon: LayoutDashboard },
   { to: '/superadmin/organizations', label: 'Organizaciones', icon: Building2 },
   { to: '/superadmin/events', label: 'Todos los eventos', icon: Calendar },
+  { type: 'section', label: 'Control y análisis' },
   { to: '/superadmin/users', label: 'Administradores', icon: UserCog },
   { to: '/superadmin/reports', label: 'Reportes', icon: BarChart3 },
   { to: '/superadmin/finance/incidents', label: 'Incidencias financieras', icon: CreditCard },
+  { type: 'section', label: 'Gobierno' },
   { to: '/superadmin/audit', label: 'Auditoría', icon: History },
   { to: '/superadmin/configuration', label: 'Configuración', icon: Settings },
 ];
 
 const saasOwnerNav = [
-  { to: '/superadmin/configuration', label: 'ConfiguraciÃ³n', icon: Settings },
+  { to: '/superadmin/configuration', label: 'Configuración', icon: Settings },
 ];
 
 const EVENT_CONTEXT_CACHE_TTL = 30_000;
@@ -169,6 +173,7 @@ export const Sidebar = ({ eventId, className = '' }) => {
   };
 
   const orgName = user?.organizationName || user?.organization?.name || user?.fullName || 'Workspace';
+  const isSuperadmin = user?.accessScope === 'superadmin';
 
   return (
     <>
@@ -192,7 +197,7 @@ export const Sidebar = ({ eventId, className = '' }) => {
         />
       )}
 
-      <aside data-app-sidebar="true" className={`fixed inset-y-0 left-0 z-[70] flex h-[100dvh] flex-col self-start border-r border-white/[0.09] bg-[radial-gradient(ellipse_at_12%_2%,rgba(24,119,96,0.24),transparent_34%),linear-gradient(180deg,#10191a_0%,#0b1113_54%,#090d0f_100%)] shadow-2xl transition-[transform,width] duration-200 md:sticky md:top-0 md:translate-x-0 md:shadow-none ${isMobileOpen ? 'translate-x-0' : '-translate-x-full'} ${isCollapsed ? 'w-[88px]' : 'w-[264px]'} ${className}`}>
+      <aside data-app-sidebar="true" className={`fixed inset-y-0 left-0 z-[70] flex h-[100dvh] flex-col self-start border-r border-white/[0.09] ${isSuperadmin ? 'bg-[#0d1212]' : 'bg-[radial-gradient(ellipse_at_12%_2%,rgba(24,119,96,0.24),transparent_34%),linear-gradient(180deg,#10191a_0%,#0b1113_54%,#090d0f_100%)]'} shadow-2xl transition-[transform,width] duration-200 md:sticky md:top-0 md:translate-x-0 md:shadow-none ${isMobileOpen ? 'translate-x-0' : '-translate-x-full'} ${isCollapsed ? 'w-[88px]' : 'w-[264px]'} ${className}`}>
         
         {/* Mobile Close */}
         <button
@@ -225,7 +230,7 @@ export const Sidebar = ({ eventId, className = '' }) => {
         </div>
 
         {/* ── Workspace / User ── */}
-        <div className={`${isCollapsed ? 'mx-auto mb-5 flex h-12 w-12 justify-center rounded-2xl border border-brand-primary/20 bg-brand-primary/[.055] p-1' : 'mx-4 mb-4 flex items-center gap-3 rounded-xl border border-white/[0.1] bg-black/10 p-3'} transition`} title={isCollapsed ? `${orgName} · ${user?.fullName || user?.role || user?.accessScope}` : undefined}>
+        <div className={`${isCollapsed ? 'mx-auto mb-5 flex h-12 w-12 justify-center rounded-2xl border border-brand-primary/20 bg-brand-primary/[.055] p-1' : `mx-4 mb-4 flex items-center gap-3 rounded-xl border p-3 ${isSuperadmin ? 'border-white/[0.08] bg-white/[0.025]' : 'border-white/[0.1] bg-black/10'}`} transition`} title={isCollapsed ? `${orgName} · ${user?.fullName || user?.role || user?.accessScope}` : undefined}>
           {branding?.logo_url && !imgError ? (
             <img src={branding.logo_url} alt="Org" className="h-10 w-10 shrink-0 rounded-xl border border-white/10 object-cover" onError={() => setImgError(true)} />
           ) : (
@@ -244,12 +249,12 @@ export const Sidebar = ({ eventId, className = '' }) => {
         {eventId && <EventSidebarContext eventId={eventId} user={user} isCollapsed={isCollapsed} />}
 
         {/* ── Navigation ── */}
-        <nav className={`flex-1 overflow-y-auto ${isCollapsed ? 'px-4 py-1' : 'px-4 py-1'}`}>
-          {!isCollapsed && <p className="mb-2 px-2 text-[10px] font-bold tracking-[0.13em] text-text-muted">NAVEGACIÓN</p>}
+        <nav aria-label={isSuperadmin ? 'Administración de plataforma' : 'Navegación principal'} className="flex-1 overflow-y-auto px-4 py-1">
+          {!isCollapsed && !isSuperadmin && <p className="mb-2 px-2 text-[10px] font-bold tracking-[0.13em] text-text-muted">NAVEGACIÓN</p>}
           <div className="space-y-1">
             {nav.map((item) => {
               if (item.type === 'section') {
-                return !isCollapsed ? <div key={`section-${item.label}`} className="mb-1 mt-4 border-t border-white/[0.06] px-3 pt-3 text-[9px] font-bold uppercase tracking-[0.16em] text-text-muted first:mt-0 first:border-0 first:pt-1">{item.label}</div> : null;
+                return !isCollapsed ? <div key={`section-${item.label}`} aria-hidden="true" className="mb-1 mt-5 border-t border-white/[0.075] px-3 pt-3 text-[9px] font-bold uppercase tracking-[0.16em] text-text-muted first:mt-0 first:border-0 first:pt-1">{item.label}</div> : null;
               }
 
               const { to, label, icon: Icon, premium } = item;
@@ -262,9 +267,9 @@ export const Sidebar = ({ eventId, className = '' }) => {
                 end={!to.endsWith('/operations')}
                 title={isCollapsed ? label : undefined}
                 className={({ isActive }) =>
-                  `group relative flex min-h-11 items-center gap-3 rounded-xl text-[13px] font-medium transition-[background-color,color] duration-150 outline-none ${
+                  `group relative flex min-h-11 items-center gap-3 rounded-xl text-[13px] font-medium transition-[background-color,color] duration-150 outline-none focus-visible:ring-2 focus-visible:ring-brand-primary/80 ${
                     resolveActive(isActive)
-                      ? 'bg-[linear-gradient(90deg,rgba(0,232,135,0.18),rgba(0,232,135,0.06))] text-white shadow-[inset_0_0_0_1px_rgba(37,230,179,0.10)]'
+                      ? (isSuperadmin ? 'bg-brand-primary/[0.12] text-white shadow-[inset_2px_0_0_0_#22b982]' : 'bg-[linear-gradient(90deg,rgba(0,232,135,0.18),rgba(0,232,135,0.06))] text-white shadow-[inset_0_0_0_1px_rgba(37,230,179,0.10)]')
                       : 'text-text-secondary hover:bg-white/[0.045] hover:text-white'
                   } ${isCollapsed ? 'h-12 w-12 justify-center p-0' : 'px-3 py-2.5'}`
                 }

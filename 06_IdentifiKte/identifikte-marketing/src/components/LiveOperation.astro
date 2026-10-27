@@ -13,6 +13,7 @@ const metrics = [
     <div class="live-copy">
       <h2 id="live-operation-title">CUANDO<br />EMPIEZA EL<br />EVENTO,<br /><span>EMPIEZA EL<br />CONTROL.</span></h2>
       <p class="live-description">Un centro operativo para coordinar personas, lugares y decisiones en tiempo real.</p>
+      <p class="live-data-note">Las cifras, nombres y estados de esta ilustración son ejemplos gráficos; no corresponden a eventos reales.</p>
       <dl class="live-metrics" aria-label="Ejemplo de métricas operativas">
         {metrics.map(metric => <div>
           <dt><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={metric.path}/></svg><span>{metric.label}</span></dt>
@@ -21,20 +22,23 @@ const metrics = [
       </dl>
     </div>
     <figure class="live-map">
-      <Image src={map} alt="Mapa ilustrativo de un evento con staff, checkpoints, acceso VIP, ruta principal, una incidencia médica y un vehículo en seguimiento." widths={[768,1080,map.width]} sizes="(max-width: 800px) 96vw, 65vw" quality={95} format="webp" loading="lazy" decoding="async" />
+      <Image src={map} alt="Ilustración conceptual de un mapa operativo con equipo, checkpoints y ruta; nombres, incidentes y ubicaciones son ejemplos." widths={[768,1080,map.width]} sizes="(max-width: 800px) 96vw, 65vw" quality={95} format="webp" loading="lazy" decoding="async" />
+      <figcaption class="illustration-note">Ilustración conceptual · las cifras y ubicaciones son ejemplos.</figcaption>
     </figure>
   </div>
 </section>
 <style>
-  .live-operation { background:#050809; padding:64px 0; font-family:Arial,Helvetica,sans-serif; overflow:hidden; }
+  .live-operation { background:#050809; padding:64px 0; font-family:inherit; overflow:hidden; }
   .live-shell { width:90%; max-width:1600px; margin-inline:auto; display:grid; grid-template-columns:40% 60%; align-items:center; }
   .live-copy { position:relative; z-index:1; }
   .live-eyebrow { font-size:12px; letter-spacing:.17em; font-weight:700; color:#00c88b; margin-bottom:24px; }
   h2 { font-size:clamp(42px,4.55vw,76px); font-weight:400; line-height:.99; letter-spacing:-.045em; color:#f5f5f5; text-wrap:initial; }
   h2 span { color:#00bc83; }
   .live-description { max-width:390px; margin-top:28px; font-size:18px; line-height:1.65; color:#b1b5b9; }
+  .live-data-note { max-width:390px; margin-top:12px; color:#9eaaa2; font-size:11px; line-height:1.5; }
   .live-map { width:112%; margin:0 0 0 -5%; min-width:0; background:transparent; border:0; }
   .live-map img { display:block; width:100%; height:auto; object-fit:contain; }
+  .live-map figcaption { padding-left:5%; }
   .live-metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:0; margin:32px 0 0; }
   .live-metrics > div { position:relative; display:flex; flex-direction:column; padding:0 14px; border-left:1px solid #252c2c; }
   .live-metrics > div:first-child { padding-left:0; border:0; }

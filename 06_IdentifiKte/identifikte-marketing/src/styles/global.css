@@ -36,6 +36,7 @@ h2 span { color: var(--muted); }
 .status-dot { width: 7px; height: 7px; background: var(--green); border-radius: 50%; }
 .muted, .caption, .demo-disclaimer { color: var(--muted); }
 .caption, .demo-disclaimer { font-size: 12px; }
+.illustration-note { display: block; margin-top: 10px; color: var(--muted); font-size: 11px; line-height: 1.5; }
 .button { display: inline-flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 54px; padding: 14px 23px; border: 1px solid transparent; border-radius: 3px; text-decoration: none; font-size: 14px; font-weight: 700; line-height: 1.4; transition: background .16s, color .16s; }
 .button span { font-size: 22px; line-height: 1; }
 .button-green { background: var(--green); color: #071c12; }

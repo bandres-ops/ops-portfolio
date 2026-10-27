@@ -54,6 +54,32 @@ test('FAQ schema matches the nine visible FAQ items', async () => {
   faq.mainEntity.forEach(q => { assert.ok(html.includes(q.name)); assert.ok(html.includes(q.acceptedAnswer.text)); });
 });
 
+test('Home hero labels the illustration and contains no invented live metrics', async () => {
+  const html = await read('index.html');
+  const hero = html.match(/<section class="public-hero"[\s\S]*?<\/section>/)?.[0];
+  assert.ok(hero, 'public hero is rendered');
+  assert.match(hero, /Escena ilustrativa/);
+  for (const inventedClaim of ['EN VIVO', 'ENTRADAS HOY', '1.248', '93%', 'INCIDENCIAS']) {
+    assert.ok(!hero.includes(inventedClaim), `hero excludes ${inventedClaim}`);
+  }
+  assert.match(hero, /href="#planes"/);
+  assert.match(hero, /href="#como-funciona"/);
+});
+
+test('Home mounts the existing demo contact form and privacy link', async () => {
+  const html = await read('index.html');
+  assert.match(html, /id="contacto"/);
+  assert.match(html, /title="Formulario de solicitud de demo de Identifikte"/);
+  assert.match(html, /href="\/privacidad"/);
+});
+
+test('Product mockups are disclosed as conceptual examples', async () => {
+  const html = await read('index.html');
+  assert.ok((html.match(/class="illustration-note"/g) || []).length >= 7);
+  assert.match(html, /datos de ejemplo, no de eventos reales/);
+  assert.match(html, /no es una captura de una aplicación publicada/);
+});
+
 test('Sitemap excludes utility pages and robots advertises it', async () => {
   const sitemap = await read('sitemap.xml');
   assert.doesNotMatch(sitemap, /gracias|404|design-system/);

@@ -357,7 +357,7 @@ export default function SaaSSuperAdminPage({ view = 'dashboard' }) {
   return (
     <div className="flex h-screen bg-background relative page-transition-enter overflow-hidden">
       <Sidebar />
-      <main className="relative z-10 flex min-w-0 flex-1 flex-col overflow-y-auto p-4 custom-scrollbar md:p-7 lg:p-8">
+      <main className="relative z-10 flex min-w-0 flex-1 flex-col overflow-y-auto px-4 pb-4 pt-[calc(env(safe-area-inset-top)+4.75rem)] custom-scrollbar sm:pt-6 md:p-7 lg:p-8">
         <PageHeader
           badge={organizationsOnly ? 'SUPERADMIN' : undefined}
           title={organizationsOnly ? 'Organizaciones' : 'Centro de control'}

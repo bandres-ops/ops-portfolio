@@ -26,6 +26,7 @@ import { PageLoader } from '../components/ui/PageLoader';
 import { ReportSelect } from '../components/ui/ReportSelect';
 import ConfirmDialog from '../components/staff/ConfirmDialog';
 import { StatStrip } from '../components/ui/StatStrip';
+import { PageHeader } from '../components/ui/PageHeader';
 import { getOrganizationDashboardMetrics, formatDashboardRevenue } from '../utils/organizationDashboard';
 
 const STATUS_META = {
@@ -273,17 +274,7 @@ export default function SuperAdminPage() {
       <Sidebar />
       <main className="relative z-10 min-w-0 flex-1 overflow-y-auto p-4 pt-[calc(env(safe-area-inset-top)+4.75rem)] sm:p-6 sm:pt-6 md:p-8">
         <div className="w-full">
-          <header className="mb-8 flex flex-col gap-5 border-b border-border-subtle pb-6 sm:flex-row sm:items-start sm:justify-between">
-            <div>
-              <h1 className="text-3xl font-bold tracking-[-0.035em] text-text-primary sm:text-4xl">Mis eventos</h1>
-              <p className="mt-1.5 text-base text-text-secondary sm:text-lg">Gestioná tus eventos y entrá a cada operación.</p>
-            </div>
-            <div className="flex items-center self-end sm:self-auto">
-              <Button variant="primary" leftIcon={<Plus size={18} aria-hidden="true" />} onClick={() => setIsCreateOpen(true)} data-tour="step-4">
-                Crear evento
-              </Button>
-            </div>
-          </header>
+          <PageHeader badge="SUPERADMIN · PLATAFORMA" title="Eventos de la plataforma" subtitle="Consultá la actividad de los eventos y entrá a cada operación." actions={<Button variant="primary" leftIcon={<Plus size={18} aria-hidden="true" />} onClick={() => setIsCreateOpen(true)} data-tour="step-4">Crear evento</Button>} />
 
           <PageErrorBanner message={pageError} onRetry={loadData} />
 

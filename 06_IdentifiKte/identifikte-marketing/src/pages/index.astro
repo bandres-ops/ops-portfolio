@@ -14,6 +14,7 @@ import PricingPlans from '../components/PricingPlans.astro';
 import ParticipantExperience from '../components/ParticipantExperience.astro';
 import EventTypes from '../components/EventTypes.astro';
 import ClearFaq from '../components/ClearFaq.astro';
+import Contact from '../components/Contact.astro';
 import { faqs, demoUrl } from '../data/site';
 ---
 <Layout title="Eventos, accesos y operación en un mismo lugar" description="Registrá asistentes, vendé entradas y acreditá con QR. Coordiná staff, incidencias y operación en vivo con Identifikte. Conocé los planes y solicitá una demo.">
@@ -39,20 +40,28 @@ import { faqs, demoUrl } from '../data/site';
     <PricingPlans />
     <ParticipantExperience />
 
+    <Contact />
     <ClearFaq />
   </main>
   <Footer />
   <div class="mobile-cta"><a class="button button-green" href={demoUrl} data-analytics="mobile_demo_cta">Solicitar demo <span aria-hidden="true">↗</span></a></div>
 
 </Layout>
-<style>
-  /* One edge-to-edge divider per landing section. */
-  :global(#contenido > section) {
-    background: #050809;
-    border-top: 0;
-    border-bottom: 1px solid #2c3731;
+<script>
+  const contact = document.querySelector('#contacto');
+  if (contact && 'IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(([entry]) => {
+      document.body.classList.toggle('contact-visible', entry.isIntersecting);
+    }, { threshold: 0.08 });
+    observer.observe(contact);
   }
-  :global(#contenido > section:nth-of-type(odd)) {
-    background: #0b100e;
+</script>
+<style>
+  /* Keep each section's own semantic surface, with a consistent divider. */
+  :global(#contenido > section) {
+    border-bottom-color: #2c3731;
+  }
+  @media (max-width: 800px) {
+    :global(body.contact-visible .mobile-cta) { display: none; }
   }
 </style>

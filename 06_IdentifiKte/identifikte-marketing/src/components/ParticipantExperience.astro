@@ -17,12 +17,13 @@ const cards = [
     <div class="participant-column">{cards.slice(0,3).map(card=><article><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={card.icon}/></svg><div><h3>{card.title}</h3><p>{card.text}</p></div></article>)}</div>
     <figure class="participant-phone" aria-label="Vista previa de la futura aplicación del participante">
       <svg viewBox="756 270 322 575" role="img" aria-label="Vista previa de la aplicación: entrada VIP, agenda, mapa del evento, pagos y notificaciones."><defs><clipPath id="participant-phone-clip"><rect x="756" y="270" width="322" height="575" rx="42"/></clipPath></defs><image href={phone.src} width={source.width} height={source.height} clip-path="url(#participant-phone-clip)" /></svg>
+      <figcaption class="illustration-note">Concepto visual; no es una captura de una aplicación publicada.</figcaption>
     </figure>
     <div class="participant-column">{cards.slice(3).map(card=><article><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={card.icon}/></svg><div><h3>{card.title}</h3><p>{card.text}</p></div></article>)}</div>
   </div>
 </section>
 <style>
- .participant-section { padding:48px 0 64px; background:#050b0e; font-family:Arial,Helvetica,sans-serif; }
+ .participant-section { padding:48px 0 64px; background:#050b0e; font-family:inherit; }
  .participant-heading { text-align:center; width:92%; margin:0 auto 30px; }
  .participant-eyebrow { color:#00c990; font-size:13px; letter-spacing:.35em; margin-bottom:16px; }
  h2 { color:#f4f5f5; font-size:clamp(34px,3.6vw,62px); font-weight:400; letter-spacing:-.035em; line-height:1; text-wrap:initial; }

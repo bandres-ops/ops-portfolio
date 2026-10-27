@@ -2,110 +2,90 @@
 import { Image } from 'astro:assets';
 import photo from '../assets/hero-access.png';
 ---
-<section class="photo-hero" aria-labelledby="hero-title">
-  <div class="photo-layout">
-    <div class="photo-copy">
-      <p class="photo-eyebrow"><i aria-hidden="true"></i>PLATAFORMA OPERATIVA PARA EVENTOS</p>
-      <h1 id="hero-title">TODO TU<br />EVENTO.<br /><span>BAJO<br />CONTROL.</span></h1>
-      <p class="photo-description">Creá, vendé, acreditá y operá tu evento desde un mismo sistema. Empezá simple. Crecé cuando tu operación lo necesite.</p>
-      <div class="photo-actions">
-        <a class="photo-primary" href="#planes" data-analytics="view_plans">EMPEZAR SIN MENSUALIDAD <span aria-hidden="true">→</span></a>
-        <a class="photo-secondary" href="#como-funciona">VER CÓMO FUNCIONA <span aria-hidden="true">▶</span></a>
+<section class="public-hero" aria-labelledby="hero-title">
+  <div class="shell public-hero-layout">
+    <div class="public-hero-copy">
+      <p class="eyebrow"><span class="status-dot" aria-hidden="true"></span>Una plataforma para organizar eventos</p>
+      <h1 id="hero-title">La operación de tu evento, <span>conectada de principio a fin.</span></h1>
+      <p class="public-hero-description">Gestioná inscripciones, entradas, acreditación y equipos desde un mismo lugar. Una experiencia clara para quienes organizan y para quienes participan.</p>
+      <div class="actions public-hero-actions">
+        <a class="button button-green" href="#planes" data-analytics="view_plans">Conocer los planes <span aria-hidden="true">↘</span></a>
+        <a class="button button-outline" href="#como-funciona">Cómo funciona <span aria-hidden="true">→</span></a>
       </div>
+      <p class="public-hero-note">Para organizaciones, productoras y equipos de eventos.</p>
     </div>
-    <figure class="photo-dashboard" aria-label="Control de accesos; cifras ilustrativas">
-      <div class="photo-scene">
-        <Image src={photo} alt="Una integrante del staff escanea el QR que un asistente muestra en su teléfono." widths={[768, 1080, photo.width]} sizes="(max-width: 800px) 94vw, 60vw" format="webp" quality={95} loading="eager" fetchpriority="high" class="access-photo" />
-        <div class="live-label"><i aria-hidden="true"></i>EN VIVO</div>
-        <div class="photo-metrics">
-          <div class="photo-metric"><span>ENTRADAS HOY</span><strong>1.248</strong><svg viewBox="0 0 110 35" aria-hidden="true"><path d="M2 30 15 19 25 24 38 10 51 20 63 12 76 19 90 4 101 9 108 3" fill="none" stroke="#00c38b" stroke-width="1.5"/><g fill="#00c38b"><circle cx="15" cy="19" r="2"/><circle cx="38" cy="10" r="2"/><circle cx="90" cy="4" r="2"/></g></svg></div>
-          <div class="photo-metric"><span>ASISTENCIA</span><div class="attendance"><strong>93%</strong><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="14" fill="none" stroke="#154536" stroke-width="3"/><circle cx="18" cy="18" r="14" fill="none" stroke="#00c38b" stroke-width="3" stroke-dasharray="82 88" transform="rotate(-90 18 18)"/></svg></div></div>
-          <div class="photo-metric"><span>INCIDENCIAS</span><strong>3</strong><p><em>↓ 25%</em> vs ayer</p></div>
-        </div>
-        <div class="checkin"><span>CHECK-IN</span><strong>Puerta Sur</strong><p><i aria-hidden="true"></i>En línea</p></div>
+
+    <figure class="public-hero-visual">
+      <div class="public-hero-image">
+        <Image src={photo} alt="Escena ilustrativa de acreditación: una integrante del equipo valida el código QR que presenta una persona asistente." widths={[640, 900, photo.width]} sizes="(max-width: 800px) 100vw, (max-width: 1440px) 52vw, 720px" format="webp" quality={88} loading="eager" fetchpriority="high" class="access-photo" />
+        <div class="scene-label"><span class="scene-mark" aria-hidden="true"></span>Inscripción <span aria-hidden="true">/</span> acceso <span aria-hidden="true">/</span> operación</div>
       </div>
+      <figcaption>Escena ilustrativa. La imagen representa un momento de acceso; no muestra datos de un evento real.</figcaption>
     </figure>
+  </div>
+  <div class="shell public-hero-footer" aria-label="Áreas que conecta la plataforma">
+    <span>Un mismo evento</span>
+    <div><span>Inscripciones</span><i aria-hidden="true"></i><span>Acreditación</span><i aria-hidden="true"></i><span>Operación</span></div>
   </div>
 </section>
 <style>
-  .photo-hero { background-color:#050809; background-image:linear-gradient(#ffffff02 1px,transparent 1px),linear-gradient(90deg,#ffffff02 1px,transparent 1px);background-size:32px 32px;padding:64px 0 62px;border-bottom:1px solid #192020;font-family:Arial,Helvetica,sans-serif; }
-  .photo-layout { width:calc(100% - 8.4%);max-width:1600px;margin:auto;display:grid;grid-template-columns:minmax(0,.72fr) minmax(0,1.08fr);gap:5.8%;align-items:start; }
-  .photo-copy { padding-top:17px; }
-  .photo-eyebrow { display:flex;align-items:center;gap:10px;color:#00c38b;font-size:12px;font-weight:600;letter-spacing:1.7px;margin-bottom:30px; }
-  .photo-eyebrow i,.live-label i,.checkin i { display:inline-block;width:8px;height:8px;border-radius:50%;background:#00c38b;flex-shrink:0; }
-  .photo-eyebrow i { width:6px;height:6px;box-shadow:0 0 0 4px #00c38b18; }
-  .photo-copy h1 { font-family:Arial,Helvetica,sans-serif;font-weight:400;font-size:clamp(62px,6.6vw,112px);line-height:.90;letter-spacing:-.055em;text-wrap:initial;color:#f5f5f4;margin:0; }
-  .photo-copy h1 span { color:#00b582; }
-  .photo-description { max-width:485px;font-size:18px;line-height:1.48;color:#a8adae;margin-top:34px; }
-  .photo-actions { display:flex;align-items:center;gap:32px;margin-top:32px; }
-  .photo-primary { min-height:58px;display:inline-flex;align-items:center;justify-content:space-between;gap:25px;white-space:nowrap;border-radius:6px;background:#00b582;color:#001e14;text-decoration:none;padding:17px 28px;font-size:13px;font-weight:700;letter-spacing:.55px; }
-  .photo-primary:hover { background:#15c795; }
-  .photo-primary span { color:white;font-size:22px;line-height:1; }
-  .photo-secondary { white-space:nowrap;display:inline-flex;align-items:center;gap:16px;min-height:40px;border-bottom:1px solid #4b5151;text-decoration:none;font-size:12px;letter-spacing:1.2px;font-weight:600;color:#eee; }
-  .photo-secondary:hover { color:#00c38b; }
-  .photo-dashboard { margin:0;border:1px solid #414747;border-radius:9px;overflow:hidden;background:#06090a; }
-  .photo-scene { position:relative;aspect-ratio:1.22;min-height:440px;overflow:hidden; }
-  .photo-scene :global(.access-photo) { width:100%;height:100%;object-fit:cover;object-position:center; }
-  .live-label { position:absolute;top:2.5%;left:2.2%;display:flex;gap:12px;align-items:center;border:1px solid #363d3d;border-radius:7px;padding:11px 18px;background:#080d0dd9;font-size:12px;letter-spacing:1px; }
-  .photo-metrics { position:absolute;bottom:12%;left:2.2%;display:grid;gap:13px;width:15%;min-width:105px; }
-  .photo-metric { border:1px solid #383e3e;border-radius:8px;background:#070b0be8;padding:13px; }
-  .photo-metric > span,.checkin > span { display:block;color:#a2a8a8;font-size:10px;letter-spacing:1px; }
-  .photo-metric strong { display:block;font-size:25px;line-height:1.15;margin-top:10px;font-weight:600; }
-  .photo-metric > svg { width:100%;margin-top:9px; }
-  .attendance { display:flex;align-items:center;justify-content:space-between;gap:8px; }
-  .attendance svg { width:30px;margin-top:8px; }
-  .photo-metric p { font-size:12px;color:#afb7b6;margin-top:9px;white-space:nowrap; }
-  .photo-metric em { color:#00c38b;font-style:normal; }
-  .checkin { position:absolute;bottom:1.7%;right:5.6%;background:#070b0be8;border:1px solid #424949;border-radius:9px;padding:15px 18px;min-width:165px; }
-  .checkin strong { font-size:23px;display:block;margin-top:4px;font-weight:600; }
-  .checkin p { color:#00c38b;display:flex;align-items:center;gap:9px;margin-top:7px;font-size:14px; }
-  @media(max-width:1250px) {
-    .photo-layout { gap:5%;grid-template-columns:minmax(0,.78fr) minmax(0,1.05fr); }
-    .photo-copy h1 { font-size:6.6vw; }
-    .photo-eyebrow { font-size:10px;letter-spacing:1px; }
-    .photo-description { font-size:16px; }
-    .photo-actions { gap:18px;flex-wrap:wrap; }
-    .photo-primary { padding:14px 18px;min-height:50px;font-size:11px; }
-    .photo-secondary { font-size:10px; }
-    .photo-metrics { gap:9px;min-width:95px; }
-    .photo-metric { padding:10px; }
-    .photo-metric strong { font-size:21px; }
-    .photo-metric > span { font-size:8px; }
-    .photo-metric p { font-size:10px; }
-    .checkin { min-width:130px;padding:11px 14px; }
-    .checkin strong { font-size:20px; }
+  .public-hero {
+    position: relative;
+    overflow: hidden;
+    padding: clamp(48px, 7vw, 94px) 0 0;
+    background: radial-gradient(ellipse at 88% 8%, #143e302b 0, transparent 34%), var(--bg);
   }
-  @media(max-width:800px) {
-    .photo-hero { padding:35px 0 42px; }
-    .photo-layout { width:calc(100% - 40px);grid-template-columns:1fr;gap:32px; }
-    .photo-copy { padding:0; }
-    .photo-copy h1 { font-size:clamp(64px,12vw,96px);line-height:.93; }
-    .photo-eyebrow { margin-bottom:26px;font-size:10px; }
-    .photo-description { margin-top:26px;max-width:480px; }
-    .photo-actions { margin-top:25px;gap:18px; }
-    .photo-scene { aspect-ratio:1.15;min-height:380px; }
-    .photo-scene :global(.access-photo) { object-position:center; }
-    .photo-metrics { bottom:8%;min-width:90px;width:25%;gap:7px; }
-    .photo-metric { padding:8px; }
-    .photo-metric strong { font-size:19px;margin-top:5px; }
-    .photo-metric > span { font-size:8px;letter-spacing:.5px; }
-    .photo-metric > svg { margin-top:5px;max-height:28px; }
-    .attendance svg { width:23px; }
-    .live-label { padding:8px 10px;font-size:10px; }
-    .checkin { right:3%;bottom:3%;min-width:112px;padding:9px 11px; }
-    .checkin strong { font-size:18px; }
-    .checkin p { font-size:12px; }
+  .public-hero-layout {
+    display: grid;
+    grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr);
+    align-items: center;
+    gap: clamp(38px, 6vw, 90px);
   }
-  @media(max-width:500px) {
-    .photo-scene { aspect-ratio:.88; }
+  .public-hero-copy { max-width: 650px; }
+  .public-hero-copy .eyebrow { margin-bottom: 25px; font-family: inherit; font-size: 13px; letter-spacing: 0; }
+  .public-hero h1 { max-width: 660px; font-size: clamp(46px, 5.1vw, 74px); line-height: 1.04; letter-spacing: -.055em; }
+  .public-hero h1 span { color: var(--green); }
+  .public-hero-description { max-width: 570px; margin-top: 26px; color: var(--muted); font-size: clamp(16px, 1.35vw, 19px); line-height: 1.7; }
+  .public-hero-actions { margin-top: 32px; }
+  .public-hero-note { margin-top: 18px; color: var(--muted); font-size: 12px; }
+  .public-hero-visual { min-width: 0; margin: 0; }
+  .public-hero-image { position: relative; overflow: hidden; isolation: isolate; aspect-ratio: 1.18; border: 1px solid #8ab9a52b; background: #101a15; box-shadow: 0 28px 80px #0006; }
+  .public-hero-image::after { position: absolute; z-index: 1; inset: 45% 0 0; content: ''; pointer-events: none; background: linear-gradient(180deg, transparent, #07110dd9); }
+  .public-hero-image :global(.access-photo) { width: 100%; height: 100%; object-fit: cover; object-position: center; }
+  .scene-label { position: absolute; z-index: 2; right: 20px; bottom: 19px; left: 20px; display: flex; align-items: center; gap: 10px; color: #f0f2ec; font-size: 12px; }
+  .scene-label > span:not(.scene-mark) { color: #94a99c; }
+  .scene-mark { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 4px #22b98226; }
+  .public-hero-visual figcaption { margin-top: 12px; color: #9eaaa2; font-size: 11px; line-height: 1.55; }
+  .public-hero-footer { display: flex; justify-content: space-between; align-items: center; gap: 18px; margin-top: clamp(42px, 6vw, 76px); padding-block: 20px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+  .public-hero-footer > span { color: var(--text); font-weight: 600; }
+  .public-hero-footer > div { display: flex; align-items: center; gap: 14px; }
+  .public-hero-footer i { width: 4px; height: 4px; border-radius: 50%; background: var(--green); }
+  @media (max-width: 1000px) {
+    .public-hero-layout { grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: 34px; }
+    .public-hero h1 { font-size: clamp(42px, 5.5vw, 58px); }
+    .public-hero-actions { gap: 12px; }
+    .public-hero-actions .button { gap: 12px; padding-inline: 17px; }
   }
-  @media(max-width:370px) {
-    .photo-layout { width:calc(100% - 30px); }
-    .photo-copy h1 { font-size:59px; }
-    .photo-eyebrow { font-size:8px; }
-    .photo-metric p { font-size:8px; }
-    .photo-metric strong { font-size:16px; }
-    .photo-metrics { gap:5px; }
-    .checkin { min-width:100px; }
+  @media (max-width: 800px) {
+    .public-hero { padding-top: 44px; }
+    .public-hero-layout { grid-template-columns: 1fr; gap: 34px; }
+    .public-hero-copy { max-width: 680px; }
+    .public-hero h1 { max-width: 640px; font-size: clamp(44px, 8.5vw, 66px); }
+    .public-hero-visual { max-width: 680px; }
+    .public-hero-image { aspect-ratio: 1.35; }
+    .public-hero-footer { margin-top: 40px; }
+  }
+  @media (max-width: 440px) {
+    .public-hero { padding-top: 36px; }
+    .public-hero-layout { gap: 28px; }
+    .public-hero-copy .eyebrow { margin-bottom: 18px; font-size: 12px; }
+    .public-hero h1 { font-size: clamp(39px, 10.5vw, 46px); }
+    .public-hero-description { margin-top: 20px; font-size: 15px; }
+    .public-hero-actions { display: grid; grid-template-columns: 1fr; margin-top: 24px; }
+    .public-hero-actions .button { width: 100%; min-height: 50px; }
+    .public-hero-image { aspect-ratio: 1.04; }
+    .scene-label { right: 13px; bottom: 13px; left: 13px; gap: 7px; font-size: 10px; }
+    .public-hero-footer { align-items: flex-start; flex-direction: column; }
+    .public-hero-footer > div { gap: 9px; font-size: 11px; }
   }
 </style>

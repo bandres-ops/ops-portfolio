@@ -57,8 +57,9 @@ import { faqs, demoUrl } from '../data/site';
   }
 </script>
 <style>
-  /* Keep each section's own semantic surface, with a consistent divider. */
+  /* The public page keeps one dark canvas; cards and illustrations carry depth. */
   :global(#contenido > section) {
+    background-color: var(--bg);
     border-bottom-color: #2c3731;
   }
   @media (max-width: 800px) {

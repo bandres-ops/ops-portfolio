@@ -5,15 +5,18 @@ export const navigation = [
   ['Operación', '/#operacion'], ['Planes', '/#planes'], ['FAQ', '/#faq'],
 ];
 export const faqs = [
-  ['¿Qué es Identifikte?', 'Es una plataforma para gestionar eventos, registros, entradas y accesos. Los planes avanzados suman herramientas para coordinar staff, incidencias y operación en vivo.'],
-  ['¿Tengo que pagar una mensualidad?', 'Standard tiene $0 de mensualidad y aplica una comisión del 8% sobre entradas vendidas. Pro tiene una comisión del 5% y una mensualidad a consultar. Enterprise se acuerda a medida. Los cargos de la pasarela de pagos son independientes.'],
-  ['¿Qué pasa si me quedo sin señal?', 'La información en tiempo real depende de la conexión. Las funciones disponibles sin señal dependen de la aplicación y su configuración; antes del evento, verificá con soporte el funcionamiento del scanner y la sincronización para tu operación.'],
-  ['¿Puedo organizar un evento gratuito?', 'Sí, con Pro o Enterprise. Standard está pensado para eventos pagos.'],
-  ['¿Cómo funciona Mercado Pago?', 'Mercado Pago procesa los pagos cuando está configurado para el evento. La disponibilidad de medios de pago y sus cargos dependen de la pasarela; son independientes de la comisión de Identifikte.'],
-  ['¿Puedo configurar formularios y subir archivos?', 'Todos los planes incluyen formularios básicos. Pro y Enterprise suman formularios avanzados y carga de archivos.'],
-  ['¿Cómo funcionan los permisos del staff?', 'Asignás roles y permisos para que cada integrante acceda a las herramientas que necesita. El alcance depende de su rol, la configuración del evento y el plan contratado.'],
-  ['¿Qué incluye Enterprise?', 'Incluye capacidades Pro, límites acordados, seguimiento de vehículos, automatizaciones avanzadas, marca blanca, dominio propio e integraciones personalizadas. El soporte y la configuración se definen en la propuesta comercial.'],
-  ['¿Puedo conectar mis sistemas?', 'Enterprise permite integraciones personalizadas mediante API keys y webhooks. El alcance de cada conexión se acuerda según los sistemas y requisitos de tu organización.'],
+  ['¿Cuánto cuesta crear un evento?', 'Standard no tiene mensualidad y cobra una comisión del 8% sobre las entradas vendidas. Pro tiene una comisión del 5% y una mensualidad a consultar. Enterprise se cotiza según el proyecto. Confirmamos las condiciones antes de contratar.'],
+  ['¿La comisión incluye los cargos de Mercado Pago?', 'No. La comisión de Identifikte y los cargos de Mercado Pago son conceptos distintos. El importe y los plazos de liquidación de la pasarela dependen de la cuenta y las condiciones del organizador.'],
+  ['¿Puedo organizar un evento gratuito?', 'Sí, con Pro o Enterprise. Standard está pensado para eventos con entradas pagas. Si todavía no sabés qué plan necesitás, contanos cómo será tu evento.'],
+  ['¿Quién recibe el dinero de las entradas?', 'Para cobrar online, la organización conecta su cuenta de Mercado Pago. Los pagos y su liquidación se gestionan allí; Identifikte muestra la información del evento y las operaciones registradas en la plataforma.'],
+  ['¿Puedo vender distintas entradas y controlar los cupos?', 'Podés configurar tipos de entrada, precios y capacidad para tu evento. El alcance y los límites disponibles dependen del plan y de la configuración elegida.'],
+  ['¿Qué pasa si cancelo el evento o necesito devolver una entrada?', 'El organizador define y comunica las condiciones de cancelación y reembolso de su evento. Las devoluciones de pagos online también dependen del estado de la operación y de las reglas de Mercado Pago.'],
+  ['¿Cómo se acredita a una persona en el acceso?', 'El equipo escanea el QR de la entrada y registra la acreditación. El sistema muestra el estado de la entrada para ayudar a detectar usos repetidos o accesos no válidos.'],
+  ['¿Qué pasa si se corta internet durante el ingreso?', 'El funcionamiento sin conexión depende del scanner y de su preparación antes del evento. Coordiná una prueba de acceso y sincronización con tu equipo para definir cómo operar si falla la señal.'],
+  ['¿Puedo asignar distintos permisos al equipo?', 'Sí. Podés asignar roles para que cada integrante vea y use las herramientas que necesita. Las funciones disponibles también dependen del plan contratado.'],
+  ['¿Puedo personalizar la página y el formulario del evento?', 'Podés configurar la información pública y el formulario de inscripción. Standard incluye opciones básicas; Pro y Enterprise suman formularios y archivos avanzados. La identidad visual disponible depende del plan.'],
+  ['¿Qué información puedo revisar durante y después del evento?', 'Podés seguir inscripciones, ventas y acreditaciones. Los planes avanzados agregan herramientas de operación en vivo, incidencias, análisis y exportaciones según la configuración del evento.'],
+  ['¿Puedo conectar Identifikte con mis sistemas?', 'Enterprise contempla integraciones mediante API y webhooks. Revisamos los sistemas, permisos y alcance de cada conexión antes de incluirla en una propuesta.'],
 ];
 export const comparison = [
   ['Mensualidad', '$0', 'Consultar', 'A medida'],

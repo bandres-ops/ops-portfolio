@@ -45,12 +45,21 @@ test('Internal anchors and static assets resolve, with no duplicate IDs', async 
   }
 });
 
-test('FAQ schema matches the nine visible FAQ items', async () => {
+test('FAQ schema matches every visible FAQ item', async () => {
   const html = await read('index.html');
   const schemas = [...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/gs)].map(m => JSON.parse(m[1]));
   const faq = schemas.find(schema => schema['@type'] === 'FAQPage');
-  assert.equal(faq.mainEntity.length, 9);
-  faq.mainEntity.forEach(q => { assert.ok(html.includes(q.name)); assert.ok(html.includes(q.acceptedAnswer.text)); });
+  const section = html.match(/<section id="faq"[\s\S]*?<\/section>/)?.[0];
+  assert.ok(section, 'FAQ section is rendered');
+  assert.ok(faq, 'FAQ schema is rendered');
+  const visibleItems = [...section.matchAll(/<details\b[^>]*>(.*?)<\/details>/gs)].map(match => match[1]);
+  assert.ok(visibleItems.length > 0, 'FAQ has visible items');
+  assert.equal(faq.mainEntity.length, visibleItems.length);
+  assert.equal(new Set(faq.mainEntity.map(item => item.name)).size, faq.mainEntity.length, 'FAQ questions are unique');
+  faq.mainEntity.forEach((item, index) => {
+    assert.ok(visibleItems[index].includes(item.name), `visible question ${index + 1} matches schema`);
+    assert.ok(visibleItems[index].includes(item.acceptedAnswer.text), `visible answer ${index + 1} matches schema`);
+  });
 });
 
 test('Home hero labels the illustration and contains no invented live metrics', async () => {

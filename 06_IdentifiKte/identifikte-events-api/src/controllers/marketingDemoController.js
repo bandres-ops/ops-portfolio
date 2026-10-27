@@ -3,6 +3,7 @@ const db = require('../config/database');
 const { MARKETING_LEAD_RECIPIENT } = require('../config/env');
 const { runWithGlobalContext } = require('../middleware/tenantContext');
 const { sendMail } = require('../services/emailTransport');
+const { logger } = require('../config/logger');
 
 const text = (max) => z.string().trim().min(2).max(max);
 const marketingDemoRequestValidation = {
@@ -80,19 +81,20 @@ const createMarketingDemoRequest = async (req, res, next) => {
       notified = true;
     } catch (error) {
       // The lead is already saved. Email failure must never lose the inquiry.
-      req.log?.warn({ code: error.code || 'EMAIL_DELIVERY_FAILED' }, 'Marketing demo notification pending');
+      logger.warn({ code: error.code || 'EMAIL_DELIVERY_FAILED' }, 'Marketing demo notification failed');
     }
 
     try {
       await db.withGlobalQuery(
         { actor: systemActor, reason: 'record-marketing-demo-delivery' },
         `UPDATE marketing_demo_requests
-         SET notification_status = $2, notification_sent_at = CASE WHEN $2 = 'sent' THEN NOW() ELSE NULL END
+         SET notification_status = $2::text,
+             notification_sent_at = CASE WHEN $2::text = 'sent' THEN NOW() ELSE NULL END
          WHERE request_key = $1`,
         [lead.requestId, notified ? 'sent' : 'failed']
       );
     } catch (error) {
-      req.log?.warn({ code: error.code || 'DELIVERY_STATUS_UPDATE_FAILED' }, 'Marketing demo delivery status could not be recorded');
+      logger.error({ code: error.code || 'DELIVERY_STATUS_UPDATE_FAILED' }, 'Marketing demo delivery status could not be recorded');
     }
 
     return res.status(202).json({ success: true });

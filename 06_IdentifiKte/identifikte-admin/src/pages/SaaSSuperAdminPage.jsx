@@ -54,7 +54,15 @@ function Step({ number, title, description, active = false }) {
   return <><span className={`absolute left-0 top-0 grid h-9 w-9 place-items-center rounded-full border text-sm font-black ${active ? 'border-brand-primary bg-brand-primary text-black' : 'border-border bg-surface text-text-primary'}`}>{number}</span><h3 className="text-base font-bold text-text-primary">{title}</h3><p className="mt-1 text-sm text-text-secondary">{description}</p></>;
 }
 
-function ControlMetric({ icon: Icon, label, value, trendValue = value, previous, tone = 'neutral', inverseTrend = false }) {
+const saasMrrLabel = (metrics) => {
+  if (!metrics?.mrr_active_subscriptions) return metrics?.mrr_expired_subscriptions ? 'Sin suscripciones vigentes' : 'Sin suscripciones de pago';
+  if (!metrics.mrr_verified_subscriptions) return 'Sin cobros verificables';
+  return (metrics.mrr_by_currency || []).map(({ amount, currency }) =>
+    `${new Intl.NumberFormat('es-AR', { style: 'currency', currency, maximumFractionDigits: 2 }).format(amount)} ${currency}`
+  ).join(' · ');
+};
+
+function ControlMetric({ icon: Icon, label, value, trendValue = value, previous, description, tone = 'neutral', inverseTrend = false }) {
   const hasPrevious = previous !== null && previous !== undefined;
   const change = Number(previous) > 0 ? ((Number(trendValue || 0) - Number(previous)) / Number(previous)) * 100 : null;
   const improved = change === null ? true : inverseTrend ? change <= 0 : change >= 0;
@@ -67,6 +75,7 @@ function ControlMetric({ icon: Icon, label, value, trendValue = value, previous,
         <p className="text-sm font-medium text-text-secondary">{label}</p>
         <p className="mt-0.5 text-[28px] font-bold leading-none tracking-tight text-text-primary">{value}</p>
         {hasPrevious && <p className={`mt-2 text-[11px] font-bold ${improved ? 'text-brand-primary' : 'text-danger'}`}>{change === null ? (Number(trendValue || 0) > 0 ? 'Nuevo este mes' : 'Sin variación') : `${change > 0 ? '↑' : change < 0 ? '↓' : '→'} ${Math.abs(change).toFixed(0)}% vs. mes anterior`}</p>}
+        {description && <p className="mt-2 text-[11px] leading-4 text-text-muted">{description}</p>}
       </div>
     </div>
   );
@@ -394,7 +403,7 @@ export default function SaaSSuperAdminPage({ view = 'dashboard' }) {
               </div>
             ) : metrics && (
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                <ControlMetric icon={CircleDollarSign} label="MRR mensual" value={metrics.mrr_currency_unavailable ? 'Moneda no registrada' : formatMoney(metrics.mrr)} trendValue={metrics.mrr} previous={metrics.previous?.mrr} tone="green" />
+                <ControlMetric icon={CircleDollarSign} label="MRR verificable · renovaciones SaaS" value={saasMrrLabel(metrics)} description={metrics.mrr_expired_subscriptions && !metrics.mrr_active_subscriptions ? `${metrics.mrr_expired_subscriptions} suscripciones marcadas activas, con período vencido; fuera del MRR.` : metrics.mrr_unverified_subscriptions ? `${metrics.mrr_unverified_subscriptions} suscripciones sin renovación pagada verificable, fuera del total.` : 'Calculado con renovaciones pagadas y separadas por moneda.'} tone="green" />
                 <ControlMetric icon={Building2} label="Organizaciones" value={metrics.organizations ?? organizations.length} previous={metrics.previous?.organizations} />
                 <ControlMetric icon={Users} label="Suscripciones activas" value={metrics.active_subscriptions} previous={metrics.previous?.active_subscriptions} />
                 <ControlMetric icon={AlertTriangle} label="Incidencias abiertas" value={incidentCount} previous={metrics.previous?.open_incidents} tone="red" inverseTrend />

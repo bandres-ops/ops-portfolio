@@ -8,6 +8,7 @@ const { AppError } = require('../middleware/errorHandler');
 const { getConsumedOptions } = require('../services/registrationCore');
 const { normalizeRegistrationFormSchema, calculateRegistrationTotal } = require('../services/registrationFormSchema');
 const { resolveEventBillingContext } = require('../services/billing/planResolutionService');
+const { getSaasMrrBreakdown } = require('../services/billing/saasMrrService');
 const {
   paidRegistration,
   registrationSource,
@@ -436,7 +437,7 @@ const buildSuperadminPlatformDashboard = async (query = {}) => {
         OR (${alias}.marketplace_fee_status IN ('partially_reversed','reversed') AND ${alias}.marketplace_fee_reversed IS NOT NULL))
     )`;
 
-    const [financeResult, countsResult, monthlyResult, planResult, alertsResult, organizationsResult, alertDetailsResult] = await Promise.all([
+    const [financeResult, countsResult, monthlyResult, planResult, alertsResult, organizationsResult, alertDetailsResult, saasMrr] = await Promise.all([
       db.query(`
         SELECT
           COALESCE(NULLIF(r.currency, ''), 'ARS') AS currency,
@@ -545,9 +546,8 @@ const buildSuperadminPlatformDashboard = async (query = {}) => {
         ORDER BY m.month_start, d.currency
       `, params),
       db.query(`
-        SELECT p.name AS plan_name,
-          COUNT(DISTINCT o.id) AS organizations,
-          NULL::numeric AS mrr
+        SELECT p.id AS plan_id, p.name AS plan_name, p.billing_mode,
+          COUNT(DISTINCT o.id) AS organizations
         FROM plans p
         LEFT JOIN organizations o ON o.active_plan_id = p.id
           AND ${organizationWhere}
@@ -693,6 +693,7 @@ const buildSuperadminPlatformDashboard = async (query = {}) => {
         ORDER BY effective_at ASC
         LIMIT 100
       `, params),
+      getSaasMrrBreakdown({ organizationId: query.organizationId, search: query.search }),
     ]);
 
     const financeRows = financeResult.rows || [];
@@ -749,9 +750,7 @@ const buildSuperadminPlatformDashboard = async (query = {}) => {
     return {
         period: { months: periodMonths, start: periodStart, end: periodEnd, comparisonStart: previousStart },
         metrics: {
-          // Plan prices have no persisted currency. Do not label the cross-plan
-          // sum with a guessed currency until billing currency is explicit.
-          mrr: { current: null, previous: null, currency: null, currencyUnavailable: true, source: 'Moneda del precio del plan no registrada' },
+          mrr: saasMrr,
           commissionsCollected: {
             ...platformMoneyMetric('commissions_collected', 'previous_commissions_collected', 'Comisiones de marketplace conciliadas con Mercado Pago, menos reversiones registradas.'),
             confirmedCount: financeRows.reduce((sum, row) => sum + (parseInt(row.commissions_collected_count, 10) || 0), 0),
@@ -799,12 +798,19 @@ const buildSuperadminPlatformDashboard = async (query = {}) => {
           commissions: toNumber(row.commissions),
           volume: toNumber(row.volume),
         })),
-        planDistribution: planResult.rows.map(row => ({
-          planName: row.plan_name,
-          organizations: parseInt(row.organizations, 10) || 0,
-          mrr: null,
-          currencyUnavailable: true,
-        })),
+        planDistribution: planResult.rows.map(row => {
+          const recurring = saasMrr.byPlan.find((plan) => plan.planId === row.plan_id);
+          return {
+            planName: row.plan_name,
+            billingMode: row.billing_mode,
+            organizations: parseInt(row.organizations, 10) || 0,
+            activeSubscriptions: recurring?.activeSubscriptions || 0,
+            expiredSubscriptions: recurring?.expiredSubscriptions || 0,
+            verifiedSubscriptions: recurring?.verifiedSubscriptions || 0,
+            unverifiedSubscriptions: recurring?.unverifiedSubscriptions || 0,
+            currentByCurrency: recurring?.currentByCurrency || [],
+          };
+        }),
         organizations: organizationRows.map(row => ({
           orgId: row.org_id,
           orgName: row.org_name,
@@ -859,17 +865,18 @@ const buildPlatformReportWorkbook = (report) => {
   summary.mergeCells('E4:M4'); summary.getCell('E4').value = `Últimos ${report.period.months} meses · actualizado el ${xlsxDate(new Date())}`; styleCell(summary.getCell('E4'), { fill: XLSX_COLORS.background, font: { size: 12, color: { argb: XLSX_COLORS.muted } } });
   summary.mergeCells('E5:M5'); summary.getCell('E5').value = 'Preparado para: Superadministración'; styleCell(summary.getCell('E5'), { fill: XLSX_COLORS.background, font: { size: 12, bold: true, color: { argb: XLSX_COLORS.primary } } });
   const metricCards = [
-    ['B8:D11', 'MRR', report.metrics.mrr, null, 'Suscripciones activas'],
+    ['B8:D11', 'MRR verificable', report.metrics.mrr, null, `Renovaciones pagadas · ${report.metrics.mrr.unverifiedSubscriptions} sin comprobante · ${report.metrics.mrr.expiredSubscriptions} vencidas`],
     ['E8:G11', 'Volumen procesado', report.metrics.processedVolume, null, 'Pagos confirmados'],
     ['H8:J11', 'Comisiones cobradas', report.metrics.commissionsCollected, null, 'Ingresos de plataforma'],
     ['K8:M11', 'Organizaciones activas', report.platform.activeOrganizations, null, 'Cuentas con actividad'],
   ];
   const metricDisplay = (label, metric, fallbackCurrency) => {
-    if (metric?.currencyUnavailable) return 'Moneda no registrada';
-    if (metric?.mixedCurrencies) return (metric.currentByCurrency || []).map((row) => `${new Intl.NumberFormat('es-AR', { style: 'currency', currency: row.currency, maximumFractionDigits: 0 }).format(row.amount)} ${row.currency}`).join(' · ') || '—';
+    if (metric?.activeSubscriptions === 0) return metric.expiredSubscriptions > 0 ? 'Sin suscripciones vigentes' : 'Sin suscripciones de pago';
+    if (metric?.verifiedSubscriptions === 0 && metric?.unverifiedSubscriptions > 0) return 'Sin cobros verificables';
+    if (metric?.mixedCurrencies) return (metric.currentByCurrency || []).map((row) => `${new Intl.NumberFormat('es-AR', { style: 'currency', currency: row.currency, maximumFractionDigits: metric.activeSubscriptions !== undefined ? 2 : 0 }).format(row.amount)} ${row.currency}`).join(' · ') || '—';
     const value = typeof metric === 'object' && metric !== null ? metric.current : metric;
     const currency = typeof metric === 'object' && metric !== null ? metric.currency : fallbackCurrency;
-    return currency ? new Intl.NumberFormat('es-AR', { style: 'currency', currency, maximumFractionDigits: 0 }).format(value || 0) : String(value || 0);
+    return currency ? new Intl.NumberFormat('es-AR', { style: 'currency', currency, maximumFractionDigits: metric?.activeSubscriptions !== undefined ? 2 : 0 }).format(value || 0) : String(value || 0);
   };
   metricCards.forEach(([range, label, value, currency, source]) => { const [start, end] = range.split(':'); const startCell = summary.getCell(start); summary.mergeCells(range); startCell.value = { richText: [{ text: `${label}\n`, font: { size: 11, color: { argb: XLSX_COLORS.muted }, bold: true } }, { text: metricDisplay(label, value, currency), font: { size: 21, bold: true, color: { argb: XLSX_COLORS.primary } } }, { text: `\n${source}${value?.mixedCurrencies ? ' · importes separados por moneda' : ''}`, font: { size: 9, color: { argb: XLSX_COLORS.muted } } }] }; styleCell(startCell, { fill: XLSX_COLORS.surface, alignment: { wrapText: true, indent: 1 } }); const [, startRow] = start.match(/([A-Z]+)(\d+)/); const [, endRow] = end.match(/([A-Z]+)(\d+)/); for (let row = Number(startRow); row <= Number(endRow); row += 1) summary.getRow(row).height = 22; });
   summary.mergeCells('B13:M13'); summary.getCell('B13').value = 'Ingresos y comisiones'; styleCell(summary.getCell('B13'), { fill: XLSX_COLORS.surface, font: { size: 16, bold: true } });

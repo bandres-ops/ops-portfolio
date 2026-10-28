@@ -3,6 +3,7 @@ const { AppError } = require('../middleware/errorHandler');
 const { recordAuditLog, getRequestIp, getRequestUserAgent } = require('../services/auditLogger');
 
 const { SUPPORTED_BILLING_CURRENCIES } = require('../services/billing/currencies');
+const { getSaasMrrBreakdown } = require('../services/billing/saasMrrService');
 const BILLING_CURRENCIES = new Set(SUPPORTED_BILLING_CURRENCIES);
 
 const getInvoicesRequiringCurrency = async (_req, res, next) => {
@@ -144,20 +145,18 @@ const assignPlanToOrg = async (req, res, next) => {
  */
 const getSaaSBillingMetrics = async (req, res, next) => {
   try {
-    const result = await db.query(`
+    const [result, saasMrr] = await Promise.all([db.query(`
       WITH cutoff AS (
         SELECT NOW() - interval '1 month' AS previous_at
       ), current_metrics AS (
         SELECT
-          NULL::numeric AS mrr,
-          COUNT(*) FILTER (WHERE s.status = 'active') AS active_subscriptions
+          COUNT(*) FILTER (WHERE s.status = 'active' AND s.current_period_end > NOW()) AS active_subscriptions
         FROM subscriptions s
         JOIN plans p ON p.id = s.plan_id
         JOIN organizations o ON o.id = s.organization_id
         WHERE o.name != 'Default Organization' AND o.deleted_at IS NULL
       ), previous_metrics AS (
         SELECT
-          NULL::numeric AS mrr,
           COUNT(*) AS active_subscriptions
         FROM subscriptions s
         JOIN plans p ON p.id = s.plan_id
@@ -170,9 +169,7 @@ const getSaaSBillingMetrics = async (req, res, next) => {
           AND s.current_period_end >= c.previous_at
       )
       SELECT
-        cm.mrr,
         cm.active_subscriptions,
-        pm.mrr AS previous_mrr,
         pm.active_subscriptions AS previous_active_subscriptions,
         (SELECT COUNT(*) FROM organizations o WHERE o.name != 'Default Organization' AND o.deleted_at IS NULL) AS organizations,
         (SELECT COUNT(*) FROM organizations o CROSS JOIN cutoff c WHERE o.name != 'Default Organization' AND o.created_at <= c.previous_at) AS previous_organizations,
@@ -181,22 +178,25 @@ const getSaaSBillingMetrics = async (req, res, next) => {
         (SELECT COUNT(*) FROM invoices i JOIN organizations o ON o.id = i.organization_id WHERE i.status = 'overdue' AND o.name != 'Default Organization') AS overdue_payments,
         NULL::numeric AS total_revenue
       FROM current_metrics cm CROSS JOIN previous_metrics pm
-    `);
+    `), getSaasMrrBreakdown()]);
 
     const row = result.rows[0] || {};
 
     res.json({
       data: {
-        // plans.price has no currency column, so a monetary total cannot be
-        // safely labelled or bucketed from persisted data.
-        mrr: null,
-        mrr_currency_unavailable: true,
+        mrr: saasMrr.current,
+        mrr_currency: saasMrr.currency,
+        mrr_by_currency: saasMrr.currentByCurrency,
+        mrr_verified_subscriptions: saasMrr.verifiedSubscriptions,
+        mrr_unverified_subscriptions: saasMrr.unverifiedSubscriptions,
+        mrr_active_subscriptions: saasMrr.activeSubscriptions,
+        mrr_expired_subscriptions: saasMrr.expiredSubscriptions,
         active_subscriptions: Number(row.active_subscriptions || 0),
         organizations: Number(row.organizations || 0),
         open_incidents: Number(row.open_incidents || 0),
         overdue_payments: Number(row.overdue_payments || 0),
-        // invoices.amount has no currency column. Preserve the field shape but
-        // do not expose an unqualified sum as if it had a known currency.
+        // Historical invoices may still lack currency. Keep the field empty
+        // until revenue can be grouped by a verified invoice currency.
         total_revenue: null,
         total_revenue_currency_unavailable: true,
         previous: {

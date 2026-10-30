@@ -17,6 +17,7 @@ import {
   User,
   HeartPulse,
   PhoneCall,
+  Mail,
 } from 'lucide-react';
 import api from '../services/api';
 import { API_BASE_URL } from '../services/apiBaseUrl';
@@ -331,7 +332,7 @@ export default function PublicEventPage() {
         ticketField = { id: 'ticket_type', key: 'ticket_type', label: 'Tipo de entrada', type: 'select', required: true, placeholder: '', helpText: '', order: -1, system: false, locked: false, options: [] };
         normalized.sections[0].fields.unshift(ticketField);
       }
-      Object.assign(ticketField, { type: 'select', required: true, label: 'Tipo de entrada', placeholder: '', options: event.ticketTypes.map((ticket) => ({ id: ticket.id, value: ticket.name, label: ticket.name, price: null, limit: ticket.quantity, description: ticket.description })) });
+      Object.assign(ticketField, { type: 'select', required: true, label: 'Tipo de entrada', placeholder: '', options: event.ticketTypes.map((ticket) => ({ id: ticket.id, value: ticket.name, label: ticket.name, price: null, limit: ticket.quantity, available: ticket.available, description: ticket.description })) });
       normalized.fields = normalized.sections.flatMap((section) => section.fields);
     }
     return normalized;
@@ -762,8 +763,7 @@ export default function PublicEventPage() {
         </div>}
 
         {publicPage && <div className="mb-10 space-y-4">
-          <PublicEventInfoContent embedded branding={{ ...resolvedBranding, logo: getFullLogoUrl(resolvedBranding.logo) }} page={{ ...publicPage, event: { ...publicPage.event, coverImage: publicPage.event.coverImage || settings?.coverImage || settings?.coverUrl || coverUrl, logoUrl: getFullLogoUrl(settings?.logo_url || resolvedBranding.logo), ticketTypes: event.ticketTypes || [] } }} />
-          {!isRegistrationClosed && !isSoldOut && <div className="flex justify-center"><a href="#registro" className="inline-flex items-center gap-2 rounded-xl bg-[var(--brand-primary)] px-6 py-3 font-bold text-[var(--brand-on-primary)] shadow-lg hover:bg-[var(--brand-primary-hover)]">{event.registrationMode === 'quick' ? 'Comprar entrada' : 'Inscribirme'}<ArrowRight size={17} /></a></div>}
+          <PublicEventInfoContent embedded branding={{ ...resolvedBranding, logo: getFullLogoUrl(resolvedBranding.logo) }} page={{ ...publicPage, contacts: [], event: { ...publicPage.event, coverImage: publicPage.event.coverImage || settings?.coverImage || settings?.coverUrl || coverUrl, logoUrl: getFullLogoUrl(settings?.logo_url || resolvedBranding.logo), ticketTypes: event.ticketTypes || [], availableSpots } }} />
         </div>}
 
         <div id="registro" className="w-full">
@@ -1071,6 +1071,7 @@ export default function PublicEventPage() {
       
       <footer className="py-12 mt-10 border-t border-[#30383A] bg-[#121416]">
         <div className="max-w-4xl mx-auto px-6 flex flex-col items-center gap-6">
+          {(publicPage?.contacts || []).length > 0 && <section className="w-full border-b border-[#30383A] pb-8 text-center"><h2 className="text-lg font-bold text-[#F5F7F6]">¿Necesitás ayuda? Estamos para acompañarte</h2><p className="mt-1 text-sm text-[#A7AFAC]">Contactá al equipo organizador por el canal que te resulte más cómodo.</p><ul className="mt-5 flex flex-wrap justify-center gap-x-10 gap-y-5">{publicPage.contacts.map((contact) => { const isEmail = contact.phone.includes('@'); return <li key={contact.id} className="text-left"><p className="text-sm font-semibold text-[#F5F7F6]">{contact.label}</p>{contact.description && <p className="mt-1 max-w-sm text-xs text-[#A7AFAC]">{contact.description}</p>}<a href={isEmail ? `mailto:${contact.phone}` : `tel:${contact.phone}`} className="mt-1 inline-flex items-center gap-2 text-sm font-semibold text-[#22B982] transition-colors hover:text-[#55D6A7]">{isEmail ? <Mail size={15} /> : <PhoneCall size={15} />}{contact.phone}</a></li>; })}</ul></section>}
           <div className="flex items-center gap-3">
             <img src="/identifikte-logo-blanco.svg" alt="Identifikte" className="h-5 opacity-50" />
           </div>

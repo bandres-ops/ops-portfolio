@@ -695,10 +695,19 @@ export default function PublicEventPage() {
     manualPayment?.owner && `Titular: ${manualPayment.owner}`,
     manualPayment?.instructions && manualPayment.instructions,
   ].filter(Boolean).join('\n');
-  const paymentInstructions = showManualPayment
-    ? (String(schema.paymentInfo || '').trim() || manualPaymentDetails)
-    : '';
+  const configuredPaymentInstructions = String(schema.paymentInfo || '').trim();
+  const paymentInstructions = configuredPaymentInstructions || (showManualPayment ? manualPaymentDetails : '');
   const paymentProofPattern = /comprobante|transferencia|voucher|receipt|proof/i;
+  const firstVisiblePaymentProofIndex = currentSection?.fields.findIndex((item) =>
+    item.type === 'file'
+    && paymentProofPattern.test(String(item.key || '') + ' ' + String(item.label || ''))
+    && evaluateFieldLogic(item.logic, formData)
+  ) ?? -1;
+  const visiblePaymentTotalIndex = currentSection?.fields.findIndex((item) =>
+    item.type === 'payment_total' && evaluateFieldLogic(item.logic, formData)
+  ) ?? -1;
+  const showPaymentSummaryBeforeProof = firstVisiblePaymentProofIndex !== -1
+    && (visiblePaymentTotalIndex === -1 || visiblePaymentTotalIndex > firstVisiblePaymentProofIndex);
   const showSchemaHeader = schema.title && schema.title.toLowerCase() !== 'formulario de inscripcion' && !schema.description?.includes('Datos requeridos');
   const isDefaultSectionTitle = currentSection?.title ? /^Secci[oó]n \d+$/i.test(currentSection.title.trim()) : false;
   const showSectionHeader = currentSection?.title && currentSection.title.toLowerCase() !== 'formulario de inscripcion' && !isDefaultSectionTitle;
@@ -944,7 +953,7 @@ export default function PublicEventPage() {
                     if (!isVisible) return null;
 
                     if (item.type === 'payment_total') {
-                      if (totalAmount <= 0) return null;
+                      if (totalAmount <= 0 || showPaymentSummaryBeforeProof) return null;
                       return (
                         <PaymentSummary
                           key={item.id}
@@ -966,7 +975,20 @@ export default function PublicEventPage() {
                     const fieldNeedsFullWidth = ['file', 'heading', 'paragraph', 'checkbox', 'textarea'].includes(item.type);
                     return (
                       <div key={item.id} className={fieldNeedsFullWidth ? 'sm:col-span-2' : ''}>
-                        
+                        {isPaymentProofUpload && showPaymentSummaryBeforeProof && totalAmount > 0 && (
+                          <PaymentSummary
+                            totalAmount={totalAmount}
+                            appliedCoupon={appliedCoupon}
+                            discountAmount={discountAmount}
+                            platformFee={platformFee}
+                            buyerTotal={buyerTotal}
+                            pricingMode={event.ticketPricingMode}
+                            currency={event?.organization?.currency}
+                            paymentInstructions={paymentInstructions}
+                            isLastStep={isLastStep}
+                            embedded
+                          />
+                        )}
                         <RegistrationField
                           field={item}
                           value={formData[item.key]}
@@ -982,7 +1004,7 @@ export default function PublicEventPage() {
                   })}
                 </div>
 
-                {!hasPaymentTotalField && totalAmount > 0 && (
+                {!hasPaymentTotalField && totalAmount > 0 && !showPaymentSummaryBeforeProof && (
                   <PaymentSummary
                     totalAmount={totalAmount}
                     appliedCoupon={appliedCoupon}

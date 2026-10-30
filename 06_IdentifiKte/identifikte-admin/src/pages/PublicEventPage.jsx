@@ -399,6 +399,9 @@ export default function PublicEventPage() {
     setFormError('');
     try {
       const payload = splitRegistrationPayload(schema, validatedData);
+      if (event.ticketTypes?.length === 1 && !payload.ticket_type) {
+        payload.ticket_type = event.ticketTypes[0].name;
+      }
       if (appliedCoupon) {
         payload.coupon_code = appliedCoupon.code;
       }
@@ -657,7 +660,7 @@ export default function PublicEventPage() {
   
   const isLastStep = currentSection ? evaluateSectionNavigation(currentSection.navigation, formData) === 'submit' : false;
   
-  const selectedTicket = event.ticketTypes?.find((ticket) => ticket.name === formData.ticket_type);
+  const selectedTicket = event.ticketTypes?.find((ticket) => ticket.name === formData.ticket_type) || (event.ticketTypes?.length === 1 ? event.ticketTypes[0] : null);
   const basePrice = Number(event.ticketTypes?.length ? selectedTicket?.price || 0 : event.price || 0);
   const calculatedAdditions = calculateTotal(schema, formData);
   const totalAmount = basePrice + calculatedAdditions;

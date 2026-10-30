@@ -164,7 +164,7 @@ export default function RegistrationField({
   return (
     <div className={`flex flex-col gap-2 ${field.type === 'checkbox' ? 'flex-row items-start' : ''}`} role={field.type === 'radio' ? 'radiogroup' : undefined} aria-labelledby={field.type === 'radio' ? `label-${field.id}` : undefined}>
       <div className="flex items-center gap-2">
-        <label id={`label-${field.id}`} className="text-sm font-semibold text-text-primary" htmlFor={`field-${field.id}`}>
+        <label id={`label-${field.id}`} className={darkContext ? 'text-[10px] font-bold uppercase tracking-[.045em] text-[#D5DEDA]' : 'text-sm font-semibold text-text-primary'} htmlFor={`field-${field.id}`}>
           {field.label}
           {field.required ? <span className="text-danger ml-1" aria-hidden="true">*</span> : null}
         </label>

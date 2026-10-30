@@ -103,6 +103,17 @@ const loadPublicEventBySlug = async (slug, { includeFinished = true } = {}) => {
   row.fee_percent = billingContext.feePercent;
 
   const mappedEvent = mapPublicEvent(row);
+  const couponAvailability = await db.query(
+    `SELECT EXISTS (
+      SELECT 1 FROM event_coupons
+      WHERE event_id = $1
+        AND (valid_from IS NULL OR valid_from <= NOW())
+        AND (valid_until IS NULL OR valid_until >= NOW())
+        AND (usage_limit IS NULL OR times_used < usage_limit)
+    ) AS has_discount_codes`,
+    [row.id]
+  );
+  mappedEvent.hasDiscountCodes = couponAvailability.rows[0]?.has_discount_codes === true;
   const whiteLabel = await hasFeature(row.organization_id, row.id, 'WHITE_LABEL');
   mappedEvent.entitlements = {
     fileUploads: await hasFeature(row.organization_id, row.id, 'FILE_UPLOADS'),

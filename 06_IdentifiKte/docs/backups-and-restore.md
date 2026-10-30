@@ -27,24 +27,52 @@ SHA-256 sidecar
 Cloudflare R2 mediante S3 API privada
 ```
 
-Cada backup usa un nombre UTC único:
+Cada backup usa fecha UTC, GitHub run ID e intento para evitar colisiones entre ejecuciones:
 
 ```text
-identifikte-backup-YYYY-MM-DDTHH-MM-SSZ.dump
-identifikte-backup-YYYY-MM-DDTHH-MM-SSZ.dump.sha256
+identifikte-backup-YYYY-MM-DDTHH-MM-SSZ-RUN_ID-ATTEMPT.dump
+identifikte-backup-YYYY-MM-DDTHH-MM-SSZ-RUN_ID-ATTEMPT.dump.sha256
 ```
 
 El workflow falla si `pg_dump`, la validación, el checksum o cualquiera de los uploads/`head-object` falla. No usa `continue-on-error`.
 
 ## Variables y secretos
 
-El workflow usa únicamente secrets de GitHub Actions:
+Los jobs se restringen a `bandres-ops/ops-portfolio`, rama `main`. No hay
+triggers de PR/push en los jobs operativos. El cron sólo pertenece al backup;
+el restore sigue siendo exclusivamente manual. Los YAML activos están en la
+raíz del repositorio; las copias anidadas anteriores se retiraron.
 
-- `BACKUP_DATABASE_URL`
-- `R2_ACCOUNT_ID`
-- `R2_BUCKET_NAME`
-- `R2_ACCESS_KEY_ID`
-- `R2_SECRET_ACCESS_KEY`
+Crear los GitHub Environments `identifikte-backups` e
+`identifikte-restore-test`, con despliegues permitidos sólo desde `main`.
+Configurar los siguientes secrets con valores del proyecto Identifikte:
+
+| Secret | Environment | Uso |
+| --- | --- | --- |
+| `IDENTIFIKTE_BACKUP_DATABASE_URL` | identifikte-backups | PostgreSQL remoto de Identifikte, conexión directa Neon, TLS `sslmode=require` o más estricto; rol con permisos de lectura suficientes para pg_dump |
+| `IDENTIFIKTE_R2_ACCOUNT_ID` | ambos | Cuenta Cloudflare que contiene el bucket privado designado |
+| `IDENTIFIKTE_R2_BUCKET_NAME` | ambos | Bucket privado de backups de Identifikte; el mismo en ambos entornos |
+| `IDENTIFIKTE_R2_BACKUP_ACCESS_KEY_ID` y `IDENTIFIKTE_R2_BACKUP_SECRET_ACCESS_KEY` | identifikte-backups | Credencial R2 limitada a escritura de objetos nuevos y lectura de metadatos en ese bucket |
+| `IDENTIFIKTE_R2_RESTORE_ACCESS_KEY_ID` y `IDENTIFIKTE_R2_RESTORE_SECRET_ACCESS_KEY` | identifikte-restore-test | Credencial independiente, sólo lectura/listado para el bucket de Identifikte |
+
+Los nombres genéricos anteriores (`R2_*`, `BACKUP_DATABASE_URL`) no se reutilizan
+como fallback: en un monorepo podrían corresponder a otro proyecto. El script
+valida formato y coherencia del endpoint; no puede demostrar que un bucket o una
+base pertenezcan al proyecto sin comprobar la configuración externa.
+
+`workflow_dispatch` ofrece `validation_only=true` por defecto en ambos workflows.
+Ese modo verifica la configuración y los guards locales, sin conectarse a Neon,
+sin descargar/subir objetos y sin ejecutar pg_dump ni restaurar. Para una
+operación real un operador debe seleccionar explícitamente `false`; el cron
+habilita el backup real. El servicio PostgreSQL efímero del restore se provisiona
+por GitHub incluso en modo validación, pero no se restaura ni consulta.
+
+Se conserva `contents: read`, checkout sin credenciales persistentes y el guard
+existente de destino de restore. Las ejecuciones tienen timeout y concurrencia
+sin cancelar una operación en curso. Los uploads usan `put-object` con
+`--if-none-match '*'`, además de claves únicas: ante una colisión fallan en vez
+de sobrescribir. Si falla el sidecar puede quedar un objeto incompleto; no se
+borra ni se sobrescribe para reintentar. La siguiente ejecución usa otra clave.
 
 No se imprimen URLs de base, tokens ni credenciales. El bucket R2 debe permanecer sin acceso público.
 
@@ -141,4 +169,35 @@ debe afirmar que hay borrado automático.
 
 **NUNCA ejecutar un restore de prueba contra Neon productivo ni contra `DATABASE_URL`.**
 
-El script rechaza esos casos y exige confirmación explícita de destino temporal, pero la responsabilidad final sigue siendo del operador que configura `RESTORE_TEST_DATABASE_URL`.
+El script rechaza esos casos y exige confirmación explícita de destino temporal, pero la responsabilidad final sigue siendo del operador que configura `RESTORE_DATABASE_URL`.
+
+
+## Configuración externa pendiente y alcance de la validación F07
+
+- Publicar los workflows en la rama `main` para que GitHub los descubra; no se
+  realizó push ni dispatch durante esta corrección.
+- Habilitar GitHub Actions y permitir acciones checkout/setup-node, runners
+  ubuntu-24.04, acceso a Neon/R2 y descargas de herramientas. Revisar restricciones
+  de red/organización y de rama/environment.
+- Crear los Environments y secrets anteriores. Confirmar que la URL es la base
+  correcta de Identifikte, que el account ID y bucket designados son correctos,
+  que el bucket es privado y que las credenciales tienen los permisos mínimos.
+  Los valores reales no están en el repositorio y no se inspeccionaron.
+- Configurar aprobaciones para el restore. Si se agregan revisores obligatorios
+  al environment de backup, cada backup programado quedará esperando aprobación;
+  decidirlo de acuerdo con la operación diaria requerida.
+- Confirmar versión de PostgreSQL en Neon frente al cliente 16 y comprobar la
+  disponibilidad de AWS CLI v2 del runner con soporte de `--if-none-match` y de
+  esa precondición en R2. No se probó el destino remoto.
+- Configurar Lifecycle, monitoreo de fallos, notificaciones, retención y alertas
+  por ausencia de backups. El cron de Actions puede retrasarse y depende de que
+  el workflow esté habilitado en la rama por defecto; no garantiza RPO exacto.
+
+La validación local de F07 analiza YAML/expresiones con actionlint, sintaxis de
+los fragmentos Bash y pruebas de guards/configuración con datos sintéticos. El
+workflow adicional `identifikte-backup-validation.yml` conserva esas pruebas en
+PR/push y ofrece disparador manual, sin secretos ni acceso a servicios.
+No se ejecutó pg_dump, upload, download ni restore para validar esta corrección.
+**Workflow validado no equivale a backup real comprobado.** Tampoco se comprobó
+un restore real, ni se midió RTO. La pertenencia de los recursos y los permisos
+remotos quedan pendientes de comprobación operativa por un operador autorizado.

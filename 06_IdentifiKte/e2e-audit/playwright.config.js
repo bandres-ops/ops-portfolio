@@ -10,7 +10,9 @@ module.exports = defineConfig({
   reporter: process.env.CI ? [['line'], ['html', { open: 'never' }]] : 'list',
   use: {
     baseURL: process.env.E2E_ADMIN_URL || 'http://127.0.0.1:5175',
-    trace: 'on-first-retry',
+    // Traces can capture auth headers and session tokens; screenshots and video
+    // still provide useful diagnostics without recording those request values.
+    trace: 'off',
     screenshot: 'only-on-failure',
     video: 'retain-on-failure'
   },

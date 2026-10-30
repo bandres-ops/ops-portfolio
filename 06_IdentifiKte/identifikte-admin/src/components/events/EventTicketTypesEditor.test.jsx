@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { useState } from 'react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import EventTicketTypesEditor from './EventTicketTypesEditor';
 
@@ -17,7 +18,7 @@ describe('EventTicketTypesEditor', () => {
     fireEvent.click(screen.getAllByRole('button', { name: /Ver desglose de comisiones/ })[0]);
     expect(document.getElementById('ticket-simulator-general').hidden).toBe(false);
     expect(document.getElementById('ticket-simulator-vip').hidden).toBe(true);
-    expect(screen.getByText(/Entradas disponibles/)).toBeTruthy();
+    expect(screen.getAllByText(/Entradas disponibles/)[0]).toBeTruthy();
   });
 
   it('reports price changes from the inverse calculator only after an explicit action', () => {
@@ -30,4 +31,34 @@ describe('EventTicketTypesEditor', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Usar este precio' }));
     expect(onChange).toHaveBeenCalledWith([expect.objectContaining({ id: 'general', price: expect.any(String) })]);
   });
+  it('automatically recalculates the summary and conditionally shows MP details', () => {
+    function Editor() {
+      const [tickets, setTickets] = useState([{ id: 'general', name: 'General', quantity: '', price: '25000', active: true }]);
+      const [capacity, setCapacity] = useState('200');
+      return <EventTicketTypesEditor tickets={tickets} onChange={setTickets} eventCapacity={capacity} onEventCapacityChange={setCapacity} feePercent={8} tariffCatalog={catalog}/>;
+    }
+    render(<Editor/>);
+    const summary = screen.getByRole('region', { name: 'Resumen estimado del evento' });
+    const value = (label) => within(summary).getByText(label).nextElementSibling.textContent;
+    expect(value('Entradas disponibles')).toBe('200');
+    expect(value('Ingresos brutos')).toMatch(/5\.000\.000,00/);
+    expect(value('Comisión IdentifiKte estimada')).toMatch(/400\.000,00/);
+    expect(value('Neto estimado organización')).toMatch(/4\.600\.000,00/);
+    expect(screen.queryByText('Cargos MP estimados')).toBeNull();
+    expect(screen.queryByLabelText('Porcentaje estimado de Mercado Pago')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Capacidad total del evento'), { target: { value: '100' } });
+    expect(value('Ingresos brutos')).toMatch(/2\.500\.000,00/);
+    fireEvent.change(screen.getByLabelText('Precio de entrada 1'), { target: { value: '10000' } });
+    expect(value('Ingresos brutos')).toMatch(/1\.000\.000,00/);
+    fireEvent.change(screen.getByLabelText('Forma de cobro para la estimación'), { target: { value: 'mercadopago' } });
+    expect(value('Cargos MP estimados')).toMatch(/53\.119,00/);
+    expect(value('Neto estimado organización')).toMatch(/866\.881,00/);
+    fireEvent.click(screen.getByRole('button', { name: /Ver desglose/ }));
+    expect(screen.getByLabelText('Porcentaje estimado de Mercado Pago')).toBeTruthy();
+    expect(screen.queryByLabelText('Entradas estimadas')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Forma de cobro para la estimación'), { target: { value: 'manual_transfer' } });
+    expect(screen.queryByText('Cargos MP estimados')).toBeNull();
+    expect(value('Neto estimado organización')).toMatch(/920\.000,00/);
+  });
+
 });

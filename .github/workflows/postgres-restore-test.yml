@@ -1,0 +1,89 @@
+name: Identifikte PostgreSQL Restore Test (private R2 to ephemeral DB)
+
+on:
+  workflow_dispatch:
+    inputs:
+      validation_only:
+        description: 'Validate configuration only; false restores to the ephemeral CI database'
+        type: boolean
+        required: true
+        default: true
+      backup_key:
+        description: 'Identifikte .dump object key; empty selects latest under identifikte-backup-'
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: identifikte-postgres-restore-test
+  cancel-in-progress: false
+
+jobs:
+  restore-test:
+    if: github.repository == 'bandres-ops/ops-portfolio' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: identifikte-restore-test
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: testuser
+          POSTGRES_PASSWORD: restore_test_only
+          POSTGRES_DB: identifikte_ephemeral_restore_ci_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U testuser -d identifikte_ephemeral_restore_ci_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.IDENTIFIKTE_R2_RESTORE_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.IDENTIFIKTE_R2_RESTORE_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
+      R2_ACCOUNT_ID: ${{ secrets.IDENTIFIKTE_R2_ACCOUNT_ID }}
+      R2_ENDPOINT: https://${{ secrets.IDENTIFIKTE_R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
+      BUCKET_NAME: ${{ secrets.IDENTIFIKTE_R2_BUCKET_NAME }}
+      REQUESTED_BACKUP_KEY: ${{ inputs.backup_key }}
+      VALIDATION_ONLY: ${{ inputs.validation_only }}
+      RESTORE_DATABASE_URL: postgresql://testuser:restore_test_only@127.0.0.1:5432/identifikte_ephemeral_restore_ci_test
+      RESTORE_TARGET_ENV: test
+      RESTORE_CONFIRMATION: RESTORE_TO_TEMPORARY_DB
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate Identifikte configuration without downloading or restoring
+        id: config
+        run: node .github/scripts/identifikte-backup-config.cjs restore
+      - name: Install PostgreSQL client and check runner AWS CLI
+        if: steps.config.outputs.perform_operation == 'true'
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client-16
+          aws --version
+      - name: Download selected or latest Identifikte backup and checksum
+        if: steps.config.outputs.perform_operation == 'true'
+        run: |
+          set -euo pipefail
+          key="$REQUESTED_BACKUP_KEY"
+          if [ -z "$key" ]; then
+            key=$(aws s3api list-objects-v2 --bucket "$BUCKET_NAME" --prefix 'identifikte-backup-' --endpoint-url "$R2_ENDPOINT" --query "Contents[?ends_with(Key, '.dump')] | sort_by(@, &LastModified)[-1].Key" --output text)
+          fi
+          BACKUP_KEY="$key" node -e 'if (!require("./.github/scripts/identifikte-backup-config.cjs").KEY_PATTERN.test(process.env.BACKUP_KEY)) process.exit(1)'
+          aws s3 cp "s3://$BUCKET_NAME/$key" ./restore.dump --endpoint-url "$R2_ENDPOINT" --only-show-errors
+          aws s3 cp "s3://$BUCKET_NAME/$key.sha256" ./restore.dump.sha256 --endpoint-url "$R2_ENDPOINT" --only-show-errors
+          test -s ./restore.dump
+      - name: Verify checksum and dump readability
+        if: steps.config.outputs.perform_operation == 'true'
+        run: node 06_IdentifiKte/identifikte-events-api/scripts/postgres-backup-verify.js restore.dump restore.dump.sha256
+      - name: Restore only into the ephemeral PostgreSQL service and validate schema
+        if: steps.config.outputs.perform_operation == 'true'
+        run: node 06_IdentifiKte/identifikte-events-api/scripts/postgres-restore-test.js --backup restore.dump --checksum restore.dump.sha256

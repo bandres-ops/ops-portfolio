@@ -5,6 +5,10 @@ npm-debug.log
 !.env.example
 !.env.*.example
 dist/
+# The dependency patch's canonical type definitions are installation inputs.
+!patches/capacitor-secure-storage-plugin+0.13.0/dist/
+!patches/capacitor-secure-storage-plugin+0.13.0/dist/esm/
+!patches/capacitor-secure-storage-plugin+0.13.0/dist/esm/definitions.d.ts
 coverage/
 .git
 .gitignore

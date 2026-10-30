@@ -3,24 +3,10 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import tailwindcss from '@tailwindcss/vite';
 
-const assertStagingApiUrl = (mode) => {
-  if (mode !== 'staging') return;
-  const env = loadEnv(mode, process.cwd(), '');
-  const value = String(env.VITE_API_URL || '').trim();
-  if (env.VITE_APP_ENV !== 'staging' || !value) {
-    throw new Error('El build staging requiere VITE_APP_ENV=staging y VITE_API_URL');
-  }
-  const parsed = new URL(value);
-  if (parsed.protocol !== 'https:' || /localhost|127\.0\.0\.1|10\.0\.2\.2/.test(parsed.hostname)) {
-    throw new Error('La API de staging debe usar HTTPS y un host remoto');
-  }
-  if (parsed.hostname === 'api.identifikte.com') {
-    throw new Error('El build staging no puede apuntar a la API productiva');
-  }
-};
+import { validateBuildApiConfig } from '../shared/stagingApiConfig.cjs'
 
 export default defineConfig(({ mode }) => {
-  assertStagingApiUrl(mode);
+  validateBuildApiConfig(mode, loadEnv(mode, process.cwd(), ''));
   return {
   plugins: [
     tailwindcss(),

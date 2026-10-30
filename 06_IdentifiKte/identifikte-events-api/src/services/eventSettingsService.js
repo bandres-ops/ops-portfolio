@@ -15,6 +15,7 @@ const ALLOWED_SETTINGS_KEYS = [
   'branding',
   'discoverable',
   'ticket_pricing_mode',
+  'pricing_estimate_method',
 ];
 
 const TICKET_PRICING_MODES = new Set(['final_price', 'base_plus_platform_fee']);
@@ -148,6 +149,9 @@ const sanitizeSettings = (settings = {}, existingSettings = {}) => {
 
 const sanitizeIntegrationSettings = (settings = {}, existingSettings = {}) => {
   const sanitized = { ...settings };
+  if (settings.pricing_estimate_method !== undefined && !['manual_transfer', 'mercadopago'].includes(settings.pricing_estimate_method)) {
+    throw new AppError('El medio de cobro de la estimación no es válido.', 400, 'VALIDATION_ERROR');
+  }
   if (settings.price !== undefined && settings.price !== null) {
     if (!isValidTicketPrice(settings.price)) {
       throw new AppError('El precio debe estar entre $0 y $100.000.000, con hasta dos decimales', 400, 'VALIDATION_ERROR');

@@ -13,6 +13,7 @@ const { queueEmailChangeNotification } = require('../services/emailChangeEmail')
 const { resolveEventAccess } = require('../middleware/auth');
 const {
   loginSession,
+  createLoginSession,
   refreshSession,
   logoutSession,
   revokeAllSessionsForUser,
@@ -42,7 +43,7 @@ const classifyLegacyPasswordHash = (stored) => {
 };
 const getScopedEventId = (user) => user.staff_event_id || user.admin_event_id || null;
 
-const buildSessionUser = async (user) => {
+const buildSessionUser = async (user, client = db) => {
   if (user.role === 'superadmin') {
     return {
       id: user.id,
@@ -87,7 +88,7 @@ const buildSessionUser = async (user) => {
 
   const eventId = getScopedEventId(user);
   const access = eventId
-    ? await resolveEventAccess({ id: user.id, role: user.role, organizationId: user.organization_id }, eventId)
+    ? await resolveEventAccess({ id: user.id, role: user.role, organizationId: user.organization_id }, eventId, client)
     : { allowed: false, permissions: {} };
 
   return {
@@ -175,8 +176,8 @@ const fetchSessionUserByEmail = async (email) => {
   return result.rows[0];
 };
 
-const fetchSessionUserById = async (id) => {
-  const result = await db.query(
+const fetchSessionUserById = async (id, client = db) => {
+  const result = await client.query(
     `SELECT u.*,
       (SELECT s.event_id
        FROM staff s
@@ -327,123 +328,80 @@ const login = async (req, res, next) => {
   });
 };
 
-const verifyMfaLogin = async (req, res, next) => {
-  runWithGlobalContext({ actor: { type: 'system_auth' }, reason: 'password-reset-request' }, async () => {
-    try {
-      const { challengeToken, code } = req.body;
-      if (!challengeToken || !code) {
-        throw new AppError('Faltan parámetros requeridos', 400, 'MISSING_FIELDS');
-      }
+const completeMfaChallenge = async (req, isRecovery) => {
+  const { challengeToken, code, recoveryCode } = req.body;
+  if (!challengeToken || !(isRecovery ? recoveryCode : code)) {
+    throw new AppError('Faltan parámetros requeridos', 400, 'MISSING_FIELDS');
+  }
+  let payload;
+  try {
+    payload = jwt.verify(challengeToken, JWT_SECRET, {
+      algorithms: ['HS256'], issuer: 'identifikte-api', audience: 'identifikte-admin',
+    });
+  } catch {
+    throw new AppError('Token de desafío inválido o expirado', 401, 'INVALID_TOKEN');
+  }
+  if (!payload.mfaChallenge || !payload.userId) {
+    throw new AppError('Token de desafío inválido', 401, 'INVALID_TOKEN');
+  }
 
-      let payload;
-      try {
-        payload = jwt.verify(challengeToken, JWT_SECRET, { issuer: 'identifikte-api', audience: 'identifikte-admin' });
-      } catch (err) {
-        throw new AppError('Token de desafío inválido o expirado', 401, 'INVALID_TOKEN');
-      }
-
-      if (!payload.mfaChallenge || !payload.userId) {
-        throw new AppError('Token de desafío inválido', 401, 'INVALID_TOKEN');
-      }
-
-      const user = await fetchSessionUserById(payload.userId);
-      if (!user || !user.mfa_enabled || !user.mfa_secret) {
+  return db.withGlobalTransaction(
+    { actor: { type: 'system_auth' }, reason: isRecovery ? 'mfa-recovery-session' : 'mfa-totp-session' },
+    async (client) => {
+      // All MFA mutation paths acquire the user lock before recovery-code rows.
+      await client.query("SELECT id FROM users WHERE id = $1 FOR UPDATE", [payload.userId]);
+      const user = await fetchSessionUserById(payload.userId, client);
+      if (!user || !user.mfa_enabled || (!isRecovery && !user.mfa_secret)) {
         throw new AppError('MFA no está habilitado para este usuario', 400, 'MFA_NOT_ENABLED');
       }
 
-      const secret = decryptData(user.mfa_secret);
-      
-      // Allow a slightly larger time window (window: 1 means current, previous and next 30s)
-      const isValid = verifySync({ token: code, secret, epochTolerance: 1 }).valid;
-      
-      if (!isValid) {
-        throw new AppError('Código incorrecto', 401, 'INVALID_MFA_CODE');
+      if (isRecovery) {
+        const hashedCode = sha256(recoveryCode.trim());
+        const claimed = await client.query(
+          `UPDATE user_mfa_recovery_codes SET used = TRUE
+           WHERE user_id = $1 AND code_hash = $2 AND used = FALSE RETURNING id`,
+          [user.id, hashedCode]
+        );
+        if (claimed.rows.length === 0) {
+          throw new AppError('Código de recuperación inválido o ya utilizado', 401, 'INVALID_RECOVERY_CODE');
+        }
+      } else {
+        const secret = decryptData(user.mfa_secret);
+        if (!verifySync({ token: code, secret, epochTolerance: 1 }).valid) {
+          throw new AppError('Código incorrecto', 401, 'INVALID_MFA_CODE');
+        }
       }
 
-      // Update last login
-      await db.query(`UPDATE users SET last_login = NOW() WHERE id = $1`, [user.id]);
-
-      req.auditActor = { id: user.id, role: user.role, organizationId: user.organization_id };
-
-      const tokens = await loginSession(user, req);
-      const isMobile = req.headers['x-client-type'] === 'mobile';
-      setRefreshCookie(res, tokens.refreshToken);
-
-      res.json({
-        success: true,
-        data: {
-          user: await buildSessionUser(user),
-          accessToken: tokens.accessToken,
-          tokens: { accessToken: tokens.accessToken, ...(isMobile && { refreshToken: tokens.refreshToken }) },
-        },
-      });
-    } catch (err) {
-      next(err);
+      await client.query('UPDATE users SET last_login = NOW() WHERE id = $1', [user.id]);
+      const tokens = await createLoginSession(client, user, req);
+      const sessionUser = await buildSessionUser(user, client);
+      return { tokens, sessionUser, actor: { id: user.id, role: user.role, organizationId: user.organization_id } };
     }
-  });
+  );
 };
 
-const verifyMfaRecovery = async (req, res, next) => {
-  runWithGlobalContext({ actor: { type: 'system_auth' }, reason: 'password-reset-token-lookup' }, async () => {
-    try {
-      const { challengeToken, recoveryCode } = req.body;
-      if (!challengeToken || !recoveryCode) {
-        throw new AppError('Faltan parámetros requeridos', 400, 'MISSING_FIELDS');
-      }
-
-      let payload;
-      try {
-        payload = jwt.verify(challengeToken, JWT_SECRET, { issuer: 'identifikte-api', audience: 'identifikte-admin' });
-      } catch (err) {
-        throw new AppError('Token de desafío inválido o expirado', 401, 'INVALID_TOKEN');
-      }
-
-      if (!payload.mfaChallenge || !payload.userId) {
-        throw new AppError('Token de desafío inválido', 401, 'INVALID_TOKEN');
-      }
-
-      const user = await fetchSessionUserById(payload.userId);
-      if (!user || !user.mfa_enabled) {
-        throw new AppError('MFA no está habilitado para este usuario', 400, 'MFA_NOT_ENABLED');
-      }
-
-      // Consume the recovery code atomically. This prevents two concurrent
-      // requests from both authenticating with the same one-time code.
-      const hashedCode = crypto.createHash('sha256').update(recoveryCode.trim()).digest('hex');
-      const result = await db.query(
-        `UPDATE user_mfa_recovery_codes
-         SET used = TRUE
-         WHERE user_id = $1 AND code_hash = $2 AND used = FALSE
-         RETURNING id`,
-        [user.id, hashedCode]
-      );
-
-      if (result.rows.length === 0) {
-        throw new AppError('Código de recuperación inválido o ya utilizado', 401, 'INVALID_RECOVERY_CODE');
-      }
-
-      // Update last login
-      await db.query(`UPDATE users SET last_login = NOW() WHERE id = $1`, [user.id]);
-
-      req.auditActor = { id: user.id, role: user.role, organizationId: user.organization_id };
-
-      const tokens = await loginSession(user, req);
-      const isMobile = req.headers['x-client-type'] === 'mobile';
-      setRefreshCookie(res, tokens.refreshToken);
-
-      res.json({
-        success: true,
-        data: {
-          user: await buildSessionUser(user),
-          accessToken: tokens.accessToken,
-          tokens: { accessToken: tokens.accessToken, ...(isMobile && { refreshToken: tokens.refreshToken }) },
-        },
-      });
-    } catch (err) {
-      next(err);
-    }
-  });
+const createMfaSessionHandler = (isRecovery) => async (req, res, next) => {
+  try {
+    const { tokens, sessionUser, actor } = await completeMfaChallenge(req, isRecovery);
+    // Cookies/tokens are exposed only after the DB commit, never on a rollback.
+    req.auditActor = actor;
+    const isMobile = req.headers['x-client-type'] === 'mobile';
+    setRefreshCookie(res, tokens.refreshToken);
+    res.json({
+      success: true,
+      data: {
+        user: sessionUser,
+        accessToken: tokens.accessToken,
+        tokens: { accessToken: tokens.accessToken, ...(isMobile && { refreshToken: tokens.refreshToken }) },
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
 };
+
+const verifyMfaLogin = createMfaSessionHandler(false);
+const verifyMfaRecovery = createMfaSessionHandler(true);
 
 const requestPasswordReset = async (req, res, next) => {
   try {

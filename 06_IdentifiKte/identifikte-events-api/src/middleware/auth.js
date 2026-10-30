@@ -269,18 +269,18 @@ const requireAuth = async (req, res, next) => {
   }
 };
 
-const resolveEventAccess = async (user, eventId) => {
+const resolveEventAccess = async (user, eventId, client = db) => {
   if (!user || !eventId) {
     return { allowed: false, reason: 'MISSING_CONTEXT' };
   }
 
   if (user.role === 'superadmin' || user.role === 'saas_owner') {
-    const eventResult = await db.query(`SELECT organization_id FROM events WHERE id=$1 LIMIT 1`, [eventId]);
+    const eventResult = await client.query(`SELECT organization_id FROM events WHERE id=$1 LIMIT 1`, [eventId]);
     return { allowed: true, scope: 'superadmin', eventId, organizationId: eventResult.rows[0]?.organization_id || null, permissions: { '*': true } };
   }
 
   if (user.role === 'owner') {
-    const result = await db.query(
+    const result = await client.query(
       `SELECT id, organization_id FROM events WHERE id = $1 AND organization_id = $2 LIMIT 1`,
       [eventId, user.organizationId]
     );
@@ -291,7 +291,7 @@ const resolveEventAccess = async (user, eventId) => {
   }
 
   if (user.role === 'admin') {
-    const result = await db.query(
+    const result = await client.query(
       `SELECT id, organization_id
        FROM events
        WHERE id = $1 AND organization_id = $2
@@ -306,7 +306,7 @@ const resolveEventAccess = async (user, eventId) => {
   }
 
   if (user.role === 'staff') {
-    const result = await db.query(
+    const result = await client.query(
       `SELECT s.id, s.role, s.permissions, e.organization_id
        FROM staff s JOIN events e ON e.id=s.event_id AND e.organization_id=s.organization_id
        WHERE s.event_id = $1 AND s.user_id = $2 AND s.status = 'active'

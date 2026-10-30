@@ -1,6 +1,7 @@
 const crypto = require('node:crypto');
 const path = require('node:path');
 const bcrypt = require(path.resolve(__dirname, '../../identifikte-events-api/node_modules/bcryptjs'));
+const { configureTestEnvironment } = require('./testEnvironment');
 
 const apiRoot = path.resolve(__dirname, '../../identifikte-events-api');
 let db;
@@ -8,26 +9,6 @@ let prepareDatabase;
 let resetDatabase;
 
 const password = 'E2E-Test-Password-123!';
-
-const configureTestEnvironment = () => {
-  process.env.NODE_ENV = 'test';
-  process.env.PORT = process.env.PORT || '3000';
-  process.env.DATABASE_URL = process.env.TEST_DATABASE_URL || 'postgresql://testuser:testpassword@127.0.0.1:5433/identifikte_test';
-  if (!/identifikte_test/i.test(new URL(process.env.DATABASE_URL).pathname)) {
-    throw new Error('E2E fixtures require a database named identifikte_test');
-  }
-  process.env.JWT_SECRET = process.env.TEST_JWT_SECRET || 'e2e-jwt-secret';
-  process.env.JWT_REFRESH_SECRET = process.env.TEST_JWT_REFRESH_SECRET || 'e2e-refresh-secret';
-  process.env.FRONTEND_URL = process.env.TEST_FRONTEND_URL || 'http://127.0.0.1:5175';
-  process.env.PUBLIC_API_URL = process.env.E2E_API_URL || 'http://127.0.0.1:3000';
-  process.env.MERCADOPAGO_ACCESS_TOKEN = 'e2e-mock-token';
-  process.env.MERCADOPAGO_WEBHOOK_SECRET = 'e2e-webhook-secret-1234';
-  process.env.MERCADOPAGO_WEBHOOK_URL = `${process.env.PUBLIC_API_URL}/api/public/payments/mercadopago/webhook`;
-  process.env.AUTH_COOKIE_SECURE = 'false';
-  process.env.AUTH_COOKIE_SAMESITE = 'lax';
-  process.env.USE_REDIS = process.env.USE_REDIS || 'false';
-  process.env.LOG_LEVEL = 'silent';
-};
 
 const loadApiTestInfrastructure = () => {
   if (db) return;
@@ -42,6 +23,15 @@ const createOrganization = async (id, name) => {
      ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name`,
     [id, name]
   );
+  await db.withTenantTransaction(id, (client) => client.query(
+    `INSERT INTO billing_details (organization_id, mp_access_token, mp_user_id, mp_expires_at)
+     VALUES ($1, 'e2e-mock-token-only', 'e2e-seller', NOW() + INTERVAL '180 days')
+     ON CONFLICT (organization_id) DO UPDATE SET
+       mp_access_token = EXCLUDED.mp_access_token,
+       mp_user_id = EXCLUDED.mp_user_id,
+       mp_expires_at = EXCLUDED.mp_expires_at`,
+    [id]
+  ));
 };
 
 const createUser = async ({ id, email, fullName, role, organizationId }) => {
@@ -86,7 +76,7 @@ const createEvent = async ({ id, organizationId, adminId, name, slug }) => {
 const bootstrap = async () => {
   configureTestEnvironment();
   loadApiTestInfrastructure();
-  prepareDatabase();
+  await prepareDatabase();
   await resetDatabase();
 
   const organizationA = crypto.randomUUID();

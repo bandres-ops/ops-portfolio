@@ -36,13 +36,13 @@ import { FEATURE_CODES } from '../services/featureEntitlementService';
 import { getScannerPreferences, saveScannerPreferences } from '../utils/scannerPreferences';
 import {
   getOfflineScannerStatus,
-  getPendingOfflineScans,
   isOfflineScannerSupported,
   markOfflineScannerCheckedIn,
   replaceOfflineScannerCache,
-  settleOfflineScan,
   validateOfflineScan,
 } from '../services/offlineScannerStore';
+
+import { syncPendingOfflineScans } from '../services/offlineScannerSync';
 
 const RESULT_META = {
   valid: {
@@ -364,25 +364,7 @@ export default function StaffScannerPage() {
     offlineSyncingRef.current = true;
     setOfflineSyncing(true);
     try {
-      const pendingScans = await getPendingOfflineScans(eventId);
-      for (const scan of pendingScans) {
-        try {
-          const { data } = await api.post(`/api/events/${eventId}/scanner/scan`, {
-            code: scan.code,
-            clientScanId: scan.id,
-            offlineScannedAt: scan.scanned_at,
-          });
-          const result = data?.data || {};
-          await settleOfflineScan(
-            scan.id,
-            result.status === 'valid' ? 'synced' : 'conflict',
-            result.message || null,
-          );
-        } catch (error) {
-          if (!error?.response) break;
-          await settleOfflineScan(scan.id, 'conflict', error?.response?.data?.error?.message || 'No se pudo confirmar el ingreso.');
-        }
-      }
+      await syncPendingOfflineScans(eventId);
       await refreshOfflineScannerStatus();
     } finally {
       offlineSyncingRef.current = false;

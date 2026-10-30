@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import StaffScannerPage from '../StaffScannerPage';
 import api from '../../services/api';
-import { validateOfflineScan, markOfflineScannerCheckedIn } from '../../services/offlineScannerStore';
+import { validateOfflineScan, markOfflineScannerCheckedIn, getPendingOfflineScans, settleOfflineScan } from '../../services/offlineScannerStore';
 
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ user: { role: 'staff' }, logout: vi.fn() }) }));
 vi.mock('../../components/layout/Sidebar', () => ({ Sidebar: () => <aside /> }));
@@ -62,4 +62,15 @@ describe('StaffScannerPage offline credential handling', () => {
     expect(await screen.findByText('Acceso validado sin conexión')).toBeInTheDocument();
     expect(markOfflineScannerCheckedIn).not.toHaveBeenCalled();
   });
+  it('keeps queued scans after HTTP 500', async () => {
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
+    getPendingOfflineScans.mockResolvedValueOnce([{ id: 'scan-1', code: 'idk:v1:test', scanned_at: '2026-10-30T00:00:00Z' }]);
+    api.get.mockResolvedValue({ data: { data: { records: [], nextOffset: null } } });
+    api.post.mockRejectedValue({ response: { status: 500, data: { error: { message: 'Synthetic server failure' } } } });
+    renderPage();
+    await waitFor(() => expect(api.post).toHaveBeenCalled());
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith(expect.stringContaining('/offline-cache'), expect.any(Object)));
+    expect(settleOfflineScan).not.toHaveBeenCalled();
+  });
+
 });

@@ -6,6 +6,7 @@
   "scripts": {
     "test": "playwright test",
     "test:critical": "playwright test tests/critical-flows.spec.js",
+    "test:config": "node --test support/testEnvironment.test.js",
     "test:install": "playwright install --with-deps chromium",
     "test:db:up": "npm --prefix ../identifikte-events-api run test:db:up",
     "test:db:down": "npm --prefix ../identifikte-events-api run test:db:down"

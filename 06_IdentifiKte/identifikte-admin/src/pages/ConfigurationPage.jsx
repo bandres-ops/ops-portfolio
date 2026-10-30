@@ -32,6 +32,8 @@ import EmergencyControlsSection from "../components/settings/EmergencyControlsSe
 import UpgradeCard from "../components/entitlements/UpgradeCard";
 import PageErrorBanner from "../components/PageErrorBanner";
 import EventTicketTypesEditor from "../components/events/EventTicketTypesEditor";
+import { getEstimateMethod, resolveTicketQuantities } from '../utils/eventPricingEstimate';
+import { usePricingContext } from '../hooks/usePricingContext';
 import { PRICE_MODES } from "../utils/ticketPricing";
 import { getEventPaymentMethodLabel } from "../utils/eventPaymentSettings";
 import { getScannerPreferences, saveScannerPreferences } from "../utils/scannerPreferences";
@@ -168,8 +170,7 @@ export default function ConfigurationPage() {
   const [event, setEvent] = useState(null);
   const [settings, setSettings] = useState(empty);
   const [ticketTypes, setTicketTypes] = useState([]);
-  const [pricingFeePercent, setPricingFeePercent] = useState(null);
-  const [pricingTariffCatalog, setPricingTariffCatalog] = useState(null);
+  const pricing = usePricingContext({ eventId, enabled: Boolean(eventId) });
   const ticketConfigBaseline = useRef(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -198,7 +199,7 @@ export default function ConfigurationPage() {
         setEvent(r.data.data.event);
         const loadedTickets = Array.isArray(saved.ticket_types) && saved.ticket_types.length ? saved.ticket_types : [{ id: 'ticket-legacy', name: 'General', description: '', quantity: String(saved.capacity || ''), price: String(saved.price || 0), pricing_mode: saved.ticket_pricing_mode || PRICE_MODES.BASE_PLUS_PLATFORM_FEE, active: true }];
         setTicketTypes(loadedTickets);
-        ticketConfigBaseline.current = { ticketTypes: loadedTickets, capacity: saved.capacity || '' };
+        ticketConfigBaseline.current = { ticketTypes: loadedTickets, capacity: saved.capacity || '', estimateMethod: getEstimateMethod(saved) };
         setSettings((v) => ({
           ...v,
           ...saved,
@@ -230,15 +231,6 @@ export default function ConfigurationPage() {
       live = false;
     };
   }, [eventId, toast]);
-  useEffect(() => {
-    let live = true;
-    api.get('/api/billing/pricing-context').then(({ data }) => {
-      if (!live) return;
-      setPricingFeePercent(data?.data?.feePercent ?? null);
-      setPricingTariffCatalog(data?.data?.tariffCatalog || null);
-    }).catch(() => {});
-    return () => { live = false; };
-  }, []);
   const save = async (partial = {}) => {
     const next = { ...settings, ...partial };
     try {
@@ -288,23 +280,24 @@ export default function ConfigurationPage() {
       },
     }));
   const saveTicketTypes = async () => {
-    const active = ticketTypes.filter((ticket) => ticket.active !== false);
-    if (!active.length || active.some((ticket) => !ticket.name?.trim() || !Number.isInteger(Number(ticket.quantity)) || Number(ticket.quantity) < 0 || !Number.isFinite(Number(ticket.price)) || Number(ticket.price) < 0)) {
+    const resolvedTickets = resolveTicketQuantities(ticketTypes, settings.capacity);
+    const active = resolvedTickets.filter((ticket) => ticket.active !== false);
+    if (!active.length || active.some((ticket) => !ticket.name?.trim() || ticket.quantity === '' || ticket.quantity == null || !Number.isInteger(Number(ticket.quantity)) || Number(ticket.quantity) < 0 || !Number.isFinite(Number(ticket.price)) || Number(ticket.price) < 0)) {
       toast.error('Completá al menos una entrada activa con nombre, cantidad y precio válidos.');
       return;
     }
     const capacity = Number(settings.capacity || 0);
-    if (ticketTypes.reduce((sum, ticket) => sum + Number(ticket.quantity || 0), 0) > capacity) {
+    if (resolvedTickets.reduce((sum, ticket) => sum + Number(ticket.quantity || 0), 0) > capacity) {
       toast.error('La suma de cupos por entrada supera la capacidad total del evento.');
       return;
     }
-    const didSave = await save({ ticket_types: ticketTypes, price: Number(active[0].price), ticket_pricing_mode: active[0].pricing_mode, capacity });
-    if (didSave) ticketConfigBaseline.current = { ticketTypes, capacity: String(capacity) };
+    const didSave = await save({ pricing_estimate_method: getEstimateMethod(settings), ticket_types: resolvedTickets, price: Number(active[0].price), ticket_pricing_mode: active[0].pricing_mode, capacity });
+    if (didSave) ticketConfigBaseline.current = { ticketTypes: resolvedTickets, capacity: String(capacity), estimateMethod: getEstimateMethod(settings) };
   };
   const cancelTicketChanges = () => {
     if (!ticketConfigBaseline.current) return;
     setTicketTypes(ticketConfigBaseline.current.ticketTypes);
-    setSettings((current) => ({ ...current, capacity: ticketConfigBaseline.current.capacity }));
+    setSettings((current) => ({ ...current, capacity: ticketConfigBaseline.current.capacity, pricing_estimate_method: ticketConfigBaseline.current.estimateMethod }));
   };
   if (loading)
     return (
@@ -464,8 +457,14 @@ export default function ConfigurationPage() {
                         onChange={setTicketTypes}
                         eventCapacity={settings.capacity || ''}
                         onEventCapacityChange={(value) => setSettings((current) => ({ ...current, capacity: value }))}
-                        feePercent={pricingFeePercent}
-                        tariffCatalog={pricingTariffCatalog}
+                        feePercent={pricing.feePercent}
+                        tariffCatalog={pricing.tariffCatalog}
+                        pricingLoading={pricing.loading}
+                        pricingError={pricing.error}
+                        onRetryPricing={pricing.retry}
+                        planCode={pricing.planCode}
+                        collectionMethod={getEstimateMethod(settings)}
+                        onCollectionMethodChange={(method) => setSettings((current) => ({ ...current, pricing_estimate_method: method }))}
                         currency={event?.organization?.currency || 'ARS'}
                       />
                       <div className="mt-5 flex justify-end border-t border-border-subtle pt-4">

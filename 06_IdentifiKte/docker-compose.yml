@@ -17,7 +17,8 @@ services:
 
   api:
     build:
-      context: ./identifikte-events-api
+      context: .
+      dockerfile: identifikte-events-api/Dockerfile
     command: ["sh", "-c", "npm run db:migrate && node src/index.js"]
     environment:
       NODE_ENV: ${NODE_ENV:-development}
@@ -48,7 +49,8 @@ services:
 
   admin:
     build:
-      context: ./identifikte-admin
+      context: .
+      dockerfile: identifikte-admin/Dockerfile
     ports:
       - "80:80"
     depends_on:

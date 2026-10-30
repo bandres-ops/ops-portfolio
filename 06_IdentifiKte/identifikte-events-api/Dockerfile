@@ -6,13 +6,13 @@ WORKDIR /app
 # Install dependencies for node-gyp (if needed by bcrypt or others)
 RUN apk add --no-cache python3 make g++ 
 
-COPY package.json package-lock.json ./
+COPY identifikte-events-api/package.json identifikte-events-api/package-lock.json ./
 RUN npm ci
 
 # Keep build tooling out of the runtime image while retaining native production modules.
 RUN npm prune --omit=dev
 
-COPY . .
+COPY identifikte-events-api/ .
 
 # Stage 2: Production Image
 FROM node:22-alpine AS runner
@@ -31,6 +31,10 @@ COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/src ./src
 COPY --from=builder /app/scripts ./scripts
 COPY --from=builder /app/db ./db
+# cardPrintRenderer resolves ../../../shared relative to /app/src/services.
+# This pure CommonJS module has no external runtime dependencies.
+COPY shared/cardLayoutGeometry.cjs /shared/cardLayoutGeometry.cjs
+COPY --from=builder /app/public ./public
 
 # Uploads directory
 RUN mkdir -p /app/uploads && chown -R appuser:appgroup /app/uploads

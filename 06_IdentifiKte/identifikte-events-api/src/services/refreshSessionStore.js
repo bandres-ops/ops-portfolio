@@ -297,29 +297,31 @@ const fetchAccessTokenSession = async (client, sessionId) => {
   return result.rows[0] || null;
 };
 
-const loginSession = async (user, req) =>
-  db.withGlobalTransaction({ actor: { type: 'system_auth' }, reason: 'create-admin-refresh-session' }, async (client) => {
-    const requestContext = getRequestContext(req);
-    const session = {
-      sessionId: crypto.randomUUID(),
-      familyId: crypto.randomUUID(),
-    };
-    const tokens = signTokenPair(user, session);
-    const expiresAt = new Date(Date.now() + REFRESH_TOKEN_TTL_SECONDS * 1000);
+// Caller owns this transaction; token signing and persistence must succeed together.
+const createLoginSession = async (client, user, req) => {
+  const requestContext = getRequestContext(req);
+  const session = { sessionId: crypto.randomUUID(), familyId: crypto.randomUUID() };
+  const tokens = signTokenPair(user, session);
+  const expiresAt = new Date(Date.now() + REFRESH_TOKEN_TTL_SECONDS * 1000);
 
-    await insertRefreshSession(client, {
-      userId: user.id,
-      organizationId: user.organization_id || null,
-      sessionId: session.sessionId,
-      familyId: session.familyId,
-      refreshToken: tokens.refreshToken,
-      expiresAt,
-      ipAddress: requestContext.ipAddress,
-      userAgent: requestContext.userAgent,
-    });
-
-    return tokens;
+  await insertRefreshSession(client, {
+    userId: user.id,
+    organizationId: user.organization_id || null,
+    sessionId: session.sessionId,
+    familyId: session.familyId,
+    refreshToken: tokens.refreshToken,
+    expiresAt,
+    ipAddress: requestContext.ipAddress,
+    userAgent: requestContext.userAgent,
   });
+  return tokens;
+};
+
+const loginSession = async (user, req) =>
+  db.withGlobalTransaction(
+    { actor: { type: 'system_auth' }, reason: 'create-admin-refresh-session' },
+    (client) => createLoginSession(client, user, req)
+  );
 
 const refreshSession = async ({ user, refreshToken, decoded, req }) =>
   withClient(async (client) => {
@@ -486,6 +488,7 @@ const logoutSession = async ({ accessToken, refreshToken, req }) =>
   );
 
 module.exports = {
+  createLoginSession,
   loginSession,
   refreshSession,
   logoutSession,

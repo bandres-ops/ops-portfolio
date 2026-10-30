@@ -1,32 +1,34 @@
-# IdentifiKTe E2E
+# Critical browser journey
 
-Suite Playwright mínima para los flujos críticos. Usa exclusivamente:
+`npm run test:critical` runs `tests/critical-flows.spec.js`; the Playwright
+configuration also limits this project to that spec. The journey covers the
+organizer login, event creation and publication, the public registration page,
+the mocked Mercado Pago checkout and signed payment webhook, QR creation and
+staff check-in, complimentary registration, plan entitlement, and tenant
+isolation.
 
-- PostgreSQL local de test (`identifikte_test`, puerto `5433`);
-- API local con `NODE_ENV=test`;
-- mock HTTP local de Mercado Pago (`127.0.0.1:3999`);
-- email en modo mock y Redis deshabilitado.
+## Isolated runtime
 
-No configurar `DATABASE_URL`, Neon, Upstash, Resend ni credenciales productivas para esta suite. Se puede sobreescribir únicamente `TEST_DATABASE_URL` si apunta a una base explícitamente temporal y cuyo nombre contenga `identifikte_test`.
+The runner and API use the same `TEST_DATABASE_URL`. It must target a local
+PostgreSQL database named `identifikte_ephemeral_<purpose>_test`, owned by
+`testuser`; `DATABASE_URL`, when set, must be identical. The test refuses
+production mode, remote hosts, non-test database names, and mismatched URLs.
+The CI job provisions a fresh PostgreSQL 16 service for each run. It starts the
+API, Vite admin, and the Mercado Pago HTTP mock locally; Redis and real payment,
+email, and cloud services are disabled.
 
-## Comandos
+For a local run, provide a disposable PostgreSQL database and set both URL
+variables to the same local target before running `npm ci`, `npm run test:config`,
+`npm run test:install`, and `npm run test:critical`. Do not point these
+variables at a shared, staging, or production database.
 
-Desde `06_IdentifiKte/e2e-audit`:
+## CI evidence
 
-```bash
-npm install
-npm run test:install
-npm run test:db:up
-npm run test:critical
-npm run test:db:down
-```
-
-El workflow Playwright levanta automáticamente la API local, el mock de Mercado Pago y el admin web. Las migraciones y fixtures se aplican en la base local de test; el cleanup elimina solamente las organizaciones creadas por la suite.
-
-Para diagnóstico sin ejecutar navegadores:
-
-```bash
-npm run test:critical -- --list
-```
-
-Capturas, vídeo y trace se conservan únicamente ante fallo/reintento.
+The active check is `.github/workflows/ci.yml` at the repository root; nested
+workflow YAML is not executed by GitHub Actions. The `critical-browser-e2e` job
+installs Chromium from the Playwright version in the lockfile and invokes the
+named critical spec. No `continue-on-error` or failure suppression is used.
+On failure, CI retains the HTML report, screenshots, and video for seven days.
+Playwright tracing is disabled to avoid recording authorization headers or
+session tokens. All login and provider credentials are fixed test-only values;
+the job uses no GitHub secrets.

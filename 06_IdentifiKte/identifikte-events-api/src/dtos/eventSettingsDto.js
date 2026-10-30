@@ -65,7 +65,7 @@ const toAdminEventSettings = (settings = {}, { canManagePayments = false, ticket
     'capacity', 'price', 'email_sender', 'sender_name', 'custom_email_message', 'coverUrl', 'coverImage',
     'allow_offline_payments', 'logo_url', 'whatsapp_enabled', 'branding',
     'email', 'whatsapp', 'support_whatsapp', 'discoverable', 'ticket_pricing_mode',
-    'ticket_types',
+    'ticket_types', 'pricing_estimate_method',
   ]);
   if (Array.isArray(result.ticket_types)) result.ticket_types = result.ticket_types.map((ticket) => ({ ...ticket, soldCount: Number(ticketSoldCounts[ticket.name] ?? ticket.soldCount ?? 0) }));
   if (settings.branding && typeof settings.branding === 'object') result.branding = toPublicBranding(settings.branding);

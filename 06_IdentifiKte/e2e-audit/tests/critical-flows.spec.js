@@ -9,18 +9,24 @@ let staffToken;
 let standardToken;
 let event;
 let registration;
+let webhookSecret;
 
 const auth = (token) => ({ Authorization: `Bearer ${token}` });
 
 test.describe.serial('IdentifiKTe critical E2E flows', () => {
   test.beforeAll(async () => {
     fixture = await bootstrap();
-    api = await request.newContext({ baseURL: fixture.apiBaseURL });
+    webhookSecret = process.env.MERCADOPAGO_WEBHOOK_SECRET;
+    api = await request.newContext({
+      baseURL: fixture.apiBaseURL,
+      extraHTTPHeaders: { Origin: fixture.adminBaseURL },
+    });
 
     const login = async (email) => {
       const response = await api.post('/api/auth/login', { data: { email, password: fixture.password } });
-      expect(response.ok()).toBeTruthy();
-      return (await response.json()).data.accessToken;
+      const body = await response.json();
+      expect(response.ok(), `fixture login failed with HTTP ${response.status()} (${body.error?.code || 'unknown'})`).toBeTruthy();
+      return body.data.accessToken;
     };
 
     organizerToken = await login(fixture.admin.email);
@@ -50,7 +56,7 @@ test.describe.serial('IdentifiKTe critical E2E flows', () => {
           endDate: new Date(Date.now() + 172800000).toISOString(),
         },
         location: { city: 'Buenos Aires' },
-        settings: { capacity: 50, price: 1500, payment_methods: { mercado_pago: { enabled: true, access_token: 'e2e-mock-token' } } },
+        settings: { capacity: 50, price: 1500 },
         status: 'draft',
         registration_mode: 'custom',
       },
@@ -95,7 +101,7 @@ test.describe.serial('IdentifiKTe critical E2E flows', () => {
     const requestId = `e2e-request-${registration.id}`;
     const ts = Math.floor(Date.now() / 1000);
     const manifest = `id:${paymentId};request-id:${requestId};ts:${ts};`;
-    const signature = crypto.createHmac('sha256', 'e2e-webhook-secret-1234').update(manifest).digest('hex');
+    const signature = crypto.createHmac('sha256', webhookSecret).update(manifest).digest('hex');
     const webhook = await api.post('/api/public/payments/mercadopago/webhook', {
       headers: { 'x-request-id': requestId, 'x-signature': `ts=${ts},v1=${signature}` },
       data: { type: 'payment', action: 'payment.updated', data: { id: paymentId }, external_reference: registration.id },

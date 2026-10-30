@@ -12,6 +12,8 @@ import { Button } from '../../components/ui/Button';
 import { getCreatedEventNavigation, getEventCreationOnboardingStep } from '../../utils/eventCreationNavigation';
 import EventTicketTypesEditor from '../events/EventTicketTypesEditor';
 import { PRICE_MODES } from '../../utils/ticketPricing';
+import { COLLECTION_METHODS, resolveTicketQuantities } from '../../utils/eventPricingEstimate';
+import { usePricingContext } from '../../hooks/usePricingContext';
 
 const ADMIN_PAGE_SIZE = 8;
 
@@ -64,27 +66,17 @@ export default function CreateEventModal({ open, onClose, onCreated }) {
   const [adminLoading, setAdminLoading] = useState(false);
   const [adminError, setAdminError] = useState('');
   const [adminReloadToken, setAdminReloadToken] = useState(0);
-  const [pricingFeePercent, setPricingFeePercent] = useState(null);
-  const [pricingTariffCatalog, setPricingTariffCatalog] = useState(null);
+  const [collectionMethod, setCollectionMethod] = useState(COLLECTION_METHODS.TRANSFER);
+  const pricing = usePricingContext({ enabled: open && (isAdmin || Boolean(form.adminId)), adminId: isAdmin ? undefined : form.adminId });
+  const resolvedTickets = resolveTicketQuantities(tickets, form.capacity);
   const selectedAdminIdRef = useRef('');
   const formRef = useRef(null);
 
   useEffect(() => {
     if (!open) return;
-    let cancelled = false;
-    Promise.resolve().then(() => api.get('/api/billing/pricing-context')).then(({ data }) => {
-      if (!cancelled) {
-        setPricingFeePercent(data?.data?.feePercent ?? null);
-        setPricingTariffCatalog(data?.data?.tariffCatalog || null);
-      }
-    }).catch(() => {});
-    return () => { cancelled = true; };
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
     setForm(initialForm);
     setTickets(initialTickets);
+    setCollectionMethod(COLLECTION_METHODS.TRANSFER);
     setTicketErrors({});
     setStep(1);
     setErrors({});
@@ -166,14 +158,15 @@ export default function CreateEventModal({ open, onClose, onCreated }) {
       if (values.capacity && (!Number.isInteger(capacity) || capacity <= 0)) {
         errs.capacity = 'La capacidad debe ser un numero entero mayor a 0.';
       }
-      const activeTickets = tickets.filter((ticket) => ticket.active !== false);
+      const activeTickets = resolvedTickets.filter((ticket) => ticket.active !== false);
       const invalid = {};
       activeTickets.forEach((ticket) => {
-        if (!ticket.name.trim() || !Number.isInteger(Number(ticket.quantity)) || Number(ticket.quantity) < 0 || !Number.isFinite(Number(ticket.price)) || Number(ticket.price) < 0 || Number(ticket.price) > 100000000 || Math.abs(Math.round(Number(ticket.price) * 100) / 100 - Number(ticket.price)) >= 1e-8) invalid[ticket.id] = 'Completá nombre, cantidad entera y precio válido para esta entrada.';
+        if (!ticket.name.trim() || ticket.quantity === '' || ticket.quantity == null || !Number.isInteger(Number(ticket.quantity)) || Number(ticket.quantity) < 0 || !Number.isFinite(Number(ticket.price)) || Number(ticket.price) < 0 || Number(ticket.price) > 100000000 || Math.abs(Math.round(Number(ticket.price) * 100) / 100 - Number(ticket.price)) >= 1e-8) invalid[ticket.id] = 'Completá nombre, cantidad entera y precio válido para esta entrada.';
       });
       if (activeTickets.length === 0) errs.capacity = 'Agregá al menos un tipo de entrada activo.';
       if (new Set(activeTickets.map((ticket) => ticket.name.trim().toLowerCase())).size !== activeTickets.length) errs.capacity = 'Los nombres de las entradas deben ser únicos.';
-      if (tickets.reduce((sum, ticket) => sum + (Number(ticket.quantity) || 0), 0) > capacity) errs.capacity = 'La suma de entradas supera la capacidad total del evento.';
+      if (resolvedTickets.reduce((sum, ticket) => sum + (Number(ticket.quantity) || 0), 0) > capacity) errs.capacity = 'La suma de entradas supera la capacidad total del evento.';
+      if (Object.keys(invalid).length) errs.capacity ||= 'Revisá los datos de las entradas.';
       setTicketErrors(invalid);
     }
 
@@ -237,7 +230,7 @@ export default function CreateEventModal({ open, onClose, onCreated }) {
           endDate: form.endDate,
         },
         location: { address: form.location.trim() },
-        settings: { capacity: Number(form.capacity), price: Number(tickets.find((ticket) => ticket.active !== false)?.price || 0), ticket_pricing_mode: tickets[0]?.pricing_mode || form.ticket_pricing_mode, ticket_types: tickets },
+        settings: { capacity: Number(form.capacity), price: Number(resolvedTickets.find((ticket) => ticket.active !== false)?.price || 0), ticket_pricing_mode: resolvedTickets[0]?.pricing_mode || form.ticket_pricing_mode, ticket_types: resolvedTickets, pricing_estimate_method: collectionMethod },
         registration_mode: form.registration_mode,
         status: isAdmin ? 'draft' : finalStatus,
         ...(isAdmin ? {} : { adminId: form.adminId || null }),
@@ -275,7 +268,7 @@ export default function CreateEventModal({ open, onClose, onCreated }) {
   };
 
   const previewName = form.name.trim() || 'Tu próximo evento';
-  const firstPrice = tickets.find((ticket) => ticket.active !== false)?.price;
+  const firstPrice = resolvedTickets.find((ticket) => ticket.active !== false)?.price;
   const priceLabel = firstPrice === '' || firstPrice == null ? 'A confirmar' : Number(firstPrice) === 0 ? 'Gratis' : Number(firstPrice).toLocaleString('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 });
   const previewDate = form.startDate ? new Intl.DateTimeFormat('es-AR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(form.startDate)) : 'Elegí fecha y hora';
   const statusLabel = STATUS_OPTIONS.find((option) => option.value === form.status)?.label || 'Borrador';
@@ -323,7 +316,7 @@ export default function CreateEventModal({ open, onClose, onCreated }) {
             </div>
             <div className="mt-6 border-t border-border-subtle pt-5">
               <Title icon={Users} title="Entradas y capacidad" text="Definí la capacidad total y el precio base de tus entradas."/>
-              <div className="mt-5"><EventTicketTypesEditor tickets={tickets} onChange={setTickets} eventCapacity={form.capacity} onEventCapacityChange={(value) => setForm((current) => ({ ...current, capacity: value }))} feePercent={pricingFeePercent} tariffCatalog={pricingTariffCatalog} errors={ticketErrors}/>{errors.capacity && <p role="alert" className="mt-2 text-xs text-danger">{errors.capacity}</p>}</div>
+              <div className="mt-5"><EventTicketTypesEditor tickets={tickets} onChange={setTickets} eventCapacity={form.capacity} onEventCapacityChange={(value) => setForm((current) => ({ ...current, capacity: value }))} feePercent={pricing.feePercent} tariffCatalog={pricing.tariffCatalog} pricingLoading={pricing.loading} pricingError={pricing.error} onRetryPricing={pricing.retry} planCode={pricing.planCode} collectionMethod={collectionMethod} onCollectionMethodChange={setCollectionMethod} errors={ticketErrors}/>{errors.capacity && <p role="alert" className="mt-2 text-xs text-danger">{errors.capacity}</p>}</div>
             </div>
           </section>}
 

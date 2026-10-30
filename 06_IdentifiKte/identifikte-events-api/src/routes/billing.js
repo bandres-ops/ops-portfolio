@@ -23,10 +23,10 @@ router.post('/mercadopago/webhook', webhookRateLimiter, paymentsUnavailable, saa
 
 // All billing routes below require admin or superadmin role
 router.use(requireAuth);
+router.get('/pricing-context', requireRole('admin', 'superadmin', 'owner', 'saas_owner'), getPricingContext);
 router.use(requireRole('admin', 'superadmin', 'owner'));
 
 router.get('/plans', getPlans);
-router.get('/pricing-context', getPricingContext);
 
 router.get('/subscription', getActiveSubscription);
 router.post('/subscription/change-plan', paymentsUnavailable, auditAction({ action: 'change_plan', entity: 'subscription' }), changePlan);

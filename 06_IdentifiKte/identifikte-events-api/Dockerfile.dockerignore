@@ -1,0 +1,18 @@
+# Context: 06_IdentifiKte. Do not send sibling applications or local secrets.
+**
+!identifikte-events-api/
+!identifikte-events-api/**
+!shared/
+shared/**
+!shared/cardLayoutGeometry.cjs
+**/node_modules
+**/.env
+**/.env.*
+**/.git
+**/coverage
+**/.npm-cache
+**/npm-debug.log
+**/backups
+identifikte-events-api/tests
+identifikte-events-api/uploads
+identifikte-events-api/last_error.json

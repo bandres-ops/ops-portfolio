@@ -44,6 +44,10 @@ jobs:
           cache-dependency-path: ${{ matrix.directory }}/package-lock.json
       - run: npm ci
         working-directory: ${{ matrix.directory }}
+      - name: Verify staging guard and real build matrix
+        run: node --test 06_IdentifiKte/shared/tests/stagingApiConfig.test.cjs 06_IdentifiKte/shared/tests/stagingEnvSources.test.mjs 06_IdentifiKte/scripts/tests/stagingBuilds.test.mjs
+        env:
+          IDENTIFIKTE_BUILD_TARGET: ${{ matrix.directory }}
       - run: npm run ${{ matrix.script }}
         working-directory: ${{ matrix.directory }}
         env:

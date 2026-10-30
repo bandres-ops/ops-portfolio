@@ -24,6 +24,7 @@ if (process.env.TEST_DATABASE_URL) {
 }
 process.env.JWT_SECRET = process.env.TEST_JWT_SECRET || 'test-jwt-secret';
 process.env.JWT_REFRESH_SECRET = process.env.TEST_JWT_REFRESH_SECRET || 'test-refresh-secret';
+process.env.MFA_ENCRYPTION_KEY = process.env.TEST_MFA_ENCRYPTION_KEY || 'test-only-mfa-encryption-key-32-bytes';
 process.env.FRONTEND_URL = process.env.TEST_FRONTEND_URL || 'http://localhost:5173';
 process.env.PUBLIC_API_URL = process.env.TEST_PUBLIC_API_URL || 'http://localhost:3000';
 process.env.MERCADOPAGO_ACCESS_TOKEN = process.env.TEST_MERCADOPAGO_ACCESS_TOKEN || 'test-mp-token';

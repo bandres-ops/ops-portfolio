@@ -15,7 +15,8 @@ services:
 
   admin:
     build:
-      context: ./identifikte-admin
+      context: .
+      dockerfile: identifikte-admin/Dockerfile
       target: builder
     volumes:
       - ./identifikte-admin/src:/app/src

@@ -1,0 +1,22 @@
+# Context: 06_IdentifiKte. This file overrides the context-root .dockerignore.
+**
+!identifikte-admin/
+!identifikte-admin/**
+!shared/
+shared/**
+!shared/cardLayoutGeometry.cjs
+**/node_modules
+# Exclude app output, but retain patches/.../dist as a postinstall input.
+identifikte-admin/dist
+**/.env
+**/.env.*
+**/.git
+**/coverage
+**/.npm-cache
+**/npm-debug.log
+**/*.jks
+**/*.keystore
+identifikte-admin/android
+identifikte-admin/staff-mobile
+
+!shared/stagingApiConfig.cjs

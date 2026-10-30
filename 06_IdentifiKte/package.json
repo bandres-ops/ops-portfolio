@@ -14,7 +14,9 @@
     "dev:email": "cd identifikte-events-api && npm run email:worker",
     "create-superadmin": "cd identifikte-events-api && npm run create-superadmin",
     "load:check": "k6 inspect performance/load-test.js",
-    "load:run": "k6 run performance/load-test.js"
+    "load:run": "k6 run performance/load-test.js",
+    "test:staging-config": "node --test shared/tests/stagingApiConfig.test.cjs shared/tests/stagingEnvSources.test.mjs",
+    "test:staging-builds": "node --test scripts/tests/stagingBuilds.test.mjs"
   },
   "devDependencies": {
     "concurrently": "^9.2.3"

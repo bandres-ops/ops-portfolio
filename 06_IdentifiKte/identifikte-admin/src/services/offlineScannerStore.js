@@ -184,7 +184,8 @@ export const getPendingOfflineScans = async (eventId) => {
 };
 
 export const settleOfflineScan = async (id, syncStatus, syncMessage = null) => {
+  if (!['synced', 'conflict'].includes(syncStatus)) throw new Error('Resolución de escaneo no válida.');
   const db = await getDatabase();
   if (!db) return;
-  await db.run('UPDATE offline_scan_queue SET sync_status = ?, sync_message = ? WHERE id = ?', [syncStatus, syncMessage, id]);
+  await db.run("UPDATE offline_scan_queue SET sync_status = ?, sync_message = ? WHERE id = ? AND sync_status = 'pending'", [syncStatus, syncMessage, id]);
 };

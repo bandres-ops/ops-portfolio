@@ -1,0 +1,49 @@
+name: Identifikte backup workflow validation
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/postgres-*.yml'
+      - '.github/workflows/identifikte-backup-validation.yml'
+      - '.github/scripts/identifikte-backup-config.cjs'
+      - '.github/scripts/tests/identifikte-backup-config.test.cjs'
+      - '06_IdentifiKte/identifikte-events-api/scripts/postgres-restore-test.js'
+      - '06_IdentifiKte/identifikte-events-api/scripts/postgres-backup-verify.js'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/postgres-*.yml'
+      - '.github/workflows/identifikte-backup-validation.yml'
+      - '.github/scripts/identifikte-backup-config.cjs'
+      - '.github/scripts/tests/identifikte-backup-config.test.cjs'
+      - '06_IdentifiKte/identifikte-events-api/scripts/postgres-restore-test.js'
+      - '06_IdentifiKte/identifikte-events-api/scripts/postgres-backup-verify.js'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test repository, branch, event and configuration guards without services
+        run: node --test .github/scripts/tests/identifikte-backup-config.test.cjs
+      - name: Install verified actionlint
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/actionlint.tar.gz"
+          curl --fail --silent --show-error --location https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz --output "$archive"
+          echo '8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  '"$archive" | sha256sum --check --status
+          tar -xzf "$archive" -C "$RUNNER_TEMP" actionlint
+      - name: Validate workflows and shell snippets
+        run: |
+          set -euo pipefail
+          command -v shellcheck
+          "$RUNNER_TEMP/actionlint" .github/workflows/postgres-backup-r2.yml .github/workflows/postgres-restore-test.yml .github/workflows/identifikte-backup-validation.yml

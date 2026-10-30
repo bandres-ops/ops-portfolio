@@ -3,7 +3,7 @@ const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const db = require('../config/database');
 const { AppError } = require('../middleware/errorHandler');
-const { encryptData } = require('../utils/crypto');
+const { encryptData, decryptData } = require('../utils/crypto');
 const { JWT_SECRET } = require('../config/env');
 
 const getAuthenticatedUserId = (req) => {
@@ -58,7 +58,7 @@ const enableMfa = async (req, res, next) => {
 
     let payload;
     try {
-      payload = jwt.verify(setupToken, JWT_SECRET);
+      payload = jwt.verify(setupToken, JWT_SECRET, { algorithms: ['HS256'] });
     } catch (err) {
       throw new AppError('Token de setup inválido o expirado', 400, 'INVALID_TOKEN');
     }
@@ -83,33 +83,32 @@ const enableMfa = async (req, res, next) => {
     const plainCodes = Array.from({ length: 10 }, () => crypto.randomBytes(4).toString('hex'));
     const hashedCodes = plainCodes.map(c => crypto.createHash('sha256').update(c).digest('hex'));
 
-    await db.query('BEGIN');
-    try {
-      await db.query(
-        `UPDATE users SET mfa_enabled = TRUE, mfa_secret = $1 WHERE id = $2`,
+    await db.withTransaction(async (client) => {
+      // Serialize confirmation with disable/recovery and reject a second setup.
+      const result = await client.query(
+        "SELECT id, mfa_enabled FROM users WHERE id = $1 AND status = 'active' FOR UPDATE",
+        [userId]
+      );
+      const user = result.rows[0];
+      if (!user) throw new AppError('Usuario no encontrado', 404, 'NOT_FOUND');
+      if (user.mfa_enabled) throw new AppError('MFA ya está habilitado', 400, 'MFA_ALREADY_ENABLED');
+
+      await client.query(
+        'UPDATE users SET mfa_enabled = TRUE, mfa_secret = $1 WHERE id = $2',
         [encryptedSecret, userId]
       );
-
-      // Insert recovery codes
+      // Replace any stale recovery set in the same transaction as the secret.
+      await client.query('DELETE FROM user_mfa_recovery_codes WHERE user_id = $1', [userId]);
       for (const hash of hashedCodes) {
-        await db.query(
-          `INSERT INTO user_mfa_recovery_codes (user_id, code_hash) VALUES ($1, $2)`,
+        await client.query(
+          'INSERT INTO user_mfa_recovery_codes (user_id, code_hash) VALUES ($1, $2)',
           [userId, hash]
         );
       }
+    });
 
-      await db.query('COMMIT');
-
-      res.json({
-        success: true,
-        data: {
-          recoveryCodes: plainCodes // Send only once
-        }
-      });
-    } catch (dbErr) {
-      await db.query('ROLLBACK');
-      throw dbErr;
-    }
+    // Nothing is published until withTransaction has committed.
+    res.json({ success: true, data: { recoveryCodes: plainCodes } });
   } catch (err) {
     next(err);
   }
@@ -125,36 +124,31 @@ const disableMfa = async (req, res, next) => {
     }
 
     const { verifyPassword } = require('./authController');
-    const { decryptData } = require('../utils/crypto');
+    await db.withTransaction(async (client) => {
+      // Validate factors against the locked state, not a pre-transaction snapshot.
+      const result = await client.query(
+        "SELECT password_hash, mfa_enabled, mfa_secret FROM users WHERE id = $1 AND status = 'active' FOR UPDATE",
+        [userId]
+      );
+      const user = result.rows[0];
+      if (!user || !user.mfa_enabled) {
+        throw new AppError('MFA no está habilitado', 400, 'MFA_NOT_ENABLED');
+      }
 
-    const userResult = await db.query(`SELECT password_hash, mfa_enabled, mfa_secret FROM users WHERE id = $1`, [userId]);
-    const user = userResult.rows[0];
+      const passwordCheck = await verifyPassword(password, user.password_hash);
+      if (!passwordCheck.valid) {
+        throw new AppError('Contraseña incorrecta', 401, 'INVALID_CREDENTIALS');
+      }
+      const secret = decryptData(user.mfa_secret);
+      if (!verifySync({ token: code, secret, epochTolerance: 1 }).valid) {
+        throw new AppError('Código incorrecto', 401, 'INVALID_MFA_CODE');
+      }
 
-    if (!user || !user.mfa_enabled) {
-      throw new AppError('MFA no está habilitado', 400, 'MFA_NOT_ENABLED');
-    }
+      await client.query('UPDATE users SET mfa_enabled = FALSE, mfa_secret = NULL WHERE id = $1', [userId]);
+      await client.query('DELETE FROM user_mfa_recovery_codes WHERE user_id = $1', [userId]);
+    });
 
-    const passwordCheck = await verifyPassword(password, user.password_hash);
-    if (!passwordCheck.valid) {
-      throw new AppError('Contraseña incorrecta', 401, 'INVALID_CREDENTIALS');
-    }
-
-    const secret = decryptData(user.mfa_secret);
-    if (!verifySync({ token: code, secret, epochTolerance: 1 }).valid) {
-      throw new AppError('Código incorrecto', 401, 'INVALID_MFA_CODE');
-    }
-
-    await db.query('BEGIN');
-    try {
-      await db.query(`UPDATE users SET mfa_enabled = FALSE, mfa_secret = NULL WHERE id = $1`, [userId]);
-      await db.query(`DELETE FROM user_mfa_recovery_codes WHERE user_id = $1`, [userId]);
-      await db.query('COMMIT');
-
-      res.json({ success: true });
-    } catch (dbErr) {
-      await db.query('ROLLBACK');
-      throw dbErr;
-    }
+    res.json({ success: true });
   } catch (err) {
     next(err);
   }

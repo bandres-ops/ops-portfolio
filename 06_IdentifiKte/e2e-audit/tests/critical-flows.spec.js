@@ -42,7 +42,7 @@ test.describe.serial('IdentifiKTe critical E2E flows', () => {
   test('login de organizador, crea/configura y publica un evento', async ({ page }) => {
     await page.goto('/login');
     await page.getByLabel('Correo electrónico').fill(fixture.admin.email);
-    await page.getByLabel('Contraseña').fill(fixture.password);
+    await page.getByLabel('Contraseña', { exact: true }).fill(fixture.password);
     await page.getByRole('button', { name: /iniciar sesión/i }).click();
     await expect(page).not.toHaveURL(/\/login$/);
 

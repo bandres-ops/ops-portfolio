@@ -8,7 +8,7 @@ import { CARTO_ATTRIBUTION, CARTO_VOYAGER_TILE_URL } from '../services/cartoBase
 import { formatMoney } from '../utils/publicEventPresentation';
 
 const dateLabel = (value) => value ? new Date(value).toLocaleString('es-AR', { dateStyle: 'long', timeStyle: 'short' }) : '';
-const pointTypeLabel = (type) => ({ departure: 'Salida', arrival: 'Llegada', rest: 'Descanso', hydration: 'Hidratación', medical: 'Asistencia médica', bathroom: 'Baño', food: 'Comida', meeting: 'Encuentro', information: 'Información', other: 'Otro' }[type] || type || 'Punto informativo');
+const pointTypeLabel = (type) => ({ departure: 'Salida', arrival: 'Llegada', route_stop: 'Parada de recorrido', rest: 'Descanso', hydration: 'Hidratación', medical: 'Asistencia médica', bathroom: 'Baño', food: 'Comida', meeting: 'Encuentro', information: 'Información', other: 'Otro' }[type] || type || 'Punto informativo');
 
 function EventMap({ route, points }) {
   const host = useRef(null);

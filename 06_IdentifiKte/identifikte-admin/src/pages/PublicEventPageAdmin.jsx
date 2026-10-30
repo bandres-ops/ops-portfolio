@@ -16,7 +16,7 @@ import EventFormBuilderPage from './EventFormBuilderPage';
 import RegistrationField from '../components/forms/RegistrationField';
 import { evaluateFieldLogic } from '../utils/registrationFormSchema';
 
-const empty = { publicDescription: '', publicLocation: '', coverImage: '', coverPosition: { x: 50, y: 50 }, schedule: [], route: null, points: [], contacts: [], announcements: [] };
+const empty = { publicDescription: '', publicLocation: '', coverImage: '', coverPosition: { x: 50, y: 50 }, showEndDate: false, schedule: [], route: null, points: [], contacts: [], announcements: [] };
 const inputClass = 'w-full rounded-xl border border-border bg-input-background px-3 py-2.5 text-sm text-text-primary';
 const assetUrl = (value) => value?.startsWith('/') ? `${API_BASE_URL}${value}` : value;
 
@@ -293,6 +293,7 @@ export default function PublicEventPageAdmin({ canManageInformation = true }) {
   const eventName = eventInfo?.name || 'Nombre del evento';
   const eventDate = eventInfo?.startDate || eventInfo?.start_date;
   const eventEndDate = eventInfo?.endDate || eventInfo?.end_date;
+  const showEndDate = page.draft.showEndDate === true;
   const eventTickets = (eventInfo?.settings?.ticket_types || []).filter((ticket) => ticket.active !== false);
   const configuredAddons = eventInfo?.settings?.addons || eventInfo?.settings?.add_ons || eventInfo?.addons || [];
   const eventHasAddons = (Array.isArray(configuredAddons) && configuredAddons.length > 0)
@@ -329,7 +330,7 @@ export default function PublicEventPageAdmin({ canManageInformation = true }) {
       <PublicEventInfoContent embedded previewOnly page={{ event: {
         name: eventName, organizationName: eventInfo?.organization?.name || eventInfo?.organization_name || '',
         description: page.draft.publicDescription || eventInfo?.description || '', startDate: eventDate,
-        endDate: eventEndDate, location: eventLocation,
+        endDate: showEndDate ? eventEndDate : null, showEndDate, location: eventLocation,
         coverImage: assetUrl(coverImage), coverPosition: page.draft.coverPosition, ticketTypes: eventTickets, price: standalonePrice ?? null,
         currency: eventCurrency, hasAddons: eventHasAddons,
       }, schedule: page.draft.schedule || [], route: page.draft.route, points: (page.draft.points || []).filter((point) => point.visible !== false),
@@ -379,7 +380,7 @@ export default function PublicEventPageAdmin({ canManageInformation = true }) {
             </div>
           </div>
           <div className="mt-3 grid gap-3 border-t border-border-subtle pt-3 sm:grid-cols-3">
-            <div className="flex min-w-0 items-start gap-2"><CalendarDays size={16} className="mt-0.5 shrink-0 text-brand-primary" /><div><p className="text-xs text-text-muted">Fecha</p><p className="mt-1 text-sm text-text-primary">{eventDate ? `${new Date(eventDate).toLocaleString('es-AR', { dateStyle: 'medium', timeStyle: 'short' })}${eventEndDate ? ` – ${new Date(eventEndDate).toLocaleString('es-AR', { dateStyle: 'medium', timeStyle: 'short' })}` : ''}` : 'A confirmar'}</p></div></div>
+            <div className="flex min-w-0 items-start gap-2"><CalendarDays size={16} className="mt-0.5 shrink-0 text-brand-primary" /><div><p className="text-xs text-text-muted">Fecha</p><p className="mt-1 text-sm text-text-primary">{eventDate ? `${new Date(eventDate).toLocaleString('es-AR', { dateStyle: 'medium', timeStyle: 'short' })}${eventEndDate ? ` – ${new Date(eventEndDate).toLocaleString('es-AR', { dateStyle: 'medium', timeStyle: 'short' })}` : ''}` : 'A confirmar'}</p>{eventEndDate && <label className="mt-2 flex items-center gap-2 text-xs text-text-secondary"><input type="checkbox" checked={showEndDate} onChange={(event) => setPage((current) => ({ ...current, draft: { ...current.draft, showEndDate: event.target.checked } }))} />Mostrar fecha de finalización en la página pública</label>}</div></div>
             <div className="flex min-w-0 items-start gap-2"><MapPin size={16} className="mt-0.5 shrink-0 text-brand-primary" /><div className="min-w-0 flex-1"><p className="mb-1 text-xs text-text-muted">Ubicación y punto de salida</p><MapSearch initialValue={page.draft.route?.waypoints?.[0]?.address || page.draft.publicLocation || ''} ariaLabel="Ubicación del evento" onSelectLocation={selectPublicLocation} onInvalidateSelection={clearPublicLocation} /><p className="mt-1 text-xs text-text-muted">Al elegirla, se marca como SALIDA en el mapa del evento.</p></div></div>
             <div className="flex min-w-0 items-start gap-2"><Ticket size={16} className="mt-0.5 shrink-0 text-brand-primary" /><div><p className="text-xs text-text-muted">Precio de entrada</p><p className="mt-1 text-sm font-semibold text-text-primary">{priceLabel}</p>{eventHasAddons && <p className="mt-1 text-xs text-text-secondary">No incluye adicionales.</p>}</div></div>
           </div>
@@ -398,7 +399,7 @@ export default function PublicEventPageAdmin({ canManageInformation = true }) {
           {collectionEditor('Programación', 'schedule', [['label', 'Título', 'text'], ['time', 'Hora', 'text'], ['description', 'Descripción', 'textarea']], { label: '', time: '', description: '' }, 'Agregar horario')}
           <details className="group border-y border-border-subtle">
             <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-primary"><span><span className="block font-semibold text-text-primary">Recorrido y puntos de encuentro</span><span className="mt-0.5 block text-xs text-text-secondary">Ruta, salida, paradas y ubicaciones útiles para los participantes.</span></span><span className="flex shrink-0 items-center gap-3 text-xs font-semibold text-text-secondary"><span>Editar</span><ChevronDown size={15} className="transition-transform group-open:rotate-180" /></span></summary>
-            <div className="pb-4"><p className="mb-3 text-xs text-text-muted">El mapa público muestra el recorrido; el monitoreo operativo está en Operación en vivo.</p><PublicRouteEditor route={page.draft.route} onDraftChange={updateRouteDraft} mapPoints={(page.draft.points || []).filter((point) => point.visible !== false && point.id !== 'public-route-start')} onCalculate={calculateRoute} busy={busy} /><div className="mt-4 border-t border-border-subtle pt-2">{collectionEditor('Puntos informativos', 'points', [['name', 'Nombre', 'text'], ['type', 'Tipo', 'select', [['departure','Salida'],['arrival','Llegada'],['rest','Descanso'],['hydration','Hidratación'],['medical','Asistencia médica'],['bathroom','Baño'],['food','Comida'],['meeting','Encuentro'],['information','Información'],['other','Otro']]], ['address','Ubicación','location'], ['schedule','Horario opcional','text'], ['publicDescription','Descripción pública','textarea'], ['visible','Visible al público','checkbox']], { name: '', type: 'information', address: '', lat: null, lng: null, schedule: '', publicDescription: '', visible: true }, 'Agregar punto')}</div></div>
+            <div className="pb-4"><p className="mb-3 text-xs text-text-muted">El mapa público muestra el recorrido; el monitoreo operativo está en Operación en vivo.</p><PublicRouteEditor route={page.draft.route} onDraftChange={updateRouteDraft} mapPoints={(page.draft.points || []).filter((point) => point.visible !== false && point.id !== 'public-route-start')} onCalculate={calculateRoute} busy={busy} /><div className="mt-4 border-t border-border-subtle pt-2">{collectionEditor('Paradas y puntos informativos', 'points', [['name', 'Nombre', 'text'], ['type', 'Tipo', 'select', [['departure','Salida'],['arrival','Llegada'],['rest','Descanso'],['hydration','Hidratación'],['medical','Asistencia médica'],['bathroom','Baño'],['food','Comida'],['meeting','Encuentro'],['information','Información'],['other','Otro']]], ['address','Ubicación','location'], ['schedule','Horario opcional','text'], ['publicDescription','Descripción pública','textarea'], ['visible','Visible al público','checkbox']], { name: '', type: 'information', address: '', lat: null, lng: null, schedule: '', publicDescription: '', visible: true }, 'Agregar punto')}</div></div>
           </details>
         </section>
 

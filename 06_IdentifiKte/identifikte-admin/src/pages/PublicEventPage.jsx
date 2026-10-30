@@ -658,7 +658,7 @@ export default function PublicEventPage() {
     ? title
     : resolvedBranding.organizationName || 'Identifikte';
   
-  const isLastStep = currentSection ? evaluateSectionNavigation(currentSection.navigation, formData) === 'submit' : false;
+  const isLastStep = currentSection ? (evaluateSectionNavigation(currentSection.navigation, formData) === 'submit' || currentSectionIndex >= schema.sections.length - 1) : false;
   
   const selectedTicket = event.ticketTypes?.find((ticket) => ticket.name === formData.ticket_type) || (event.ticketTypes?.length === 1 ? event.ticketTypes[0] : null);
   const basePrice = Number(event.ticketTypes?.length ? selectedTicket?.price || 0 : event.price || 0);
@@ -688,10 +688,22 @@ export default function PublicEventPage() {
   const buyerTotal = priceQuote.buyerTotal;
 
   const manualPayment = event?.settings?.payment_methods?.manual;
-  const showManualPayment = manualPayment?.enabled;
-  const paymentInstructions = showManualPayment 
-    ? `🏦 DATOS BANCARIOS\nAlias: ${manualPayment.alias || '-'}\nCBU/CVU: ${manualPayment.cbu || '-'}\nTitular: ${manualPayment.owner || '-'}\n${manualPayment.instructions ? `\n📌 INSTRUCCIONES ADICIONALES:\n${manualPayment.instructions}` : ''}`
-    : schema.paymentInfo;
+  const showManualPayment = Boolean(manualPayment?.enabled || event.paymentProvider === 'manual');
+  const manualPaymentDetails = [
+    manualPayment?.alias && `Alias: ${manualPayment.alias}`,
+    manualPayment?.cbu && `CBU/CVU: ${manualPayment.cbu}`,
+    manualPayment?.owner && `Titular: ${manualPayment.owner}`,
+    manualPayment?.instructions && manualPayment.instructions,
+  ].filter(Boolean).join('\n');
+  const paymentInstructions = showManualPayment
+    ? (String(schema.paymentInfo || '').trim() || manualPaymentDetails)
+    : '';
+  const paymentProofPattern = /comprobante|transferencia|voucher|receipt|proof/i;
+  const hasPaymentProofFieldInSection = currentSection?.fields.some((item) =>
+    item.type === 'file'
+    && paymentProofPattern.test(`${item.key || ''} ${item.label || ''}`)
+    && evaluateFieldLogic(item.logic, formData)
+  ) || false;
 
   const showSchemaHeader = schema.title && schema.title.toLowerCase() !== 'formulario de inscripcion' && !schema.description?.includes('Datos requeridos');
   const isDefaultSectionTitle = currentSection?.title ? /^Secci[oó]n \d+$/i.test(currentSection.title.trim()) : false;
@@ -949,16 +961,18 @@ export default function PublicEventPage() {
                           buyerTotal={buyerTotal}
                           pricingMode={event.ticketPricingMode}
                           currency={event?.organization?.currency}
-                          paymentInstructions={paymentInstructions}
+                          paymentInstructions={hasPaymentProofFieldInSection ? '' : paymentInstructions}
                           isLastStep={isLastStep}
                           embedded
                         />
                       );
                     }
 
+                    const isPaymentProofUpload = item.type === 'file' && paymentProofPattern.test(`${item.key || ''} ${item.label || ''}`);
                     return (
-                      <RegistrationField
-                        key={item.id}
+                      <React.Fragment key={item.id}>
+                        {isPaymentProofUpload && showManualPayment && buyerTotal > 0 && paymentInstructions && <div className="rounded-xl border border-[#22B982]/25 bg-[#22B982]/5 p-4" role="note"><p className="text-sm font-bold text-[#F5F7F6]">Pago por transferencia bancaria</p><p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-[#D5DEDA]">{paymentInstructions}</p><p className="mt-2 text-xs text-[#A7AFAC]">Después de transferir, adjuntá el comprobante para completar la inscripción.</p></div>}
+                        <RegistrationField
                         field={item}
                         value={formData[item.key]}
                         error={fieldErrors[item.key]}
@@ -967,7 +981,8 @@ export default function PublicEventPage() {
                         featureLocked={item.type === 'file' && event?.entitlements?.fileUploads === false}
                         darkContext={true}
                         consumedOptions={consumedOptions}
-                      />
+                        />
+                      </React.Fragment>
                     );
                   })}
                 </div>
@@ -981,7 +996,7 @@ export default function PublicEventPage() {
                     buyerTotal={buyerTotal}
                     pricingMode={event.ticketPricingMode}
                     currency={event?.organization?.currency}
-                    paymentInstructions={paymentInstructions}
+                    paymentInstructions={hasPaymentProofFieldInSection ? '' : paymentInstructions}
                     isLastStep={isLastStep}
                   />
                 )}

@@ -140,7 +140,7 @@ export default function PublicEventPageAdmin({ canManageInformation = true }) {
     const content = currentContent();
     content.points = content.points.filter((point) => point.name?.trim() || point.address || point.lat != null || point.lng != null);
     if (content.points.some((point) => !point.name?.trim() || !point.address || point.lat == null || point.lng == null)) {
-      throw new Error('Completá el nombre y elegí una dirección para cada punto informativo, o quitá los que estén incompletos.');
+      throw new Error('Completá el nombre y elegí una dirección para cada punto, o quitá los que estén incompletos.');
     }
     await api.patch(`/api/events/${eventId}/public-page`, { content });
   }, 'Borrador guardado. La versión publicada sigue sin cambios.');
@@ -259,24 +259,6 @@ export default function PublicEventPageAdmin({ canManageInformation = true }) {
       x: Math.max(0, Math.min(100, Math.round(drag.position.x - ((event.clientX - drag.x) / Math.max(drag.width, 1)) * 100))),
       y: Math.max(0, Math.min(100, Math.round(drag.position.y - ((event.clientY - drag.y) / Math.max(drag.height, 1)) * 100))),
     } } }));
-  };
-
-  const updateRouteDraft = (route, points) => {
-    const origin = points?.origin;
-    setPage((current) => {
-      let nextPoints = current.draft.points || [];
-      if (origin && origin.address && Number.isFinite(Number(origin.lat)) && Number.isFinite(Number(origin.lng))) {
-        const existing = nextPoints.find((point) => point.id === 'public-route-start');
-        const departure = { ...(existing || {}), id: 'public-route-start', name: 'SALIDA', type: 'departure', address: origin.address,
-          lat: Number(origin.lat), lng: Number(origin.lng), visible: true, displayOrder: 0 };
-        nextPoints = existing ? nextPoints.map((point) => point.id === 'public-route-start' ? departure : point) : [departure, ...nextPoints];
-      } else {
-        nextPoints = nextPoints.filter((point) => point.id !== 'public-route-start');
-      }
-      const allLocationsSelected = points && [points.origin, ...points.stops, points.destination].every((point) => point.address && point.lat != null && point.lng != null);
-      const nextRoute = allLocationsSelected ? route : current.draft.route;
-      return { ...current, draft: { ...current.draft, ...(allLocationsSelected ? { route: nextRoute } : {}), publicLocation: origin?.address || '', points: nextPoints } };
-    });
   };
 
   const selectPublicLocation = (lat, lng, address) => {
@@ -398,8 +380,8 @@ export default function PublicEventPageAdmin({ canManageInformation = true }) {
           <div className="mt-2 flex items-center gap-2"><Clock3 size={15} className="text-brand-primary" /><span className="text-sm font-semibold text-text-primary">Horarios importantes</span></div>
           {collectionEditor('Programación', 'schedule', [['label', 'Título', 'text'], ['time', 'Hora', 'text'], ['description', 'Descripción', 'textarea']], { label: '', time: '', description: '' }, 'Agregar horario')}
           <details className="group border-y border-border-subtle">
-            <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-primary"><span><span className="block font-semibold text-text-primary">Recorrido y puntos de encuentro</span><span className="mt-0.5 block text-xs text-text-secondary">Ruta, salida, paradas y ubicaciones útiles para los participantes.</span></span><span className="flex shrink-0 items-center gap-3 text-xs font-semibold text-text-secondary"><span>Editar</span><ChevronDown size={15} className="transition-transform group-open:rotate-180" /></span></summary>
-            <div className="pb-4"><p className="mb-3 text-xs text-text-muted">El mapa público muestra el recorrido; el monitoreo operativo está en Operación en vivo.</p><PublicRouteEditor route={page.draft.route} onDraftChange={updateRouteDraft} mapPoints={(page.draft.points || []).filter((point) => point.visible !== false && point.id !== 'public-route-start')} onCalculate={calculateRoute} busy={busy} /><div className="mt-4 border-t border-border-subtle pt-2">{collectionEditor('Paradas y puntos informativos', 'points', [['name', 'Nombre', 'text'], ['type', 'Tipo', 'select', [['departure','Salida'],['arrival','Llegada'],['rest','Descanso'],['hydration','Hidratación'],['medical','Asistencia médica'],['bathroom','Baño'],['food','Comida'],['meeting','Encuentro'],['information','Información'],['other','Otro']]], ['address','Ubicación','location'], ['schedule','Horario opcional','text'], ['publicDescription','Descripción pública','textarea'], ['visible','Visible al público','checkbox']], { name: '', type: 'information', address: '', lat: null, lng: null, schedule: '', publicDescription: '', visible: true }, 'Agregar punto')}</div></div>
+            <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-primary"><span><span className="block font-semibold text-text-primary">Recorrido y puntos</span><span className="mt-0.5 block text-xs text-text-secondary">Una única lista para el recorrido, la salida, la llegada, las paradas y los puntos de encuentro.</span></span><span className="flex shrink-0 items-center gap-3 text-xs font-semibold text-text-secondary"><span>Editar</span><ChevronDown size={15} className="transition-transform group-open:rotate-180" /></span></summary>
+            <div className="pb-4"><p className="mb-3 text-xs text-text-muted">Usá el campo Tipo para definir cómo participa cada punto. No hay una sección separada para puntos de encuentro.</p>{collectionEditor('Puntos del recorrido y encuentro', 'points', [['name', 'Nombre', 'text'], ['type', 'Tipo', 'select', [['departure','Salida'],['arrival','Llegada'],['route_stop','Parada de recorrido'],['meeting','Encuentro'],['rest','Descanso'],['hydration','Hidratación'],['medical','Asistencia médica'],['bathroom','Baño'],['food','Comida'],['information','Información'],['other','Otro']]], ['address','Ubicación','location'], ['schedule','Horario opcional','text'], ['publicDescription','Descripción pública','textarea'], ['visible','Visible al público','checkbox']], { name: '', type: 'information', address: '', lat: null, lng: null, schedule: '', publicDescription: '', visible: true }, 'Agregar punto')}<PublicRouteEditor route={page.draft.route} points={page.draft.points || []} onCalculate={calculateRoute} busy={busy} /></div>
           </details>
         </section>
 

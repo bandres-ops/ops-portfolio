@@ -32,6 +32,11 @@ describe('uploaded content validation', () => {
     await expect(validateUploadContent(await put(`fixture.${extension}`, mime, buffer))).resolves.toBeUndefined();
   });
 
+  it('decodes AVIF images as well as HEIC-family formats', async () => {
+    const buffer = await sharp({ create: { width: 2, height: 2, channels: 3, background: '#15a4af' } }).avif().toBuffer();
+    await expect(validateUploadContent(await put('fixture.avif', 'image/avif', buffer))).resolves.toBeUndefined();
+  });
+
   it('accepts a real GIF and rejects truncated or forged image data', async () => {
     const gif = Buffer.from('R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==', 'base64');
     await expect(validateUploadContent(await put('tiny.gif', 'image/gif', gif))).resolves.toBeUndefined();

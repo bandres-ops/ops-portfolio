@@ -18,6 +18,7 @@ const TYPE_BY_MIME = Object.freeze({
   'image/gif': { extensions: ['.gif'], format: 'gif' },
   'image/webp': { extensions: ['.webp'], format: 'webp' },
   'image/heic': { extensions: ['.heic'], format: 'heif' },
+  'image/avif': { extensions: ['.avif'], format: 'heif' },
   'application/pdf': { extensions: ['.pdf'], format: 'pdf' },
 });
 
@@ -47,7 +48,7 @@ const validateImage = async (buffer, expectedFormat) => {
     const ftypOffset = buffer.indexOf(Buffer.from('ftyp'));
     if (ftypOffset < 4 || ftypOffset > 16) fail();
     const brands = buffer.subarray(ftypOffset + 4, Math.min(buffer.length, ftypOffset + 64)).toString('ascii');
-    if (!/(?:heic|heix|hevc|hevx)/.test(brands)) fail();
+    if (!/(?:heic|heix|hevc|hevx|avif|avis)/.test(brands)) fail();
   }
   let image;
   try {

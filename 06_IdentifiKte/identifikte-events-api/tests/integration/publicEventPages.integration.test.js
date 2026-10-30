@@ -8,6 +8,7 @@ import testDb from './testDatabase.js';
 
 const require = createRequire(import.meta.url);
 const axios = require('axios');
+const sharp = require('sharp');
 const { prepareDatabase, resetDatabase, seedBaseFixtures } = helpers;
 const password = 'Password123!';
 
@@ -56,6 +57,30 @@ describe('public event page snapshots', () => {
     expect(unknown.body.error).toMatchObject({ code: 'NOT_FOUND', message: 'Página del evento no encontrada.' });
     expect((await request(app).get(`/api/public/events/${fixtures.paidEvent.slug}`)).status).toBe(200);
     expect((await request(app).post(`/api/public/events/${fixtures.paidEvent.slug}/registrations`).send({})).status).not.toBe(404);
+  });
+
+  it('uploads a validated cover, records it as a public asset and returns a readable URL', async () => {
+    const png = await sharp({ create: { width: 2, height: 2, channels: 3, background: '#15a4af' } }).png().toBuffer();
+    const upload = await request(app)
+      .post(`${adminPath()}/upload-cover`)
+      .set(auth())
+      .attach('file', png, { filename: 'cover.png', contentType: 'image/png' });
+
+    expect(upload.status).toBe(200);
+    const uploadUrl = new URL(upload.body.data.url, 'http://localhost');
+    expect(uploadUrl.pathname).toMatch(/^\/uploads\/uploads\/file-/);
+    const key = uploadUrl.pathname.replace(/^\/uploads\//, '');
+    const metadata = await testDb.pool.query(
+      'SELECT classification, event_id, organization_id FROM stored_files WHERE object_key=$1', [key]
+    );
+    expect(metadata.rows).toEqual([{ classification: 'PUBLIC_ASSET', event_id: eventId, organization_id: organizationId }]);
+    await request(app).get(uploadUrl.pathname).expect(200);
+  });
+
+  it('includes the configured event dates in the admin settings response', async () => {
+    const response = await request(app).get(`/api/events/${eventId}/settings`).set(auth()).expect(200);
+    expect(new Date(response.body.data.event.start_date).getTime()).toBeGreaterThan(0);
+    expect(new Date(response.body.data.event.end_date).getTime()).toBeGreaterThan(new Date(response.body.data.event.start_date).getTime());
   });
 
   it('publishes a privacy-minimal snapshot, keeps later edits in draft, republishes and unpublishes without losing draft or last published snapshot', async () => {

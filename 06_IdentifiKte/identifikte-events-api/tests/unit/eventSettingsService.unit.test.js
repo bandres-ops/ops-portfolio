@@ -126,11 +126,14 @@ describe('eventSettingsService', () => {
   });
 
   it('returns the slug and publication metadata needed to build the dashboard public link', async () => {
-    const event = { id: 'event-1', name: 'Encuentro', slug: 'encuentro', status: 'draft', registration_mode: 'basic', settings: {} };
+    const event = { id: 'event-1', name: 'Encuentro', slug: 'encuentro', status: 'draft', registration_mode: 'basic',
+      start_date: '2026-12-07T22:00:00.000Z', end_date: '2026-12-08T06:00:00.000Z', settings: {} };
     const db = { query: async (sql, params) => {
       expect(sql).toContain('slug');
       expect(sql).toContain('registration_mode');
       expect(sql).toContain('status');
+      expect(sql).toContain('start_date');
+      expect(sql).toContain('end_date');
       expect(params).toEqual(['event-1']);
       return { rows: [event] };
     } };

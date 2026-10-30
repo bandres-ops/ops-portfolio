@@ -23,6 +23,7 @@ const BaseStorageAdapter = require('./BaseStorageAdapter');
  *   STORAGE_SECRET_KEY   — AWS Secret Access Key
  *
  * Optional variables:
+ *   STORAGE_ENDPOINT     — optional S3-compatible endpoint (for Neon/R2).
  *   STORAGE_PUBLIC_URL   — CDN or custom domain for public URLs.
  *                          e.g. "https://files.identifikte.com"
  *                          If omitted, standard S3 URLs are used:
@@ -31,6 +32,8 @@ const BaseStorageAdapter = require('./BaseStorageAdapter');
  * Notes:
  *   - The bucket must exist and the IAM user must have s3:PutObject,
  *     s3:GetObject, s3:DeleteObject, and s3:HeadBucket permissions.
+ *   - When STORAGE_ENDPOINT is set, requests use path-style addressing so
+ *     S3-compatible providers such as Neon Object Storage work correctly.
  *   - Objects are uploaded as private by default. Configure a bucket policy
  *     or CloudFront if you need public access.
  */
@@ -41,6 +44,7 @@ class StorageS3Adapter extends BaseStorageAdapter {
    * @param {string} config.region
    * @param {string} config.accessKeyId
    * @param {string} config.secretAccessKey
+   * @param {string} [config.endpoint] — optional S3-compatible endpoint
    * @param {string} [config.publicUrl] — optional CDN base URL
    */
   constructor(config) {
@@ -51,9 +55,11 @@ class StorageS3Adapter extends BaseStorageAdapter {
     this.bucket    = config.bucket;
     this.region    = config.region;
     this.publicUrl = (config.publicUrl || '').replace(/\/$/, '');
+    this.endpoint = (config.endpoint || '').replace(/\/$/, '');
 
     this.client = new S3Client({
       region: this.region,
+      ...(this.endpoint ? { endpoint: this.endpoint, forcePathStyle: true } : {}),
       credentials: {
         accessKeyId:     config.accessKeyId,
         secretAccessKey: config.secretAccessKey,
@@ -134,6 +140,9 @@ class StorageS3Adapter extends BaseStorageAdapter {
   getPublicUrl(key) {
     if (this.publicUrl) {
       return `${this.publicUrl}/${key}`;
+    }
+    if (this.endpoint) {
+      return `${this.endpoint}/${this.bucket}/${key}`;
     }
     return `https://${this.bucket}.s3.${this.region}.amazonaws.com/${key}`;
   }

@@ -1002,7 +1002,7 @@ export default function PublicEventPage() {
                   />
                 )}
 
-                {isLastStep && totalAmount > 0 && !appliedCoupon && (
+                {isLastStep && totalAmount > 0 && event.hasDiscountCodes === true && !appliedCoupon && (
                   <div className="mb-8 border-y border-[#30383A] py-5 flex flex-col gap-3">
                     <label className="text-xs font-bold text-[#F5F7F6] uppercase tracking-widest">¿Tienes un código de descuento?</label>
                     <div className="flex flex-col sm:flex-row gap-3">

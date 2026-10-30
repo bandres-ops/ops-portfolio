@@ -738,7 +738,7 @@ export default function PublicEventPage() {
         </div>
       </header>
 
-      <main className="max-w-3xl mx-auto px-4 py-20 sm:py-28 relative z-10">
+      <main className="mx-auto max-w-5xl px-4 py-20 sm:py-24 relative z-10">
         
         {/* EVENT HEADER REFINED */}
         {!publicPage && <div className="flex flex-col items-center text-center mb-10">
@@ -944,7 +944,7 @@ export default function PublicEventPage() {
                   />
                 )}
 
-                <div className="p-6 sm:p-8 rounded-2xl border border-[#30383A] bg-[#1A1E1F] shadow-sm flex flex-col gap-6 mb-8">
+                <div className="grid grid-cols-1 gap-x-8 gap-y-5 rounded-2xl border border-[#30383A] bg-[#151A19] p-5 sm:grid-cols-2 sm:p-8 mb-6">
                   {currentSection.fields.map((item) => {
                     const isVisible = evaluateFieldLogic(item.logic, formData);
                     if (!isVisible) return null;
@@ -969,20 +969,21 @@ export default function PublicEventPage() {
                     }
 
                     const isPaymentProofUpload = item.type === 'file' && paymentProofPattern.test(`${item.key || ''} ${item.label || ''}`);
+                    const fieldNeedsFullWidth = ['file', 'heading', 'paragraph', 'checkbox', 'textarea'].includes(item.type);
                     return (
-                      <React.Fragment key={item.id}>
-                        {isPaymentProofUpload && showManualPayment && buyerTotal > 0 && paymentInstructions && <div className="rounded-xl border border-[#22B982]/25 bg-[#22B982]/5 p-4" role="note"><p className="text-sm font-bold text-[#F5F7F6]">Pago por transferencia bancaria</p><p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-[#D5DEDA]">{paymentInstructions}</p><p className="mt-2 text-xs text-[#A7AFAC]">Después de transferir, adjuntá el comprobante para completar la inscripción.</p></div>}
+                      <div key={item.id} className={fieldNeedsFullWidth ? 'sm:col-span-2' : ''}>
+                        {isPaymentProofUpload && showManualPayment && buyerTotal > 0 && paymentInstructions && <div className="mb-4 border-l-2 border-[#22B982] pl-4" role="note"><p className="text-sm font-semibold text-[#F5F7F6]">Transferencia bancaria</p><p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-[#A7AFAC]">{paymentInstructions}</p><p className="mt-1 text-xs text-[#A7AFAC]">Adjuntá el comprobante para completar la inscripción.</p></div>}
                         <RegistrationField
-                        field={item}
-                        value={formData[item.key]}
-                        error={fieldErrors[item.key]}
-                        onChange={handleFieldChange}
-                        disabled={submitting}
-                        featureLocked={item.type === 'file' && event?.entitlements?.fileUploads === false}
-                        darkContext={true}
-                        consumedOptions={consumedOptions}
+                          field={item}
+                          value={formData[item.key]}
+                          error={fieldErrors[item.key]}
+                          onChange={handleFieldChange}
+                          disabled={submitting}
+                          featureLocked={item.type === 'file' && event?.entitlements?.fileUploads === false}
+                          darkContext={true}
+                          consumedOptions={consumedOptions}
                         />
-                      </React.Fragment>
+                      </div>
                     );
                   })}
                 </div>
@@ -1002,7 +1003,7 @@ export default function PublicEventPage() {
                 )}
 
                 {isLastStep && totalAmount > 0 && !appliedCoupon && (
-                  <div className="mb-8 p-6 rounded-2xl border border-[#30383A] bg-[#1A1E1F] flex flex-col gap-3">
+                  <div className="mb-8 border-y border-[#30383A] py-5 flex flex-col gap-3">
                     <label className="text-xs font-bold text-[#F5F7F6] uppercase tracking-widest">¿Tienes un código de descuento?</label>
                     <div className="flex flex-col sm:flex-row gap-3">
                       <input
@@ -1016,7 +1017,7 @@ export default function PublicEventPage() {
                         type="button"
                         onClick={handleApplyCoupon}
                         disabled={validatingCoupon || !couponCode}
-                        className="px-8 py-3.5 bg-[#30383A] hover:bg-[#30383A]/80 text-[#F5F7F6] font-bold rounded-xl transition-colors disabled:opacity-50 text-sm uppercase tracking-widest"
+                        className="px-6 py-3 bg-[#1C2824] border border-[#30383A] hover:border-[#22B982]/50 text-[#F5F7F6] font-semibold rounded-lg transition-colors disabled:opacity-50 text-sm"
                       >
                         {validatingCoupon ? <><Loader size={16} decorative /> Validando…</> : 'Aplicar'}
                       </button>

@@ -80,9 +80,9 @@ test.describe.serial('IdentifiKTe critical E2E flows', () => {
     await page.goto(`/public/event/${fixture.publicSlug}`);
     await expect(page.getByText(fixture.eventName)).toBeVisible();
 
-    await page.getByLabel('Nombre completo', { exact: true }).fill('E2E Attendee');
-    await page.getByLabel('Email', { exact: true }).fill(`attendee-${Date.now()}@example.test`);
-    await page.getByLabel('Teléfono', { exact: true }).fill('+54 11 5555 5555');
+    await page.locator('#field-full_name').fill('E2E Attendee');
+    await page.locator('#field-email').fill(`attendee-${Date.now()}@example.test`);
+    await page.locator('#field-phone').fill('+54 11 5555 5555');
 
     const responsePromise = page.waitForResponse((response) =>
       response.url().includes(`/api/public/events/${fixture.publicSlug}/registrations`) && response.request().method() === 'POST'

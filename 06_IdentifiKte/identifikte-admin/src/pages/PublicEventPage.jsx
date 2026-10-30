@@ -699,12 +699,6 @@ export default function PublicEventPage() {
     ? (String(schema.paymentInfo || '').trim() || manualPaymentDetails)
     : '';
   const paymentProofPattern = /comprobante|transferencia|voucher|receipt|proof/i;
-  const hasPaymentProofFieldInSection = currentSection?.fields.some((item) =>
-    item.type === 'file'
-    && paymentProofPattern.test(`${item.key || ''} ${item.label || ''}`)
-    && evaluateFieldLogic(item.logic, formData)
-  ) || false;
-
   const showSchemaHeader = schema.title && schema.title.toLowerCase() !== 'formulario de inscripcion' && !schema.description?.includes('Datos requeridos');
   const isDefaultSectionTitle = currentSection?.title ? /^Secci[oó]n \d+$/i.test(currentSection.title.trim()) : false;
   const showSectionHeader = currentSection?.title && currentSection.title.toLowerCase() !== 'formulario de inscripcion' && !isDefaultSectionTitle;
@@ -961,7 +955,7 @@ export default function PublicEventPage() {
                           buyerTotal={buyerTotal}
                           pricingMode={event.ticketPricingMode}
                           currency={event?.organization?.currency}
-                          paymentInstructions={hasPaymentProofFieldInSection ? '' : paymentInstructions}
+                          paymentInstructions={paymentInstructions}
                           isLastStep={isLastStep}
                           embedded
                         />
@@ -972,7 +966,7 @@ export default function PublicEventPage() {
                     const fieldNeedsFullWidth = ['file', 'heading', 'paragraph', 'checkbox', 'textarea'].includes(item.type);
                     return (
                       <div key={item.id} className={fieldNeedsFullWidth ? 'sm:col-span-2' : ''}>
-                        {isPaymentProofUpload && showManualPayment && buyerTotal > 0 && paymentInstructions && <div className="mb-4 border-l-2 border-[#22B982] pl-4" role="note"><p className="text-sm font-semibold text-[#F5F7F6]">Transferencia bancaria</p><p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-[#A7AFAC]">{paymentInstructions}</p><p className="mt-1 text-xs text-[#A7AFAC]">Adjuntá el comprobante para completar la inscripción.</p></div>}
+                        
                         <RegistrationField
                           field={item}
                           value={formData[item.key]}
@@ -997,7 +991,7 @@ export default function PublicEventPage() {
                     buyerTotal={buyerTotal}
                     pricingMode={event.ticketPricingMode}
                     currency={event?.organization?.currency}
-                    paymentInstructions={hasPaymentProofFieldInSection ? '' : paymentInstructions}
+                    paymentInstructions={paymentInstructions}
                     isLastStep={isLastStep}
                   />
                 )}

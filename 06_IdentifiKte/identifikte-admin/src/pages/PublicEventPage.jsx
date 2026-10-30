@@ -326,13 +326,9 @@ export default function PublicEventPage() {
   const baseSchema = useMemo(() => {
     if (!event?.registrationFormSchema) return null;
     const normalized = normalizeSectionedSchema(event.registrationFormSchema);
-    if (event.ticketTypes?.length) {
-      let ticketField = normalized.sections.flatMap((section) => section.fields).find((field) => field.key === 'ticket_type');
-      if (!ticketField) {
-        ticketField = { id: 'ticket_type', key: 'ticket_type', label: 'Tipo de entrada', type: 'select', required: true, placeholder: '', helpText: '', order: -1, system: false, locked: false, options: [] };
-        normalized.sections[0].fields.unshift(ticketField);
-      }
-      Object.assign(ticketField, { type: 'select', required: true, label: 'Tipo de entrada', placeholder: '', options: event.ticketTypes.map((ticket) => ({ id: ticket.id, value: ticket.name, label: ticket.name, price: null, limit: ticket.quantity, available: ticket.available, description: ticket.description })) });
+    const ticketField = normalized.sections.flatMap((section) => section.fields).find((field) => field.key === 'ticket_type');
+    if (ticketField && event.ticketTypes?.length) {
+      Object.assign(ticketField, { type: 'select', label: ticketField.label || 'Tipo de entrada', placeholder: '', options: event.ticketTypes.map((ticket) => ({ id: ticket.id, value: ticket.name, label: ticket.name, price: null, limit: ticket.quantity, available: ticket.available, description: ticket.description })) });
       normalized.fields = normalized.sections.flatMap((section) => section.fields);
     }
     return normalized;

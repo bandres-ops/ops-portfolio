@@ -132,7 +132,11 @@ const uploadToCloud = async (req, res, next) => {
     req.file.storageCreated = true;
     req.file.storageProvider = (process.env.STORAGE_PROVIDER || 'local').toLowerCase();
     req.file.storagePersisted = false;
-    req.file.publicUrl = `${(process.env.PUBLIC_API_URL || '').replace(/\/$/, '')}/uploads/${storedKey}`;
+    // Each storage adapter owns the public URL shape. Building it here duplicated the
+    // `uploads/` prefix for local storage and bypassed configured CDN URLs for R2/S3.
+    req.file.publicUrl = typeof storageProvider.getPublicUrl === 'function'
+      ? storageProvider.getPublicUrl(storedKey)
+      : `${(process.env.PUBLIC_API_URL || '').replace(/\/$/, '')}/uploads/${storedKey}`;
     await unlinkTemp(req.file);
     const rollback = () => { if (!req.file.storagePersisted) void cleanupUploadedFile(req); };
     res.once('finish', rollback);

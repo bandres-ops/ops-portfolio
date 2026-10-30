@@ -6,6 +6,7 @@ describe('public event page content', () => {
   it('projects only the supported public page fields and applies safe defaults', () => {
     const content = normalizeContent({ publicDescription: 'Info', points: [{ id: 'p1', name: 'Salida', type: 'departure', lat: -34, lng: -58, visible: true }], contacts: [{ label: 'Emergencias', type: 'emergency', phone: '+5411', visible: true }], announcements: [{ title: 'Aviso', message: 'Horario', status: 'PUBLISHED' }] });
     expect(content.publicDescription).toBe('Info');
+    expect(content.showEndDate).toBe(false);
     expect(content.points[0]).toMatchObject({ name: 'Salida', type: 'departure', lat: -34, lng: -58 });
     expect(content.contacts[0]).toMatchObject({ label: 'Emergencias', type: 'emergency' });
     expect(content).not.toHaveProperty('participant');
@@ -29,6 +30,13 @@ describe('public event page content', () => {
     expect(content.coverImage).toBe('/uploads/public-event-cover.webp');
     expect(content.route.waypoints[0]).toMatchObject({ id: 'start', name: 'SALIDA', address: 'Liniers, Buenos Aires, Argentina' });
     expect(content.points[0]).toMatchObject({ name: 'Punto de encuentro', address: 'Estación Liniers, Buenos Aires' });
+  });
+
+  it('makes the end date opt-in in the published public snapshot', () => {
+    const content = normalizeContent({ showEndDate: true });
+    expect(content.showEndDate).toBe(true);
+    const page = toPublicSnapshotDto({ event: { name: 'Caminata', endDate: '2026-12-08T22:00:00Z', showEndDate: true } }, { publishedAt: new Date('2026-01-01T00:00:00Z'), publishedRevision: 1 });
+    expect(page.event).toMatchObject({ endDate: '2026-12-08T22:00:00Z', showEndDate: true });
   });
 
   it('projects ticket prices and the add-ons note into the public page', () => {

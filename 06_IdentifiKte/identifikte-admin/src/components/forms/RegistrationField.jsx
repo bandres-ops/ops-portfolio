@@ -202,7 +202,7 @@ export default function RegistrationField({
           <option value="">Seleccionar...</option>
           {(field.options || []).map((option) => {
             const consumed = consumedOptions[field.key]?.[option.value] || 0;
-            const remaining = option.limit != null ? Math.max(0, Number(option.limit) - Number(consumed)) : null;
+            const remaining = option.available != null ? Math.max(0, Number(option.available)) : option.limit != null ? Math.max(0, Number(option.limit) - Number(consumed)) : null;
             const availabilityLabel = field.key === 'ticket_type' && remaining != null ? `(${remaining} disponibles)` : '';
             const isAgotado = remaining === 0;
             return (
@@ -216,7 +216,7 @@ export default function RegistrationField({
         <div className="flex flex-col gap-2">
           {(field.options || []).map((option) => {
             const consumed = consumedOptions[field.key]?.[option.value] || 0;
-            const remaining = option.limit != null ? Math.max(0, Number(option.limit) - Number(consumed)) : null;
+            const remaining = option.available != null ? Math.max(0, Number(option.available)) : option.limit != null ? Math.max(0, Number(option.limit) - Number(consumed)) : null;
             const availabilityLabel = field.key === 'ticket_type' && remaining != null ? `(${remaining} disponibles)` : '';
             const isAgotado = remaining === 0;
             return (

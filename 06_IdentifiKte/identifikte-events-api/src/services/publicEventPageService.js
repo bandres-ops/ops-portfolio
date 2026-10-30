@@ -14,7 +14,7 @@ const DEFAULT_CONTENT = Object.freeze({
   contacts: [],
   announcements: [],
 });
-const POINT_TYPES = new Set(['departure', 'arrival', 'rest', 'hydration', 'medical', 'bathroom', 'food', 'meeting', 'information', 'other']);
+const POINT_TYPES = new Set(['departure', 'arrival', 'route_stop', 'rest', 'hydration', 'medical', 'bathroom', 'food', 'meeting', 'information', 'other']);
 const CONTACT_TYPES = new Set(['coordination', 'medical', 'emergency', 'information', 'other']);
 
 const fail = (message, status = 400, code = 'VALIDATION_ERROR') => { throw new AppError(message, status, code); };

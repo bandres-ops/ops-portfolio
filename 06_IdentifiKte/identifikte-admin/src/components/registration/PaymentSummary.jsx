@@ -11,7 +11,7 @@ export function PaymentSummary({
   const containerClass = embedded
     ? 'sm:col-span-2 border-t border-[#30383A] pt-4'
     : 'mb-6 border-y border-[#30383A] py-4';
-  const instructionsClass = embedded ? 'mt-4 border-t border-[#30383A] pt-4' : 'mt-4 border-t border-[#30383A] pt-4';
+  const instructionsClass = 'mt-4 border-t border-[#30383A] pt-4';
 
   return (
     <div className={containerClass}>

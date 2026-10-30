@@ -708,9 +708,6 @@ export default function PublicEventPage() {
   const showSchemaHeader = schema.title && schema.title.toLowerCase() !== 'formulario de inscripcion' && !schema.description?.includes('Datos requeridos');
   const isDefaultSectionTitle = currentSection?.title ? /^Secci[oó]n \d+$/i.test(currentSection.title.trim()) : false;
   const showSectionHeader = currentSection?.title && currentSection.title.toLowerCase() !== 'formulario de inscripcion' && !isDefaultSectionTitle;
-  const publicPoints = publicPage?.points || [];
-  const departurePoint = publicPoints.find((point) => point.type === 'departure' && point.visible !== false);
-  const arrivalPoint = publicPoints.find((point) => point.type === 'arrival' && point.visible !== false);
 
   return (
     <div className="min-h-screen bg-[var(--brand-background)] text-[var(--brand-text)] page-transition-enter" data-theme="dark" data-public-branding="true" style={{ '--brand-primary': publicTheme.interactive?.primary || '#22B982', '--brand-primary-hover': publicTheme.interactive?.primaryHover || '#1B9A6D', '--brand-on-primary': publicTheme.interactive?.primaryText || '#07110D', '--brand-background': publicTheme.surfaces?.background || '#121416', '--brand-surface': publicTheme.surfaces?.surface || '#1A1E1F', '--brand-text': publicTheme.foreground?.text || '#F5F7F6', '--brand-text-muted': publicTheme.foreground?.muted || '#A7AFAC', '--brand-border': publicTheme.borders?.default || '#30383A', '--brand-focus': publicTheme.interactive?.focus || '#22B982' }} ref={topRef}>
@@ -781,13 +778,6 @@ export default function PublicEventPage() {
         </div>}
 
         <div id="registro" className="w-full">
-          {(departurePoint || arrivalPoint) && <section aria-label="Puntos de salida y llegada" className="mb-6 rounded-2xl border border-[#30383A] bg-[#1A1E1F] p-5">
-            <h2 className="text-base font-bold text-[#F5F7F6]">Puntos de salida y llegada</h2>
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              {departurePoint && <div className="flex items-start justify-between gap-3 rounded-xl bg-[#121416] px-4 py-3"><div><p className="text-xs font-bold uppercase tracking-wide text-[#22B982]">Salida</p><p className="mt-1 font-semibold text-[#F5F7F6]">{departurePoint.name}</p></div>{departurePoint.schedule && <span className="shrink-0 text-sm text-[#A7AFAC]">{departurePoint.schedule}</span>}</div>}
-              {arrivalPoint && <div className="flex items-start justify-between gap-3 rounded-xl bg-[#121416] px-4 py-3"><div><p className="text-xs font-bold uppercase tracking-wide text-[#FB923C]">Llegada</p><p className="mt-1 font-semibold text-[#F5F7F6]">{arrivalPoint.name}</p></div>{arrivalPoint.schedule && <span className="shrink-0 text-sm text-[#A7AFAC]">{arrivalPoint.schedule}</span>}</div>}
-            </div>
-          </section>}
           {(() => {
             if (paymentStatus === 'verifying') {
               return (

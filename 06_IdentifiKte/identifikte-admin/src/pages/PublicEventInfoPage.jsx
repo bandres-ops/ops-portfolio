@@ -51,9 +51,11 @@ export function PublicEventInfoContent({ page, embedded = false, previewOnly = f
   const event = page.event || {};
   const points = page.points || [];
   const theme = branding.theme || {};
-  const primary = theme.interactive?.primary || theme.primary || '#22B982';
-  const hero = theme.surfaces?.background || theme.background || '#073b2d';
-  const surface = theme.surfaces?.surface || theme.surface || '#171B1D';
+  // The editor passes the official event palette as flat values. Prefer those
+  // so preview and public page match the administrator's configured colors.
+  const primary = theme.primary || theme.interactive?.primary || '#22B982';
+  const hero = theme.background || theme.surfaces?.background || '#0F1112';
+  const surface = theme.surface || theme.surfaces?.surface || '#171B1D';
   const text = theme.text || '#F4F6F5';
   const muted = theme.muted || '#B7C1BE';
   const logoUrl = branding.logo || branding.logo_url || event.logoUrl || '';

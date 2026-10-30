@@ -202,10 +202,12 @@ export default function RegistrationField({
           <option value="">Seleccionar...</option>
           {(field.options || []).map((option) => {
             const consumed = consumedOptions[field.key]?.[option.value] || 0;
-            const isAgotado = option.limit != null && consumed >= option.limit;
+            const remaining = option.limit != null ? Math.max(0, Number(option.limit) - Number(consumed)) : null;
+            const availabilityLabel = field.key === 'ticket_type' && remaining != null ? `(${remaining} disponibles)` : '';
+            const isAgotado = remaining === 0;
             return (
               <option key={option.id || option.value} value={option.value} disabled={isAgotado}>
-                {option.label} {option.price ? `(+${currencyFormatter(option.price)})` : ''} {isAgotado ? '(Agotado)' : ''}
+                {option.label} {option.price ? `(+${currencyFormatter(option.price)})` : ''} {availabilityLabel} {isAgotado ? '(Agotado)' : ''}
               </option>
             );
           })}
@@ -214,7 +216,9 @@ export default function RegistrationField({
         <div className="flex flex-col gap-2">
           {(field.options || []).map((option) => {
             const consumed = consumedOptions[field.key]?.[option.value] || 0;
-            const isAgotado = option.limit != null && consumed >= option.limit;
+            const remaining = option.limit != null ? Math.max(0, Number(option.limit) - Number(consumed)) : null;
+            const availabilityLabel = field.key === 'ticket_type' && remaining != null ? `(${remaining} disponibles)` : '';
+            const isAgotado = remaining === 0;
             return (
               <label key={option.id || option.value} className={`flex items-center gap-2 cursor-pointer text-sm ${isAgotado ? 'text-text-muted opacity-50' : 'text-text-primary'}`}>
                 <input
@@ -226,7 +230,7 @@ export default function RegistrationField({
                   disabled={disabled || isAgotado}
                   className="m-0 cursor-pointer text-brand-primary focus:ring-brand-primary disabled:opacity-50"
                 />
-                <span>{option.label} {option.price ? `(+${currencyFormatter(option.price)})` : ''} {isAgotado ? '(Agotado)' : ''}</span>
+                <span>{option.label} {option.price ? `(+${currencyFormatter(option.price)})` : ''} {availabilityLabel} {isAgotado ? '(Agotado)' : ''}</span>
               </label>
             );
           })}

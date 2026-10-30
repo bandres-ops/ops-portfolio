@@ -121,7 +121,7 @@ export default function PublicEventPage() {
   const loadingTexts = ["Conectando con el banco...", "Asegurando tu cupo...", "Generando entrada oficial..."];
   
   const fetchEventApi = useCallback(() => api.get(`/api/public/events/${slug}`), [slug]);
-  const { data: eventResponse, loading, error, execute: fetchEvent } = useApi(fetchEventApi, true);
+  const { data: eventResponse, loading, error, execute: fetchEvent, setData: setEventResponse } = useApi(fetchEventApi, true);
   const event = eventResponse?.data?.data?.event;
   const consumedOptions = eventResponse?.data?.data?.consumedOptions || {};
   const settings = event?.settings;
@@ -146,20 +146,22 @@ export default function PublicEventPage() {
   useEffect(() => {
     if (event?.status !== 'active' || event.registrationClosed || eventForcedClosed) return undefined;
     let active = true;
-    const refreshManualClosure = async () => {
+    const refreshPublicAvailability = async () => {
       try {
         const response = await api.get(`/api/public/events/${slug}`);
-        if (active && response.data?.data?.event?.registrationClosed) setEventForcedClosed(true);
+        if (!active) return;
+        setEventResponse(response);
+        if (response.data?.data?.event?.registrationClosed) setEventForcedClosed(true);
       } catch {
-        // A transient refresh failure leaves the current public page usable; the API remains authoritative on submit.
+        // Keep the current form usable if a background availability refresh fails.
       }
     };
-    const timer = setInterval(refreshManualClosure, 30_000);
+    const timer = setInterval(refreshPublicAvailability, 15_000);
     return () => {
       active = false;
       clearInterval(timer);
     };
-  }, [event?.registrationClosed, event?.status, eventForcedClosed, slug]);
+  }, [event?.registrationClosed, event?.status, eventForcedClosed, setEventResponse, slug]);
 
   useEffect(() => setEventForcedClosed(false), [slug]);
 

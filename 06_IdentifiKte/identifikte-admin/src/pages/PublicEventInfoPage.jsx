@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { CalendarDays, Clock3, MapPin, Phone, Mail, Megaphone, Route as RouteIcon, Ticket } from 'lucide-react';
+import { CalendarDays, Clock3, Phone, Mail, Megaphone, Route as RouteIcon, Ticket } from 'lucide-react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import api from '../services/api';
@@ -60,6 +60,10 @@ export function PublicEventInfoContent({ page, embedded = false, previewOnly = f
   const event = page.event || {};
   const points = page.points || [];
   const ticketTypes = Array.isArray(event.ticketTypes) ? event.ticketTypes : [];
+  const ticketAvailability = ticketTypes.map((ticket) => ticket.available ?? (ticket.quantity == null ? null : Math.max(0, Number(ticket.quantity) - Number(ticket.soldCount || 0))));
+  const availableTicketCount = ticketAvailability.length && ticketAvailability.every((count) => count != null && Number.isFinite(Number(count)))
+    ? ticketAvailability.reduce((total, count) => total + Number(count), 0)
+    : event.availableSpots;
   const theme = branding.theme || {};
   // The editor passes the official event palette as flat values. Prefer those
   // so preview and public page match the administrator's configured colors.
@@ -79,7 +83,11 @@ export function PublicEventInfoContent({ page, embedded = false, previewOnly = f
     <header className={`relative overflow-hidden px-5 text-white sm:px-8 ${event.coverImage ? 'pb-10 pt-8' : 'pb-5 pt-5 sm:pb-6 sm:pt-6'}`} style={{ backgroundColor: hero }}>
       {event.coverImage && <div className="absolute inset-0 bg-cover opacity-35" style={{ backgroundImage: `url(${JSON.stringify(event.coverImage).slice(1, -1)})`, backgroundPosition: `${event.coverPosition?.x ?? 50}% ${event.coverPosition?.y ?? 50}%` }} />} {event.coverImage && <div className="absolute inset-0 bg-gradient-to-r from-[#0b0f0f]/90 via-[#0b0f0f]/55 to-[#0b0f0f]/20" />}
       <div className="relative mx-auto max-w-5xl">{logoUrl && <div className="mb-5 grid h-[76px] w-[76px] place-items-center rounded-full border border-white/70 bg-white/10 p-1 shadow-[0_0_0_4px_rgba(255,255,255,.12)]"><img src={logoUrl} alt={`Logo de ${event.organizationName || 'la organización'}`} className="h-full w-full rounded-full border border-white/35 bg-[var(--public-surface)] object-cover" /></div>}<p className="text-sm font-semibold uppercase tracking-[.18em]" style={{ color: primary }}>{event.organizationName}</p><h1 className="mt-3 text-3xl font-bold sm:text-5xl">{event.name}</h1>{event.description && <p className="mt-4 max-w-2xl whitespace-pre-line text-base leading-7 text-emerald-50 sm:text-lg">{event.description}</p>}
-        <div className="mt-6 flex flex-wrap gap-x-8 gap-y-3 text-sm text-emerald-50">{event.startDate && <span className="inline-flex items-center gap-2 text-white/90"><CalendarDays size={16} />{dateLabel(event.startDate)}{event.showEndDate && event.endDate && ` · hasta ${dateLabel(event.endDate)}`}</span>}{event.location && <span className="inline-flex items-center gap-2 text-white/90"><MapPin size={16} />{event.location}</span>}{ticketTypes.length > 0 ? ticketTypes.map((ticket) => { const available = ticket.available ?? (ticket.quantity == null ? null : Math.max(0, Number(ticket.quantity) - Number(ticket.soldCount || 0))); return <span key={ticket.id || ticket.name} className="inline-flex items-center gap-2 text-white/90"><Ticket size={16} />{ticket.name} · {ticket.price === 0 ? 'Gratis' : formatMoney(ticket.price, ticket.currency || event.currency || 'ARS')}{available != null && <span className="text-white/75">· {available} disponibles</span>}</span>; }) : (event.price != null && <span className="inline-flex items-center gap-2 text-white/90"><Ticket size={16} />{event.price === 0 ? 'Gratuito' : formatMoney(event.price, event.currency || 'ARS')}{event.availableSpots != null && <span className="text-white/75">· {event.availableSpots} lugares disponibles</span>}</span>)}{embedded && previewOnly && <span className="inline-flex items-center rounded-full bg-white/10 px-3 py-2 text-sm font-semibold">Vista previa · inscripción desactivada</span>}</div>
+        <div className="mt-6 flex flex-wrap gap-x-8 gap-y-3 text-sm text-emerald-50">
+          {event.startDate && <span className="inline-flex items-center gap-2 text-white/90"><CalendarDays size={16} />{dateLabel(event.startDate)}{event.showEndDate && event.endDate && ` · hasta ${dateLabel(event.endDate)}`}</span>}
+          {availableTicketCount != null && <span className="inline-flex items-center gap-2 text-white/90"><Ticket size={16} />{availableTicketCount} entradas disponibles</span>}
+          {embedded && previewOnly && <span className="inline-flex items-center rounded-full bg-white/10 px-3 py-2 text-sm font-semibold">Vista previa · inscripción desactivada</span>}
+        </div>
       </div>
     </header>
     {hasBodyContent && <div className="mx-auto max-w-5xl space-y-8 px-4 py-8 text-[var(--public-text)] sm:px-8 sm:py-10">

@@ -45,6 +45,8 @@ export default function PublicEventPageAdmin({ canManageInformation = true }) {
   const coverDrag = useRef(null);
   const [appearanceOpen, setAppearanceOpen] = useState(false);
   const [editorSection, setEditorSection] = useState('presentation');
+  const [editorModalOpen, setEditorModalOpen] = useState(false);
+  const editorSections = [['presentation', 'Presentación', 'Portada y descripción'], ['schedule', 'Horarios', 'Agenda del evento'], ['route', 'Recorrido y puntos', 'Mapa, salida y encuentros'], ['contacts', 'Contactos y avisos', 'Canales oficiales'], ['publication', 'Publicar', 'Visibilidad del evento']];
   const requestedTab = searchParams.get('tab');
   const availableTabs = canManageInformation ? ['information', 'registration', 'preview'] : ['registration', 'preview'];
   const activeTab = availableTabs.includes(requestedTab) ? requestedTab : canManageInformation ? 'information' : 'registration';
@@ -98,6 +100,17 @@ export default function PublicEventPageAdmin({ canManageInformation = true }) {
       document.getElementById('appearance')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   }, [activeTab, appearanceOpen]);
+  useEffect(() => {
+    if (!editorModalOpen) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    const closeOnEscape = (event) => { if (event.key === 'Escape') setEditorModalOpen(false); };
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [editorModalOpen]);
 
   const currentContent = () => ({ ...page.draft });
   const previewLocation = () => {
@@ -273,6 +286,7 @@ export default function PublicEventPageAdmin({ canManageInformation = true }) {
     points: (current.draft.points || []).filter((point) => point.id !== 'public-route-start') } }));
 
   const inputLabel = 'block space-y-1.5 text-xs font-medium text-text-secondary';
+  const activeEditorSection = editorSections.find(([section]) => section === editorSection);
   const eventName = eventInfo?.name || 'Nombre del evento';
   const eventDate = eventInfo?.startDate || eventInfo?.start_date;
   const eventEndDate = eventInfo?.endDate || eventInfo?.end_date;
@@ -345,13 +359,28 @@ export default function PublicEventPageAdmin({ canManageInformation = true }) {
       {tabs.map(([tab, label]) => <button key={tab} type="button" aria-current={activeTab === tab ? 'page' : undefined} onClick={() => selectTab(tab)} className={`min-h-11 shrink-0 border-b-2 px-4 text-sm font-semibold transition-colors ${activeTab === tab ? 'border-brand-primary text-brand-primary' : 'border-transparent text-text-secondary hover:text-text-primary'}`}>{label}{tab === 'registration' && formDirty && <span role="status" aria-label="Cambios sin guardar" className="ml-2 inline-block h-1.5 w-1.5 rounded-full bg-amber-400" />}</button>)}
     </nav>
     {canManageInformation && <section aria-label="Información del evento" hidden={activeTab !== 'information'} className="min-w-0">
-    <div className="grid items-start">
-      <div className="min-w-0">
-        <PublicEventLinkPanel slug={eventSlug} status={eventStatus} compact />
-        <nav aria-label="Pestañas flotantes del editor" role="tablist" className="sticky top-3 z-20 -mx-1 mb-5 flex max-w-full gap-1 overflow-x-auto rounded-2xl border border-border bg-background/95 p-1.5 shadow-xl shadow-black/20 backdrop-blur lg:float-left lg:mr-6 lg:mt-3 lg:w-60 lg:flex-col lg:overflow-visible">
-          {[['presentation', 'Presentación', 'Portada y descripción'], ['schedule', 'Horarios', 'Agenda del evento'], ['route', 'Recorrido y puntos', 'Mapa, salida y encuentros'], ['contacts', 'Contactos y avisos', 'Canales oficiales'], ['publication', 'Publicar', 'Visibilidad del evento']].map(([section, label, description], index) => <button key={section} type="button" role="tab" aria-selected={editorSection === section} onClick={() => setEditorSection(section)} className={`flex min-h-12 shrink-0 items-center gap-3 rounded-xl px-3 text-left transition ${editorSection === section ? 'bg-brand-primary text-background shadow-md shadow-brand-primary/20' : 'text-text-secondary hover:bg-surface-hover hover:text-text-primary'}`}><span className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg text-xs font-bold ${editorSection === section ? 'bg-background/15' : 'bg-surface'}`}>{index + 1}</span><span><span className="block text-sm font-semibold">{label}</span><span className={`hidden text-[11px] lg:block ${editorSection === section ? 'text-background/75' : 'text-text-muted'}`}>{description}</span></span></button>)}
-        </nav>
-
+    <PublicEventLinkPanel slug={eventSlug} status={eventStatus} compact />
+    <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+      {editorSections.map(([section, label, description], index) => <button key={section} type="button" onClick={() => { setEditorSection(section); setEditorModalOpen(true); }} className="group flex min-h-24 items-start gap-3 rounded-2xl border border-border-subtle bg-surface/50 p-4 text-left transition hover:border-brand-primary/60 hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary">
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-brand-primary/10 text-sm font-bold text-brand-primary">{index + 1}</span>
+        <span><span className="block text-sm font-semibold text-text-primary">{label}</span><span className="mt-1 block text-xs text-text-muted">{description}</span><span className="mt-3 block text-xs font-semibold text-brand-primary">Configurar →</span></span>
+      </button>)}
+    </div>
+    {editorModalOpen && <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-2 backdrop-blur-sm sm:p-5" onMouseDown={(event) => { if (event.target === event.currentTarget) setEditorModalOpen(false); }}>
+      <div role="dialog" aria-modal="true" aria-labelledby="public-page-editor-title" className="flex max-h-[94vh] w-full max-w-7xl flex-col overflow-hidden rounded-2xl border border-border bg-background shadow-2xl shadow-black/50">
+        <header className="flex shrink-0 items-start justify-between gap-4 border-b border-border-subtle px-5 py-4 sm:px-7">
+          <div><p className="text-xs font-semibold uppercase tracking-wider text-brand-primary">Configuración de página pública</p><h2 id="public-page-editor-title" className="mt-1 text-xl font-bold text-text-primary">{activeEditorSection?.[1]}</h2><p className="mt-1 text-sm text-text-secondary">{activeEditorSection?.[2]}</p></div>
+          <button type="button" onClick={() => setEditorModalOpen(false)} aria-label="Cerrar configuración" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-border text-lg text-text-secondary transition hover:bg-surface-hover hover:text-text-primary">×</button>
+        </header>
+        {error && <p role="alert" className="mx-5 mt-3 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300 sm:mx-7">{error}</p>}
+        {message && <p role="status" className="mx-5 mt-3 rounded-lg border border-emerald-500/20 bg-emerald-500/10 p-3 text-sm text-emerald-300 sm:mx-7">{message}</p>}
+        <div className="grid min-h-0 flex-1 lg:grid-cols-[220px_minmax(0,1fr)]">
+          <nav aria-label="Secciones de configuración" role="tablist" className="flex shrink-0 gap-1 overflow-x-auto border-b border-border-subtle p-2 lg:flex-col lg:overflow-y-auto lg:border-b-0 lg:border-r lg:p-3">
+            {editorSections.map(([section, label, description], index) => <button key={section} type="button" role="tab" aria-selected={editorSection === section} onClick={() => setEditorSection(section)} className={`flex min-h-11 shrink-0 items-center gap-3 rounded-xl px-3 py-2 text-left transition lg:w-full ${editorSection === section ? 'bg-brand-primary text-background shadow-md shadow-brand-primary/20' : 'text-text-secondary hover:bg-surface-hover hover:text-text-primary'}`}>
+              <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg text-xs font-bold ${editorSection === section ? 'bg-background/15' : 'bg-surface'}`}>{index + 1}</span><span><span className="block text-sm font-semibold">{label}</span><span className={`hidden text-[11px] lg:block ${editorSection === section ? 'text-background/75' : 'text-text-muted'}`}>{description}</span></span>
+            </button>)}
+          </nav>
+          <main className="min-h-0 overflow-y-auto p-4 sm:p-6">
         {editorSection === 'presentation' && <section role="tabpanel" aria-label="Presentación" className="min-w-0 rounded-3xl border border-border-subtle bg-surface/35 p-4 shadow-sm sm:p-6">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1"><h2 className="text-lg font-bold text-text-primary">Presentación</h2><p className="text-xs text-text-secondary">Lo primero que verá el público en la página del evento.</p></div>
           <div className="mt-3 grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1.08fr)_minmax(280px,.92fr)]">
@@ -394,11 +423,11 @@ export default function PublicEventPageAdmin({ canManageInformation = true }) {
         {editorSection === 'contacts' && <section role="tabpanel" aria-label="Contactos y avisos" id="public-page-contacts" className="min-w-0 rounded-3xl border border-border-subtle bg-surface/35 p-4 shadow-sm sm:p-6"><div className="flex flex-wrap items-baseline gap-x-3 gap-y-1"><h2 className="font-semibold text-text-primary">Contactos y avisos</h2><p className="text-xs text-text-secondary">Canales oficiales y mensajes importantes para los participantes.</p></div><div className="mt-2 grid gap-x-8 lg:grid-cols-2"><div>{collectionEditor('Contactos oficiales', 'contacts', [['label','Nombre o etiqueta','text'], ['type','Tipo','select', [['coordination','Coordinación'],['medical','Médico'],['emergency','Emergencias'],['information','Información'],['other','Otro']]], ['phone','Teléfono, WhatsApp o canal oficial','text'], ['description','Descripción opcional','textarea'], ['visible','Visible al público','checkbox']], { label: '', type: 'information', phone: '', description: '', visible: true }, 'Agregar contacto')}</div><div>{collectionEditor('Avisos', 'announcements', [['title','Título','text'], ['message','Mensaje','textarea'], ['status','Estado','select', [['DRAFT','Borrador'],['PUBLISHED','Publicado al publicar la página'],['ARCHIVED','Archivado']]], ['expiresAt','Vence en (opcional)','datetime-local']], { title: '', message: '', status: 'DRAFT', expiresAt: '' }, 'Agregar aviso')}</div></div></section>}
 
         {editorSection === 'publication' && <section role="tabpanel" aria-label="Publicar" id="public-page-publication" className="min-w-0 rounded-3xl border border-border-subtle bg-surface/35 p-4 shadow-sm sm:p-6"><div className="flex flex-wrap items-start justify-between gap-4"><div><h2 className="font-semibold text-text-primary">Publicación</h2><p className="mt-1 text-xs text-text-secondary">Revisá el borrador y elegí cuándo publicarlo.</p></div><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${page.isPublished ? 'bg-emerald-500/15 text-emerald-400' : 'bg-amber-500/15 text-amber-300'}`}>{page.isPublished ? 'PUBLICADA' : 'BORRADOR'}</span></div><div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">{page.isPublished && page.draftRevision !== page.publishedRevision && <span className="font-semibold text-amber-300">Hay cambios del borrador sin publicar.</span>}{page.publishedAt && <span className="text-text-muted">Última publicación: {new Date(page.publishedAt).toLocaleString('es-AR', { dateStyle: 'medium', timeStyle: 'short' })}</span>}</div><label className="mt-3 flex items-center justify-between gap-4 border-y border-border-subtle py-3"><span><span className="block text-sm font-semibold text-text-primary">Mostrar en Explorar eventos</span><span className="mt-0.5 block text-xs text-text-secondary">Los eventos existentes quedan ocultos hasta que actives esta opción.</span></span><input type="checkbox" checked={discoverable} disabled={savingDiscovery} onChange={(event) => saveDiscovery(event.target.checked)} className="h-5 w-5 shrink-0 accent-brand-primary" /></label><p className="mt-2 text-[11px] leading-5 text-text-muted">El borrador se puede guardar sin publicar. La inscripción y la aparición en Explorar se controlan por separado.</p></section>}
+          </main>
+        </div>
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-border bg-background/95 px-4 py-3 backdrop-blur sm:px-6"><div className="hidden min-w-0 text-xs text-text-muted sm:block">{busy ? 'Guardando cambios…' : message || 'Los cambios se guardan en el borrador hasta que publiques.'}</div><div className="ml-auto flex flex-wrap items-center gap-2"><Button variant="secondary" onClick={save} disabled={busy}><Save size={16} /> Guardar borrador</Button><Button onClick={publish} disabled={busy}><Send size={16} /> Publicar página</Button>{page.isPublished && <Button variant="secondary" onClick={unpublish} disabled={busy}><Trash2 size={16} /> Despublicar</Button>}</div></div>
       </div>
-
-    </div>
-
-    <div className="sticky bottom-0 z-20 -mx-5 mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-border bg-background/95 px-5 py-3 backdrop-blur md:-mx-8 md:px-8"><div className="hidden min-w-0 text-xs text-text-muted sm:block">{busy ? 'Guardando cambios…' : message || 'Los cambios se guardan en el borrador hasta que publiques.'}</div><div className="ml-auto flex flex-wrap items-center gap-2"><Button variant="secondary" onClick={save} disabled={busy}><Save size={16} /> Guardar borrador</Button><Button onClick={publish} disabled={busy}><Send size={16} /> Publicar página</Button>{page.isPublished && <Button variant="secondary" onClick={unpublish} disabled={busy}><Trash2 size={16} /> Despublicar</Button>}</div></div>
+    </div>}
     </section>}
     <section aria-label="Inscripción del evento" hidden={activeTab !== 'registration'} className="min-w-0">
       {registrationMode === 'custom' ? <EventFormBuilderPage embedded onDirtyChange={setFormDirty} /> : <div className="mx-auto max-w-3xl py-6"><p className="text-xs font-semibold uppercase tracking-wider text-brand-primary">{registrationMode === 'quick' ? 'Compra rápida' : 'Registro básico'}</p><h2 className="mt-2 text-2xl font-bold text-text-primary">{registrationMode === 'quick' ? 'La inscripción se realiza con la compra de una entrada' : 'El registro usa los datos básicos de IdentifiKte'}</h2><p className="mt-2 max-w-2xl text-sm leading-6 text-text-secondary">{registrationMode === 'quick' ? 'No necesitás diseñar un formulario. Los participantes eligen una entrada y completan los datos necesarios para comprar.' : 'No necesitás crear un formulario personalizado. IdentifiKte solicita automáticamente la información necesaria para identificar la inscripción.'}</p>{registrationMode === 'quick' && <a href={`/event/${eventId}/settings?tab=tickets`} className="mt-5 inline-flex min-h-10 items-center rounded-lg bg-brand-primary px-4 text-sm font-semibold text-background hover:brightness-110">Configurar entradas y precios</a>}<p className="mt-5 border-t border-border-subtle pt-4 text-xs text-text-muted">El formulario personalizado se puede activar desde la configuración del evento.</p></div>}

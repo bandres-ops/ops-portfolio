@@ -95,6 +95,7 @@ const loadPublicEventBySlug = async (slug, { includeFinished = true } = {}) => {
               '[^a-z0-9]+', '-', 'g'
             )) || '-' || right(e.id::text, 6)
           ) = $1
+          ${expr}
         )
         AND e.status IN (${statusPlaceholders})
       LIMIT 1

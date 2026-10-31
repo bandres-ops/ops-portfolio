@@ -729,21 +729,7 @@ export default function PublicEventPage() {
           pageType="PUBLIC_EVENT"
         />
       )}
-      <header className="absolute top-0 w-full z-50 bg-[var(--brand-background)]/90 backdrop-blur-md border-b border-[var(--brand-border)]">
-        <div className="max-w-4xl mx-auto px-6 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <img src={getFullLogoUrl(brandingLogo) || "/identifikte-logo-blanco.svg"} alt={resolvedBranding.logoAlt || "Identifikte"} className="h-5 hidden sm:block" />
-            <img src={getFullLogoUrl(brandingLogo) || logo} alt={resolvedBranding.logoAlt || "Identifikte"} className="w-6 h-6 brightness-0 invert sm:hidden" />
-          </div>
-          {event?.organization?.name && (
-            <span className="text-[var(--brand-text-muted)] text-xs font-semibold tracking-wider uppercase">
-              {resolvedBranding.organizationName || event.organization.name}
-            </span>
-          )}
-        </div>
-      </header>
-
-      <main className="mx-auto max-w-5xl px-4 py-20 sm:py-24 relative z-10">
+      <main className="mx-auto max-w-5xl px-4 py-8 sm:py-12 relative z-10">
         
         {/* EVENT HEADER REFINED */}
         {!publicPage && <div className="flex flex-col items-center text-center mb-10">

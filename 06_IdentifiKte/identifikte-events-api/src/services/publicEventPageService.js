@@ -264,7 +264,14 @@ const unpublish = ({ organizationId, eventId, actorId }) => db.withTenantTransac
 const getPublicPage = async (slug) => db.withPublicTransaction(async (client) => {
   const result = await client.query(`SELECT p.published_snapshot,p.published_at,p.published_revision
     FROM events_base e JOIN public_event_pages p ON p.event_id=e.id AND p.organization_id=e.organization_id
-    WHERE e.slug=$1 AND e.status IN ('active','finished','cancelled') AND e.deleted_at IS NULL
+    WHERE (
+        e.slug=$1 OR (
+          trim(both '-' from regexp_replace(
+            lower(translate(e.name, 'ÁÉÍÓÚÜÑáéíóúüñ', 'AEIOUUNaeiouun')),
+            '[^a-z0-9]+', '-', 'g'
+          )) || '-' || right(e.id::text, 6)
+        )=$1
+      ) AND e.status IN ('active','finished','cancelled') AND e.deleted_at IS NULL
       AND p.is_published=TRUE AND p.published_snapshot IS NOT NULL LIMIT 1`, [slug]);
   if (!result.rowCount) throw new AppError('Página del evento no encontrada.', 404, 'NOT_FOUND');
   const row = result.rows[0];

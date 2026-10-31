@@ -3,8 +3,13 @@ import { Check, Copy, ExternalLink, Share2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
 const getPublicEventUrl = (slug) => {
-  const configuredOrigin = String(import.meta.env.VITE_ADMIN_APP_URL || '').trim().replace(/\/$/, '');
-  const origin = configuredOrigin || (typeof window !== 'undefined' ? window.location.origin : '');
+  const configuredOrigin = String(import.meta.env.VITE_PUBLIC_APP_URL || '').trim().replace(/\/$/, '');
+  const isAdminProductionHost = typeof window !== 'undefined'
+    && window.location.hostname === 'admin.identifikte.app';
+  const defaultOrigin = isAdminProductionHost
+    ? 'https://identifikte.app'
+    : (typeof window !== 'undefined' ? window.location.origin : '');
+  const origin = configuredOrigin || defaultOrigin;
   return slug ? `${origin}/public/event/${encodeURIComponent(slug)}` : '';
 };
 

@@ -9,7 +9,7 @@ const { runWithTenantContext } = require('../middleware/tenantContext');
 const { resolveEffectiveBranding } = require('../services/brandingResolver');
 const { toPublicEventSettings, toPublicBranding } = require('../dtos/eventSettingsDto');
 const { assertEventRegistrationsOpen, isEventEnded } = require('../services/eventCompletion');
-const { ADMIN_FRONTEND_URL } = require('../config/env');
+const { FRONTEND_URL } = require('../config/env');
 const { normalizePriceMode } = require('../services/ticketPricing');
 
 const mapPublicEvent = (event) => {
@@ -26,7 +26,7 @@ const mapPublicEvent = (event) => {
     organization_id: event.organization_id,
     name: event.name,
     slug: event.slug,
-    publicUrl: `${ADMIN_FRONTEND_URL.replace(/\/$/, '')}/public/event/${encodeURIComponent(event.slug)}`,
+    publicUrl: `${FRONTEND_URL.replace(/\/$/, '')}/public/event/${encodeURIComponent(event.slug)}`,
     description: event.description,
     registrationMode: event.registration_mode || 'custom',
     startDate: event.start_date,
@@ -209,7 +209,7 @@ const createListDiscoverableEvents = (database = db) => async (req, res, next) =
     res.set('Cache-Control', 'no-store');
     res.json({ success: true, data: { events: items.rows.map((row) => ({
       id: row.id, name: row.name, slug: row.slug, description: row.description,
-      publicUrl: `${ADMIN_FRONTEND_URL.replace(/\/$/, '')}/public/event/${encodeURIComponent(row.slug)}`,
+      publicUrl: `${FRONTEND_URL.replace(/\/$/, '')}/public/event/${encodeURIComponent(row.slug)}`,
       startDate: row.start_date, endDate: row.end_date,
       location: typeof row.location === 'string' ? row.location : row.location?.name || row.location?.address || null,
       coverImage: row.cover_image || row.cover_url || null,

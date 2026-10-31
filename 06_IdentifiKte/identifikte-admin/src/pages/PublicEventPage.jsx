@@ -1059,23 +1059,23 @@ export default function PublicEventPage() {
                   </div>
                 )}
 
-                <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-8">
+                <div className="grid grid-cols-1 items-center gap-3 pt-8 sm:grid-cols-[1fr_auto_1fr] sm:gap-4">
                   {sectionHistory.length > 0 ? (
                     <button
                       type="button"
                       onClick={handleBack}
                       disabled={submitting}
-                      className="w-full sm:w-auto flex items-center justify-center gap-2 px-6 py-4 bg-transparent hover:bg-[#1A1E1F] text-[#A7AFAC] hover:text-[#F5F7F6] font-bold uppercase tracking-widest text-xs rounded-xl transition-all disabled:opacity-50 border border-[#30383A]"
+                      className="w-full sm:w-auto sm:col-start-1 sm:row-start-1 sm:justify-self-start flex items-center justify-center gap-2 px-6 py-4 bg-transparent hover:bg-[#1A1E1F] text-[#A7AFAC] hover:text-[#F5F7F6] font-bold uppercase tracking-widest text-xs rounded-xl transition-all disabled:opacity-50 border border-[#30383A]"
                     >
                       <ArrowLeft size={16} />
                       Atrás
                     </button>
-                  ) : <div className="hidden sm:block"></div>}
+                  ) : <div className="hidden sm:col-start-1 sm:row-start-1 sm:block"></div>}
                   
                   <button
                     type="submit"
                     disabled={submitting || isDraft}
-                    className="w-full sm:w-auto flex items-center justify-center gap-3 px-10 py-4 bg-[#22B982] hover:bg-[#1B9A6D] text-[#07110D] font-black uppercase tracking-widest text-sm rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-[0_4px_14px_rgba(34,185,130,0.2)]"
+                    className="w-full max-w-[320px] sm:col-start-2 sm:row-start-1 sm:w-auto flex items-center justify-center gap-3 rounded-2xl border border-[#55D7A5]/40 bg-gradient-to-r from-[#22B982] to-[#31C996] px-10 py-4 text-sm font-black uppercase tracking-[0.12em] text-[#07110D] shadow-[0_8px_24px_rgba(34,185,130,0.24)] transition-all duration-200 hover:-translate-y-0.5 hover:from-[#31C996] hover:to-[#22B982] hover:shadow-[0_12px_30px_rgba(34,185,130,0.34)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#55D7A5] focus-visible:ring-offset-2 focus-visible:ring-offset-[#121416] disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {submitting ? (
                       <>

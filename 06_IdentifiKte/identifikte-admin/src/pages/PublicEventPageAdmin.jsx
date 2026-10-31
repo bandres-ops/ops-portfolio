@@ -19,12 +19,6 @@ import { evaluateFieldLogic } from '../utils/registrationFormSchema';
 const empty = { publicDescription: '', publicLocation: '', coverImage: '', coverPosition: { x: 50, y: 50 }, showEndDate: false, schedule: [], route: null, points: [], contacts: [], announcements: [] };
 const inputClass = 'w-full rounded-xl border border-border bg-input-background px-3 py-2.5 text-sm text-text-primary';
 const assetUrl = (value) => value?.startsWith('/') ? `${API_BASE_URL}${value}` : value;
-const makeCurrentEventSlug = (name, id, fallback = '') => {
-  const title = String(name || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '')
-    .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-  const suffix = String(id || '').replace(/-/g, '').slice(-6).toLowerCase();
-  return title && suffix ? `${title}-${suffix}` : fallback;
-};
 
 export default function PublicEventPageAdmin({ canManageInformation = true }) {
   const { eventId } = useParams();
@@ -75,7 +69,7 @@ export default function PublicEventPageAdmin({ canManageInformation = true }) {
     const eventModel = event.data?.data?.event || event.data?.data || {};
     setPage({ ...model, draft }); setEventInfo(eventModel);
     setOrganizationBranding(organization.data?.data?.branding || {});
-    setEventSlug(makeCurrentEventSlug(eventModel.name, eventModel.id, eventModel.slug || ''));
+    setEventSlug(eventModel.slug || '');
     setEventStatus(eventModel.status || '');
     setDiscoverable(eventModel.settings?.discoverable === true);
     setAppearance({

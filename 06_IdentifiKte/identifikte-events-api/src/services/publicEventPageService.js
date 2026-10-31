@@ -272,8 +272,10 @@ const getPublicPage = async (slug) => db.withPublicTransaction(async (client) =>
           )) || '-' || right(e.id::text, 6)
         )=$1
         OR (
-            right(e.id::text, 6) = lower(right($1, 6))
-            AND $1 ~* '-[0-9a-f]{6} AND e.deleted_at IS NULL
+          right(e.id::text, 6) = lower(right($1, 6))
+          AND $1 ~* '-[0-9a-f]{6}$'
+        )
+      ) AND e.status IN ('active','finished','cancelled') AND e.deleted_at IS NULL
       AND p.is_published=TRUE AND p.published_snapshot IS NOT NULL LIMIT 1`, [slug]);
   if (!result.rowCount) throw new AppError('Página del evento no encontrada.', 404, 'NOT_FOUND');
   const row = result.rows[0];

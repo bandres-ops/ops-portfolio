@@ -13,7 +13,7 @@ Requiere Node >=22.12.0.
 - `npm run preview`
 - `npm run social` (regenera la imagen social desde SVG y el logo oficial; sharp es dependencia de desarrollo)
 
-La salida publicable está en `dist/`. El servidor de hosting debe servir `404.html` con estado HTTP 404 para rutas desconocidas. Se conserva la redirección existente `/public/event/*`.
+La salida publicable está en `dist/`. Las rutas `/public/event/*` y los recursos `/assets/*` se sirven mediante Pages Functions desde el frontend de eventos, manteniendo `identifikte.app` en la URL pública. El resto del sitio continúa servido por Astro.
 
 ## Contenido y marca
 

@@ -648,6 +648,8 @@ export default function PublicEventPage() {
   const isDraft = status === 'draft';
   const isRegistrationClosed = eventForcedClosed || Boolean(event.registrationClosed)
     || isEventEnded({ status, endDate }, new Date(clockNow));
+  const isPaymentResultScreen = paymentStatus === 'verifying'
+    || (Boolean(successMessage) && paymentStatus !== 'rejected');
 
   // Branding fallback is resolved by the public API once for the whole experience.
   const resolvedEventImage = getFullLogoUrl(
@@ -776,7 +778,7 @@ export default function PublicEventPage() {
           </div>
         </div>}
 
-        {publicPage && <div className="mb-10 space-y-4">
+        {!isPaymentResultScreen && publicPage && <div className="mb-10 space-y-4">
           <PublicEventInfoContent embedded branding={{ ...resolvedBranding, logo: getFullLogoUrl(resolvedBranding.logo) }} page={{ ...publicPage, contacts: [], event: { ...publicPage.event, coverImage: publicPage.event.coverImage || settings?.coverImage || settings?.coverUrl || coverUrl, logoUrl: getFullLogoUrl(settings?.logo_url || resolvedBranding.logo), ticketTypes: event.ticketTypes || [], availableSpots } }} />
         </div>}
 

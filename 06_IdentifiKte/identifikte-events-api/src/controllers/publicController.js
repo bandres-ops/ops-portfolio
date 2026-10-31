@@ -97,7 +97,7 @@ const loadPublicEventBySlug = async (slug, { includeFinished = true } = {}) => {
           ) = $1
           OR (
             right(e.id::text, 6) = lower(right($1, 6))
-            AND $1 ~* '-[0-9a-f]{6}
+            AND $1 ~* '-[0-9a-f]{6}$'
         )
         AND e.status IN (${statusPlaceholders})
       LIMIT 1

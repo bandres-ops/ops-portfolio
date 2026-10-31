@@ -372,7 +372,7 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
 
   const uploadedFiles = [];
   Object.entries(additionalData).forEach(([key, rawValue]) => {
-    if (key === 'total_amount') return; // Hide calculated total amount
+    if (['total_amount', 'ticket_pricing_snapshot'].includes(key)) return; // Hide internal payment metadata from the profile.
     if (!processedKeys.has(key) && !standardKeys.has(key)) {
       const f = fieldConfigs[key] || {};
       const label = f.label || key.replace(/_/g, ' ');

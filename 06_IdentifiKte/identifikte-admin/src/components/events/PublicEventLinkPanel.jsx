@@ -6,10 +6,15 @@ const getPublicEventUrl = (slug) => {
   const configuredOrigin = String(import.meta.env.VITE_PUBLIC_APP_URL || '').trim().replace(/\/$/, '');
   const isAdminProductionHost = typeof window !== 'undefined'
     && window.location.hostname === 'admin.identifikte.app';
-  const defaultOrigin = isAdminProductionHost
+  let configuredAdminHost = false;
+  try {
+    configuredAdminHost = new URL(configuredOrigin).hostname === 'admin.identifikte.app';
+  } catch {
+    // An empty or invalid optional origin falls back to the current public host.
+  }
+  const origin = isAdminProductionHost || configuredAdminHost
     ? 'https://identifikte.app'
-    : (typeof window !== 'undefined' ? window.location.origin : '');
-  const origin = configuredOrigin || defaultOrigin;
+    : configuredOrigin || (typeof window !== 'undefined' ? window.location.origin : '');
   return slug ? `${origin}/public/event/${encodeURIComponent(slug)}` : '';
 };
 

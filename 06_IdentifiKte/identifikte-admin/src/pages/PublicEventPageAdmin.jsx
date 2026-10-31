@@ -46,6 +46,7 @@ export default function PublicEventPageAdmin({ canManageInformation = true }) {
   const [appearanceOpen, setAppearanceOpen] = useState(false);
   const [editorSection, setEditorSection] = useState('presentation');
   const [editorModalOpen, setEditorModalOpen] = useState(false);
+  const [collapsedCollectionItems, setCollapsedCollectionItems] = useState({});
   const editorSections = [['presentation', 'Presentación', 'Portada y descripción'], ['schedule', 'Horarios', 'Agenda del evento'], ['route', 'Recorrido y puntos', 'Mapa, salida y encuentros'], ['contacts', 'Contactos y avisos', 'Canales oficiales'], ['publication', 'Publicar', 'Visibilidad del evento']];
   const requestedTab = searchParams.get('tab');
   const availableTabs = canManageInformation ? ['information', 'registration', 'preview'] : ['registration', 'preview'];
@@ -305,24 +306,44 @@ export default function PublicEventPageAdmin({ canManageInformation = true }) {
   const eventLocation = previewLocation() || 'Ubicación a confirmar';
   const coverImage = page.draft.coverImage || eventInfo?.settings?.coverImage || eventInfo?.settings?.coverUrl || '';
 
-  const collectionEditor = (title, key, fields, blank, addLabel) => <div className="rounded-2xl border border-border-subtle bg-surface/40 p-3 sm:p-4">
-    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle pb-3">
-      <p className="text-sm text-text-secondary">{page.draft[key].length === 0 ? 'Todavía no agregaste ningún elemento.' : `${page.draft[key].length} ${page.draft[key].length === 1 ? 'elemento cargado' : 'elementos cargados'}.`}</p>
-      <button type="button" onClick={() => addCollectionItem(key, blank)} disabled={busy} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-brand-primary/15 px-3 text-sm font-semibold text-brand-primary hover:bg-brand-primary/25 disabled:opacity-50"><span aria-hidden="true">＋</span>{addLabel}</button>
-    </div>
-    {page.draft[key].length > 0 && <div className="mt-3 space-y-3">{page.draft[key].map((item, index) => <article key={item.id} className="rounded-xl border border-border-subtle bg-background/50 p-3">
-      <div className="mb-3 flex items-center justify-between gap-3"><p className="min-w-0 truncate text-sm font-semibold text-text-primary">{item.label || item.title || item.name || `${title} ${index + 1}`}</p><button type="button" onClick={() => removeCollectionItem(key, index)} className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-text-muted hover:bg-semantic-error/10 hover:text-danger"><Trash2 size={14} />Quitar</button></div>
-      <div className="grid gap-3 sm:grid-cols-2">{fields.map(([field, label, type, options]) => type === 'location' ? <div key={field} className={`${inputLabel} sm:col-span-2`}>
-        <span>{label}</span><MapSearch initialValue={item.address || ''} ariaLabel={label} onSelectLocation={(lat, lng, address) => updateCollection(key, index, { address, lat: Number(lat), lng: Number(lng) })} onInvalidateSelection={() => { if (item.address || item.lat != null || item.lng != null) updateCollection(key, index, { address: '', lat: null, lng: null }); }} />
-        {item.address && <p className="mt-1 text-xs text-text-muted">Ubicación elegida: {item.address}</p>}
-      </div> : <label key={field} className={`${inputLabel} ${type === 'textarea' ? 'sm:col-span-2' : ''}`}>
-        <span>{label}</span>{type === 'select' ? <select className={inputClass} value={item[field] || options[0][0]} onChange={(event) => updateCollection(key, index, { [field]: event.target.value })}>{options.map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select>
-          : type === 'textarea' ? <textarea className={`${inputClass} min-h-20`} value={item[field] || ''} onChange={(event) => updateCollection(key, index, { [field]: event.target.value })} />
-            : type === 'checkbox' ? <span className="flex min-h-10 items-center gap-2 text-sm text-text-primary"><input type="checkbox" checked={item[field] !== false} onChange={(event) => updateCollection(key, index, { [field]: event.target.checked })} className="h-4 w-4 accent-brand-primary" />Mostrar en la página</span>
-              : <input className={inputClass} type={type || 'text'} step={type === 'number' ? 'any' : undefined} value={item[field] ?? ''} onChange={(event) => updateCollection(key, index, { [field]: event.target.value })} />}
-      </label>)}</div>
-    </article>)}</div>}
-  </div>;
+  const collectionEditor = (title, key, fields, blank, addLabel) => {
+    const items = page.draft[key];
+    const shouldScroll = items.length > 3;
+    return <div className="rounded-2xl border border-border-subtle bg-surface/40 p-3 sm:p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle pb-3">
+        <p className="text-sm text-text-secondary">{items.length === 0 ? 'Todavía no agregaste ningún elemento.' : `${items.length} ${items.length === 1 ? 'elemento cargado' : 'elementos cargados'}.`}</p>
+        <button type="button" onClick={() => addCollectionItem(key, blank)} disabled={busy} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-brand-primary/15 px-3 text-sm font-semibold text-brand-primary hover:bg-brand-primary/25 disabled:opacity-50"><span aria-hidden="true">＋</span>{addLabel}</button>
+      </div>
+      {items.length > 0 && <div className={`mt-3 space-y-3 ${shouldScroll ? 'max-h-[min(58vh,560px)] overflow-y-auto overscroll-contain pr-2' : ''}`}>
+        {items.map((item, index) => {
+          const itemKey = `${key}:${item.id || index}`;
+          const collapsed = collapsedCollectionItems[itemKey] === true;
+          const panelId = `${key}-item-panel-${index}`;
+          const itemTitle = item.label || item.title || item.name || `${title} ${index + 1}`;
+          return <article key={item.id || index} className="rounded-xl border border-border-subtle bg-background/50 p-3">
+            <div className="flex items-center justify-between gap-3">
+              <button type="button" aria-expanded={!collapsed} aria-controls={panelId} aria-label={`${collapsed ? 'Expandir' : 'Contraer'} ${itemTitle}`} onClick={() => setCollapsedCollectionItems((current) => ({ ...current, [itemKey]: !current[itemKey] }))} className="flex min-h-9 min-w-0 flex-1 items-center justify-between gap-3 rounded-lg text-left hover:text-text-primary">
+                <span className="min-w-0 truncate text-sm font-semibold text-text-primary">{itemTitle}</span>
+                <ChevronDown size={16} aria-hidden="true" className={`shrink-0 text-text-muted transition-transform ${collapsed ? '' : 'rotate-180'}`} />
+              </button>
+              <button type="button" onClick={() => removeCollectionItem(key, index)} className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-text-muted hover:bg-semantic-error/10 hover:text-danger"><Trash2 size={14} />Quitar</button>
+            </div>
+            <div id={panelId} className={`${collapsed ? 'hidden' : 'grid'} gap-3 pt-3 sm:grid-cols-2`}>
+              {fields.map(([field, label, type, options]) => type === 'location' ? <div key={field} className={`${inputLabel} sm:col-span-2`}>
+                <span>{label}</span><MapSearch initialValue={item.address || ''} ariaLabel={label} onSelectLocation={(lat, lng, address) => updateCollection(key, index, { address, lat: Number(lat), lng: Number(lng) })} onInvalidateSelection={() => { if (item.address || item.lat != null || item.lng != null) updateCollection(key, index, { address: '', lat: null, lng: null }); }} />
+                {item.address && <p className="mt-1 text-xs text-text-muted">Ubicación elegida: {item.address}</p>}
+              </div> : <label key={field} className={`${inputLabel} ${type === 'textarea' ? 'sm:col-span-2' : ''}`}>
+                <span>{label}</span>{type === 'select' ? <select className={inputClass} value={item[field] || options[0][0]} onChange={(event) => updateCollection(key, index, { [field]: event.target.value })}>{options.map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select>
+                  : type === 'textarea' ? <textarea className={`${inputClass} min-h-20`} value={item[field] || ''} onChange={(event) => updateCollection(key, index, { [field]: event.target.value })} />
+                    : type === 'checkbox' ? <span className="flex min-h-10 items-center gap-2 text-sm text-text-primary"><input type="checkbox" checked={item[field] !== false} onChange={(event) => updateCollection(key, index, { [field]: event.target.checked })} className="h-4 w-4 accent-brand-primary" />Mostrar en la página</span>
+                      : <input className={inputClass} type={type || 'text'} step={type === 'number' ? 'any' : undefined} value={item[field] ?? ''} onChange={(event) => updateCollection(key, index, { [field]: event.target.value })} />}
+              </label>)}
+            </div>
+          </article>;
+        })}
+      </div>}
+    </div>;
+  };
 
   const previewPanel = <>
     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle px-4 py-3"><div><h2 className="font-bold text-text-primary">Vista previa</h2><p className="mt-0.5 text-xs text-text-secondary">Así se verá tu página para el público.</p></div><div className="inline-flex rounded-lg border border-border-subtle bg-background p-1 text-xs"><button type="button" aria-pressed={previewDevice === 'desktop'} onClick={() => setPreviewDevice('desktop')} className={`rounded-md px-2.5 py-1.5 ${previewDevice === 'desktop' ? 'bg-surface text-text-primary' : 'text-text-secondary'}`}>Escritorio</button><button type="button" aria-pressed={previewDevice === 'mobile'} onClick={() => setPreviewDevice('mobile')} className={`rounded-md px-2.5 py-1.5 ${previewDevice === 'mobile' ? 'bg-surface text-text-primary' : 'text-text-secondary'}`}>Móvil</button></div></div>

@@ -221,7 +221,10 @@ const calculateDraftRoute = async ({ organizationId, eventId, actorId, route }) 
 const publish = ({ organizationId, eventId, actorId }) => db.withTenantTransaction(organizationId, async (client) => {
   const pageResult = await ensurePage(client, organizationId, eventId, actorId);
   const page = pageResult.rows[0];
-  const eventResult = await client.query(`SELECT e.name,e.description,e.start_date,e.end_date,e.location,e.settings,o.name AS organization_name
+  const eventResult = await client.query(`SELECT e.name,e.description,
+      e.start_date AT TIME ZONE 'America/Argentina/Buenos_Aires' AS start_date,
+      e.end_date AT TIME ZONE 'America/Argentina/Buenos_Aires' AS end_date,
+      e.location,e.settings,o.name AS organization_name
     FROM events_base e JOIN organizations o ON o.id=e.organization_id
     WHERE e.id=$1 AND e.organization_id=$2 AND e.deleted_at IS NULL`, [eventId, organizationId]);
   const event = eventResult.rows[0];
@@ -262,7 +265,9 @@ const unpublish = ({ organizationId, eventId, actorId }) => db.withTenantTransac
 });
 
 const getPublicPage = async (slug) => db.withPublicTransaction(async (client) => {
-  const result = await client.query(`SELECT p.published_snapshot,p.published_at,p.published_revision
+  const result = await client.query(`SELECT p.published_snapshot,p.published_at,p.published_revision,
+      e.start_date AT TIME ZONE 'America/Argentina/Buenos_Aires' AS canonical_start_date,
+      e.end_date AT TIME ZONE 'America/Argentina/Buenos_Aires' AS canonical_end_date
     FROM events_base e JOIN public_event_pages p ON p.event_id=e.id AND p.organization_id=e.organization_id
     WHERE (
       e.slug = $1
@@ -279,7 +284,15 @@ const getPublicPage = async (slug) => db.withPublicTransaction(async (client) =>
     LIMIT 1`, [slug]);
   if (!result.rowCount) throw new AppError('Página del evento no encontrada.', 404, 'NOT_FOUND');
   const row = result.rows[0];
-  return toPublicSnapshotDto(row.published_snapshot, { publishedAt: row.published_at, publishedRevision: row.published_revision });
+  const snapshot = {
+    ...row.published_snapshot,
+    event: {
+      ...(row.published_snapshot?.event || {}),
+      startDate: row.canonical_start_date || row.published_snapshot?.event?.startDate || null,
+      endDate: row.canonical_end_date || row.published_snapshot?.event?.endDate || null,
+    },
+  };
+  return toPublicSnapshotDto(snapshot, { publishedAt: row.published_at, publishedRevision: row.published_revision });
 });
 
 module.exports = { DEFAULT_CONTENT, normalizeContent, toPublicSnapshotDto, getAdminPage, saveDraft, calculateDraftRoute, publish, unpublish, getPublicPage };

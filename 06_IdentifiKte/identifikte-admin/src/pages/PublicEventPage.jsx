@@ -88,10 +88,10 @@ const formatDateRange = (startDate, endDate) => {
   if (Number.isNaN(start.getTime())) return 'Fecha a confirmar';
   if (!end || Number.isNaN(end.getTime())) return dateFormatter.format(start);
 
-  const sameDay =
-    start.getFullYear() === end.getFullYear() &&
-    start.getMonth() === end.getMonth() &&
-    start.getDate() === end.getDate();
+  const buenosAiresDate = (date) => new Intl.DateTimeFormat('en-CA', {
+    year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'America/Argentina/Buenos_Aires',
+  }).format(date);
+  const sameDay = buenosAiresDate(start) === buenosAiresDate(end);
 
   if (sameDay) {
     return `${dateFormatter.format(start)} · ${timeFormatter.format(start)} a ${timeFormatter.format(end)}`;

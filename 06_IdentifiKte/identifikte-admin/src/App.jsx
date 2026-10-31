@@ -12,35 +12,57 @@ import { NotificationProvider } from './context/NotificationContext';
 import LegacyEventFormRedirect from './components/events/LegacyEventFormRedirect';
 import { legacyAttendanceControlsPath } from './components/layout/navigation';
 
-const LoginPage = lazy(() => import('./pages/LoginPage'));
-const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage'));
-const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage'));
-const VerifyEmailPage = lazy(() => import('./pages/VerifyEmailPage'));
-const CancelEmailChangePage = lazy(() => import('./pages/CancelEmailChangePage'));
-const SuperAdminPage = lazy(() => import('./pages/SuperAdminPage'));
-const SuperAdminEventsPage = lazy(() => import('./pages/SuperAdminEventsPage'));
-const AuditLogPage = lazy(() => import('./pages/AuditLogPage'));
-const AdminsPage = lazy(() => import('./pages/AdminsPage'));
-const SaaSSuperAdminPage = lazy(() => import('./pages/SaaSSuperAdminPage'));
-const SaaSSuperAdminConfigurationPage = lazy(() => import('./pages/SaaSSuperAdminConfigurationPage'));
-const EventDashboardPage = lazy(() => import('./pages/EventDashboardPage'));
-const FinancialDashboardPage = lazy(() => import('./pages/FinancialDashboardPage'));
-const OrganizationFinancePage = lazy(() => import('./pages/OrganizationFinancePage'));
-const SuperadminFinancialIncidentsPage = lazy(() => import('./pages/SuperadminFinancialIncidentsPage'));
-const StaffManagementPage = lazy(() => import('./pages/StaffManagementPage'));
-const StaffScannerPage = lazy(() => import('./pages/StaffScannerPage'));
-const AttendanceControlsPage = lazy(() => import('./pages/AttendanceControlsPage'));
-const StaffAttendanceScannerPage = lazy(() => import('./pages/StaffAttendanceScannerPage'));
-const PublicEventPage = lazy(() => import('./pages/PublicEventPage'));
-const PublicEventPageAdmin = lazy(() => import('./pages/PublicEventPageAdmin'));
-const ConfigurationPage = lazy(() => import('./pages/ConfigurationPage'));
-const SuperadminPlatformDashboardPage = lazy(() => import('./pages/SuperadminPlatformDashboardPage'));
-const CashlessRoute = lazy(() => import('./components/entitlements/CashlessRoute'));
-const EventAuditLogsPage = lazy(() => import('./pages/EventAuditLogsPage'));
-const EventAutomationsPage = lazy(() => import('./pages/EventAutomationsPage'));
-const LiveOperationsPage = lazy(() => import('./pages/LiveOperationsPage'));
-const ParticipantsPage = lazy(() => import('./pages/ParticipantsPage'));
-const CardTemplatesPage = lazy(() => import('./pages/CardTemplatesPage'));
+const CHUNK_LOAD_RETRY_KEY = 'identifikte:chunk-load-retry';
+const lazyWithRetry = (loadModule) => lazy(async () => {
+  try {
+    const module = await loadModule();
+    try { sessionStorage.removeItem(CHUNK_LOAD_RETRY_KEY); } catch { /* storage may be unavailable */ }
+    return module;
+  } catch (error) {
+    const message = String(error?.message || error);
+    const isChunkLoadError = /failed to fetch dynamically imported module|error loading dynamically imported module|importing a module script failed|chunkloaderror/i.test(message);
+    if (isChunkLoadError) {
+      try {
+        if (!sessionStorage.getItem(CHUNK_LOAD_RETRY_KEY)) {
+          sessionStorage.setItem(CHUNK_LOAD_RETRY_KEY, '1');
+          window.location.reload();
+          return new Promise(() => {});
+        }
+        sessionStorage.removeItem(CHUNK_LOAD_RETRY_KEY);
+      } catch { /* preserve the original error if storage is unavailable */ }
+    }
+    throw error;
+  }
+});
+const LoginPage = lazyWithRetry(() => import('./pages/LoginPage'));
+const ForgotPasswordPage = lazyWithRetry(() => import('./pages/ForgotPasswordPage'));
+const ResetPasswordPage = lazyWithRetry(() => import('./pages/ResetPasswordPage'));
+const VerifyEmailPage = lazyWithRetry(() => import('./pages/VerifyEmailPage'));
+const CancelEmailChangePage = lazyWithRetry(() => import('./pages/CancelEmailChangePage'));
+const SuperAdminPage = lazyWithRetry(() => import('./pages/SuperAdminPage'));
+const SuperAdminEventsPage = lazyWithRetry(() => import('./pages/SuperAdminEventsPage'));
+const AuditLogPage = lazyWithRetry(() => import('./pages/AuditLogPage'));
+const AdminsPage = lazyWithRetry(() => import('./pages/AdminsPage'));
+const SaaSSuperAdminPage = lazyWithRetry(() => import('./pages/SaaSSuperAdminPage'));
+const SaaSSuperAdminConfigurationPage = lazyWithRetry(() => import('./pages/SaaSSuperAdminConfigurationPage'));
+const EventDashboardPage = lazyWithRetry(() => import('./pages/EventDashboardPage'));
+const FinancialDashboardPage = lazyWithRetry(() => import('./pages/FinancialDashboardPage'));
+const OrganizationFinancePage = lazyWithRetry(() => import('./pages/OrganizationFinancePage'));
+const SuperadminFinancialIncidentsPage = lazyWithRetry(() => import('./pages/SuperadminFinancialIncidentsPage'));
+const StaffManagementPage = lazyWithRetry(() => import('./pages/StaffManagementPage'));
+const StaffScannerPage = lazyWithRetry(() => import('./pages/StaffScannerPage'));
+const AttendanceControlsPage = lazyWithRetry(() => import('./pages/AttendanceControlsPage'));
+const StaffAttendanceScannerPage = lazyWithRetry(() => import('./pages/StaffAttendanceScannerPage'));
+const PublicEventPage = lazyWithRetry(() => import('./pages/PublicEventPage'));
+const PublicEventPageAdmin = lazyWithRetry(() => import('./pages/PublicEventPageAdmin'));
+const ConfigurationPage = lazyWithRetry(() => import('./pages/ConfigurationPage'));
+const SuperadminPlatformDashboardPage = lazyWithRetry(() => import('./pages/SuperadminPlatformDashboardPage'));
+const CashlessRoute = lazyWithRetry(() => import('./components/entitlements/CashlessRoute'));
+const EventAuditLogsPage = lazyWithRetry(() => import('./pages/EventAuditLogsPage'));
+const EventAutomationsPage = lazyWithRetry(() => import('./pages/EventAutomationsPage'));
+const LiveOperationsPage = lazyWithRetry(() => import('./pages/LiveOperationsPage'));
+const ParticipantsPage = lazyWithRetry(() => import('./pages/ParticipantsPage'));
+const CardTemplatesPage = lazyWithRetry(() => import('./pages/CardTemplatesPage'));
 
 function LegacyAdvancedAnalyticsRedirect() {
   const { eventId } = useParams();
@@ -63,24 +85,24 @@ function LegacyPublicEventPageRedirect() {
   return <Navigate to={`/public/event/${encodeURIComponent(slug)}`} replace />;
 }
 
-const SaaSSettingsLayout = lazy(() => import('./components/layout/SaaSSettingsLayout'));
-const OrgBillingSection = lazy(() => import('./pages/settings/OrgBillingSection'));
-const OrgIdentitySection = lazy(() => import('./pages/settings/OrgIdentitySection'));
-const OrgDomainSection = lazy(() => import('./pages/settings/OrgDomainSection'));
-const OrgIntegrationsSection = lazy(() => import('./pages/settings/OrgIntegrationsSection'));
-const OrganizationAutomationsSection = lazy(() => import('./pages/settings/OrganizationAutomationsSection'));
-const WorkspaceSecurityPage = lazy(() => import('./pages/settings/WorkspaceSecurityPage'));
-const MercadoPagoCallbackPage = lazy(() => import('./pages/settings/MercadoPagoCallbackPage'));
-const SecurityProfilePage = lazy(() => import('./pages/settings/SecurityProfilePage'));
-const NotificationsPage = lazy(() => import('./pages/NotificationsPage'));
-const OrganizationSupportWidget = lazy(() => import('./components/layout/OrganizationSupportWidget'));
+const SaaSSettingsLayout = lazyWithRetry(() => import('./components/layout/SaaSSettingsLayout'));
+const OrgBillingSection = lazyWithRetry(() => import('./pages/settings/OrgBillingSection'));
+const OrgIdentitySection = lazyWithRetry(() => import('./pages/settings/OrgIdentitySection'));
+const OrgDomainSection = lazyWithRetry(() => import('./pages/settings/OrgDomainSection'));
+const OrgIntegrationsSection = lazyWithRetry(() => import('./pages/settings/OrgIntegrationsSection'));
+const OrganizationAutomationsSection = lazyWithRetry(() => import('./pages/settings/OrganizationAutomationsSection'));
+const WorkspaceSecurityPage = lazyWithRetry(() => import('./pages/settings/WorkspaceSecurityPage'));
+const MercadoPagoCallbackPage = lazyWithRetry(() => import('./pages/settings/MercadoPagoCallbackPage'));
+const SecurityProfilePage = lazyWithRetry(() => import('./pages/settings/SecurityProfilePage'));
+const NotificationsPage = lazyWithRetry(() => import('./pages/NotificationsPage'));
+const OrganizationSupportWidget = lazyWithRetry(() => import('./components/layout/OrganizationSupportWidget'));
 
 // Legal and Help Pages
-const PrivacyPolicyPage = lazy(() => import('./pages/legal/PrivacyPolicyPage'));
-const TermsAndConditionsPage = lazy(() => import('./pages/legal/TermsAndConditionsPage'));
-const OrganizerContractTemplate = lazy(() => import('./pages/legal/OrganizerContractTemplate'));
-const OrganizerGuidePage = lazy(() => import('./pages/help/OrganizerGuidePage'));
-const StaffGuidePage = lazy(() => import('./pages/help/StaffGuidePage'));
+const PrivacyPolicyPage = lazyWithRetry(() => import('./pages/legal/PrivacyPolicyPage'));
+const TermsAndConditionsPage = lazyWithRetry(() => import('./pages/legal/TermsAndConditionsPage'));
+const OrganizerContractTemplate = lazyWithRetry(() => import('./pages/legal/OrganizerContractTemplate'));
+const OrganizerGuidePage = lazyWithRetry(() => import('./pages/help/OrganizerGuidePage'));
+const StaffGuidePage = lazyWithRetry(() => import('./pages/help/StaffGuidePage'));
 import { TermsAcceptanceModal } from './components/TermsAcceptanceModal';
 
 function LoadingScreen() {

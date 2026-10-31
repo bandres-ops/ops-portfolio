@@ -17,14 +17,14 @@ const { revokeAllSessionsForUser } = require('../services/refreshSessionStore');
 
 const BCRYPT_ROUNDS = 12;
 
-const generateSlug = (name) => {
-  return name
-    .toLowerCase()
-    .replace(/[^a-z0-9\s-]/g, '')
-    .replace(/\s+/g, '-')
-    .replace(/-+/g, '-')
-    .trim() + '-' + crypto.randomBytes(3).toString('hex');
-};
+const normalizeSlug = (value) => String(value || '')
+  .normalize('NFD')
+  .replace(/[\u0300-\u036f]/g, '')
+  .toLowerCase()
+  .replace(/[^a-z0-9]+/g, '-')
+  .replace(/^-+|-+$/g, '') || 'evento';
+
+const generateSlug = (name) => `${normalizeSlug(name)}-${crypto.randomBytes(3).toString('hex')}`;
 
 // GET /api/superadmin/admins
 const getSuperadminAdmins = async (req, res, next) => {
@@ -765,6 +765,23 @@ const updateEvent = async (req, res, next) => {
       }
     }
 
+    // Keep the public URL aligned with the event name. Preserve the previous
+    // slug as an alias so links already shared continue to resolve.
+    const nextEventName = typeof name === 'string' ? name.trim() : existingEvent.name;
+    const currentSlugBase = String(existingEvent.slug || '').replace(/-[0-9a-f]{6}$/i, '');
+    const slugNeedsRefresh = normalizeSlug(nextEventName) !== currentSlugBase;
+    const nextSlug = slugNeedsRefresh ? generateSlug(nextEventName) : existingEvent.slug;
+    if (slugNeedsRefresh && existingEvent.slug) {
+      const settingsForSlug = settings !== undefined ? settings : (existingEvent.settings || {});
+      const previousSlugs = Array.isArray(existingEvent.settings?.public_slug_aliases)
+        ? existingEvent.settings.public_slug_aliases.filter((slug) => typeof slug === 'string' && slug.length <= 200)
+        : [];
+      settings = {
+        ...settingsForSlug,
+        public_slug_aliases: [...new Set([...previousSlugs, existingEvent.slug])],
+      };
+    }
+
     // Check plan limits for free events
     const billingContext = await resolveEventBillingContext(existingEvent.id);
     const allowsFreeEvents = billingContext.allowsFreeEvents;
@@ -788,18 +805,20 @@ const updateEvent = async (req, res, next) => {
         settings = COALESCE($6::jsonb, settings),
         status = COALESCE($7, status),
         registration_mode = COALESCE($8, registration_mode),
+        slug = $9,
         updated_at = NOW()
-       WHERE id = $9
+       WHERE id = $10
        RETURNING *`,
       [name, description, dates?.startDate, dates?.endDate,
        location ? JSON.stringify(location) : null,
        settings ? JSON.stringify(settings) : null,
-       status, registration_mode, existingEvent.id]
+       status, registration_mode, nextSlug, existingEvent.id]
     );
 
     const { calculateDiff } = require('../utils/auditUtils');
     const diffConfig = [
       { field: 'name', label: 'Nombre' },
+      { field: 'slug', label: 'Enlace público' },
       { field: 'description', label: 'Descripción' },
       { field: 'start_date', label: 'Fecha de inicio' },
       { field: 'end_date', label: 'Fecha de finalización' },

@@ -89,6 +89,7 @@ const loadPublicEventBySlug = async (slug, { includeFinished = true } = {}) => {
       LEFT JOIN plans p ON o.active_plan_id = p.id
       WHERE (
           e.slug = $1
+          OR COALESCE(e.settings->'public_slug_aliases', '[]'::jsonb) ? $1
           OR (
             trim(both '-' from regexp_replace(
               lower(translate(e.name, 'ÁÉÍÓÚÜÑáéíóúüñ', 'AEIOUUNaeiouun')),

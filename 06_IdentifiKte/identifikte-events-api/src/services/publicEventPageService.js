@@ -266,6 +266,7 @@ const getPublicPage = async (slug) => db.withPublicTransaction(async (client) =>
     FROM events_base e JOIN public_event_pages p ON p.event_id=e.id AND p.organization_id=e.organization_id
     WHERE (
       e.slug = $1
+      OR COALESCE(e.settings->'public_slug_aliases', '[]'::jsonb) ? $1
       OR (
         right(e.id::text, 6) = lower(right($1, 6))
         AND $1 ~* '^[a-z0-9-]+-[0-9a-f]{6}$'

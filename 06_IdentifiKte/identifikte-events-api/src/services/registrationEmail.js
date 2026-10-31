@@ -88,7 +88,7 @@ const buildRegistrationQrEmailText = (payload) => {
     `Hola ${fullName},`,
     '',
     `Tu pago fue confirmado y ya tenes tu QR para ${eventName}.`,
-    'En las próximas horas te agregaremos al grupo oficial de la Pere 🤗',
+    'En las próximas horas te agregaremos al grupo oficial de WhatsApp de La Lujaneta para ir juntos en la pere 🤗',
     `Fecha: ${eventDates}.`,
     `Ubicacion: ${eventLocation}.`,
     orgSettings.custom_email_message ? `\nMensaje del organizador:\n${orgSettings.custom_email_message}\n` : null,
@@ -132,7 +132,7 @@ const buildRegistrationQrEmailHtml = (payload) => {
       ¡Tu lugar está confirmado! 🎉
     </h2>
     <p style="margin:0 0 32px 0; font-size:16px; line-height:24px; color:#A7AFAC; text-align:center;">
-      Hola, ${fullName}. ¡Qué alegría tenerte con nosotros! Guardamos tu lugar y tu entrada ya está lista para acompañarte en el evento. En las próximas horas te agregaremos al grupo oficial de la Pere 🤗
+      Hola, ${fullName}. ¡Qué alegría tenerte con nosotros! Guardamos tu lugar y tu entrada ya está lista para acompañarte en el evento. En las próximas horas te agregaremos al grupo oficial de WhatsApp de La Lujaneta para ir juntos en la pere 🤗
     </p>
 
     <!-- Event Info Box -->
@@ -180,7 +180,7 @@ const buildRegistrationQrEmailHtml = (payload) => {
     title: 'Tu entrada está lista',
     preheader: `Confirmamos tu pago para ${eventName}. Abre este correo para ver tu código QR de acceso.`,
     content,
-    emailBrand,
+    emailBrand: emailBrand ? { ...emailBrand, organizationName: null } : emailBrand,
   });
 };
 

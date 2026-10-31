@@ -105,8 +105,12 @@ export function PublicEventInfoContent({ page, embedded = false, previewOnly = f
 
 export default function PublicEventInfoPage() {
   const { slug } = useParams();
-  const [page, setPage] = useState(null);
-  const [error, setError] = useState(false);
+  const [loadedPage, setLoadedPage] = useState(null);
+  const [errorSlug, setErrorSlug] = useState(null);
+  // A route can reuse this component when the slug changes. Never show the
+  // previous event while the new event request is still in flight.
+  const page = loadedPage?.slug === slug ? loadedPage.data : null;
+  const error = errorSlug === slug;
   useEffect(() => {
     if (window.location.hostname === 'admin.identifikte.app') {
       window.location.replace(`https://identifikte.app${window.location.pathname}${window.location.search}${window.location.hash}`);
@@ -114,8 +118,8 @@ export default function PublicEventInfoPage() {
     }
     let active = true;
     api.get(`/api/public/event-pages/${encodeURIComponent(slug)}`)
-      .then(({ data }) => { if (active) setPage(data.data); })
-      .catch(() => { if (active) setError(true); });
+      .then(({ data }) => { if (active) setLoadedPage({ slug, data: data.data }); })
+      .catch(() => { if (active) setErrorSlug(slug); });
     return () => { active = false; };
   }, [slug]);
   if (error) return <main className="grid min-h-screen place-items-center bg-[#f5f7f5] p-6 text-center"><div><h1 className="text-2xl font-bold text-[var(--public-text)]">Evento no disponible</h1><p className="mt-2 text-[var(--public-muted)]">La página no existe o todavía no fue publicada.</p></div></main>;

@@ -60,11 +60,13 @@ const dateFormatter = new Intl.DateTimeFormat('es-AR', {
   year: 'numeric',
   month: 'long',
   day: 'numeric',
+  timeZone: 'America/Argentina/Buenos_Aires',
 });
 
 const timeFormatter = new Intl.DateTimeFormat('es-AR', {
   hour: '2-digit',
   minute: '2-digit',
+  timeZone: 'America/Argentina/Buenos_Aires',
 });
 
 const formatLocation = (location) => {
@@ -124,6 +126,12 @@ export default function PublicEventPage() {
   const fetchEventApi = useCallback(() => api.get(`/api/public/events/${slug}`), [slug]);
   const { data: eventResponse, loading, error, execute: fetchEvent, setData: setEventResponse } = useApi(fetchEventApi, true);
   const event = eventResponse?.data?.data?.event;
+  useEffect(() => {
+    if (loading || !event?.slug || event.slug === slug) return;
+    const canonicalUrl = `/public/event/${encodeURIComponent(event.slug)}${window.location.search}${window.location.hash}`;
+    navigate(canonicalUrl, { replace: true });
+  }, [event?.slug, loading, navigate, slug]);
+
   const consumedOptions = eventResponse?.data?.data?.consumedOptions || {};
   const settings = event?.settings;
   const [publicPage, setPublicPage] = useState(null);

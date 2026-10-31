@@ -87,7 +87,15 @@ const loadPublicEventBySlug = async (slug, { includeFinished = true } = {}) => {
       FROM events e
       LEFT JOIN organizations o ON e.organization_id = o.id
       LEFT JOIN plans p ON o.active_plan_id = p.id
-      WHERE e.slug = $1
+      WHERE (
+          e.slug = $1
+          OR (
+            trim(both '-' from regexp_replace(
+              lower(translate(e.name, 'ÁÉÍÓÚÜÑáéíóúüñ', 'AEIOUUNaeiouun')),
+              '[^a-z0-9]+', '-', 'g'
+            )) || '-' || right(e.id::text, 6)
+          ) = $1
+        )
         AND e.status IN (${statusPlaceholders})
       LIMIT 1
     `,

@@ -536,7 +536,7 @@ export default function EventFormBuilderPage({ embedded = false, onDirtyChange }
                       onChange={(content) => updateSection(sIndex, { description: content })}
                       placeholder="Descripción opcional (añade formato, imágenes o bases y condiciones aquí)"
                       className="text-sm border-none"
-                      modules={{ toolbar: [[{ 'header': [1, 2, 3, false] }], ['bold', 'italic', 'underline', 'strike'], [{ 'list': 'ordered'}, { 'list': 'bullet' }], ['link', 'clean']] }}
+                      modules={{ toolbar: [[{ 'header': [1, 2, 3, false] }], ['bold', 'italic', 'underline', 'strike'], [{ 'color': [] }], [{ 'list': 'ordered'}, { 'list': 'bullet' }], ['link', 'clean']] }}
                     />
                   </div>
                 </div>

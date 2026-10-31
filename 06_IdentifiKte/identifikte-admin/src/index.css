@@ -355,6 +355,17 @@
 /* ═══════════════════════════════════════════════════════
    QUILL RENDERING (preserved from original)
    ═══════════════════════════════════════════════════════ */
+.ql-render p {
+  margin: 0 0 1rem;
+  line-height: 1.65;
+}
+.ql-render p:last-child {
+  margin-bottom: 0;
+}
+.ql-render ul,
+.ql-render ol {
+  margin: 0.5rem 0 1rem;
+}
 .ql-render li[data-list="bullet"]::before {
   content: '\2022';
   display: inline-block;

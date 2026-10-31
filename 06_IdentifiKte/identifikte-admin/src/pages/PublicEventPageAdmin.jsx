@@ -374,12 +374,8 @@ export default function PublicEventPageAdmin({ canManageInformation = true }) {
         </header>
         {error && <p role="alert" className="mx-5 mt-3 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300 sm:mx-7">{error}</p>}
         {message && <p role="status" className="mx-5 mt-3 rounded-lg border border-emerald-500/20 bg-emerald-500/10 p-3 text-sm text-emerald-300 sm:mx-7">{message}</p>}
-        <div className="grid min-h-0 flex-1 lg:grid-cols-[220px_minmax(0,1fr)]">
-          <nav aria-label="Secciones de configuración" role="tablist" className="flex shrink-0 gap-1 overflow-x-auto border-b border-border-subtle p-2 lg:flex-col lg:overflow-y-auto lg:border-b-0 lg:border-r lg:p-3">
-            {editorSections.map(([section, label, description], index) => <button key={section} type="button" role="tab" aria-selected={editorSection === section} onClick={() => setEditorSection(section)} className={`flex min-h-11 shrink-0 items-center gap-3 rounded-xl px-3 py-2 text-left transition lg:w-full ${editorSection === section ? 'bg-brand-primary text-background shadow-md shadow-brand-primary/20' : 'text-text-secondary hover:bg-surface-hover hover:text-text-primary'}`}>
-              <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg text-xs font-bold ${editorSection === section ? 'bg-background/15' : 'bg-surface'}`}>{index + 1}</span><span><span className="block text-sm font-semibold">{label}</span><span className={`hidden text-[11px] lg:block ${editorSection === section ? 'text-background/75' : 'text-text-muted'}`}>{description}</span></span>
-            </button>)}
-          </nav>
+        <div className="min-h-0 flex-1">
+
           <main className="min-h-0 overflow-y-auto p-4 sm:p-6">
         {editorSection === 'presentation' && <section role="tabpanel" aria-label="Presentación" className="min-w-0 rounded-3xl border border-border-subtle bg-surface/35 p-4 shadow-sm sm:p-6">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1"><h2 className="text-lg font-bold text-text-primary">Presentación</h2><p className="text-xs text-text-secondary">Lo primero que verá el público en la página del evento.</p></div>

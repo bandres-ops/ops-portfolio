@@ -112,8 +112,9 @@ test.describe.serial('IdentifiKTe critical E2E flows', () => {
     await page.goto(`/public/event/${fixture.publicSlug}`);
     await expect(page.getByText(fixture.eventName)).toBeVisible();
 
+    const attendeeEmail = `attendee-${Date.now()}@example.test`;
     await page.locator('#field-full_name').fill('E2E Attendee');
-    await page.locator('#field-email').fill(`attendee-${Date.now()}@example.test`);
+    await page.locator('#field-email').fill(attendeeEmail);
     await page.locator('#field-phone').fill('+54 11 5555 5555');
 
     const formSubmit = page.locator('form button[type="submit"]');
@@ -128,10 +129,16 @@ test.describe.serial('IdentifiKTe critical E2E flows', () => {
     await formSubmit.click();
     const response = await responsePromise;
     expect(response.status()).toBe(201);
-    const body = await response.json();
-    registration = body.data.registration;
-    expect(body.data.checkout?.checkoutUrl || body.data.checkout_url).toBe('http://localhost/mock-checkout');
+    await expect(page).toHaveURL('http://localhost/mock-checkout');
     await expect(page).toHaveTitle(/Mock Mercado Pago/);
+
+    const db = require('../../identifikte-events-api/tests/integration/testDatabase');
+    const registrationResult = await db.query(
+      'SELECT id FROM registrations WHERE event_id = $1 AND email = $2',
+      [event.id, attendeeEmail]
+    );
+    expect(registrationResult.rowCount).toBe(1);
+    registration = registrationResult.rows[0];
   });
 
   test('aprueba pago con webhook controlado, genera QR y permite check-in', async () => {

@@ -1,14 +1,39 @@
-import { describe, it, expect, vi } from 'vitest';
+import jwt from 'jsonwebtoken';
+import { createRequire } from 'node:module';
+import { afterEach, describe, it, expect, vi } from 'vitest';
+import { JWT_SECRET } from '../../src/config/env';
 import { 
   buildEventPermissions,
   requirePermission,
   hasPermission, 
   mergePermissions, 
   requireRole, 
-  PERMISSIONS 
+  PERMISSIONS,
+  verifyAccessToken,
 } from '../../src/middleware/auth';
 
+const require = createRequire(import.meta.url);
+const db = require('../../src/config/database');
+
+afterEach(() => vi.restoreAllMocks());
+
 describe('Auth Middleware', () => {
+  it('uses the current server-side role instead of a stale role signed into the token', async () => {
+    vi.spyOn(db, 'query').mockResolvedValue({ rows: [{
+      id: 'user-1', email: 'user@example.test', role: 'admin', status: 'active',
+      token_version: 0, organization_id: 'org-1',
+    }] });
+    const token = jwt.sign(
+      { id: 'user-1', role: 'staff', tokenVersion: 0 },
+      JWT_SECRET,
+      { algorithm: 'HS256', issuer: 'identifikte-api', audience: 'identifikte-admin', expiresIn: '5m' },
+    );
+
+    const verified = await verifyAccessToken(token);
+
+    expect(verified).toMatchObject({ id: 'user-1', role: 'admin', organizationId: 'org-1' });
+  });
+
   it('preserves independent staff permissions and explicit revocation', () => {
     const permissions = buildEventPermissions({ 'event.form.manage': true }, { 'audit.read': true, 'cashless.access': true, 'event.form.manage': false });
     expect(permissions['audit.read']).toBe(true);

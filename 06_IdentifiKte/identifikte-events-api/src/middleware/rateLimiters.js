@@ -26,7 +26,7 @@ const rateLimitHandler = (message, code = 'RATE_LIMIT_EXCEEDED') => (req, res, n
 
 const sendRedisCommand = (...args) => connectRedis().then(() => redisClient.sendCommand(args));
 
-const createLimiter = ({ windowMs, limit, message, keyGenerator, prefix = 'rl:', errorCode = 'RATE_LIMIT_EXCEEDED' }) => {
+const createLimiter = ({ windowMs, limit, message, keyGenerator, skip, prefix = 'rl:', errorCode = 'RATE_LIMIT_EXCEEDED' }) => {
   if (process.env.NODE_ENV === 'test') {
     return (req, res, next) => next();
   }
@@ -37,6 +37,7 @@ const createLimiter = ({ windowMs, limit, message, keyGenerator, prefix = 'rl:',
     standardHeaders: true,
     legacyHeaders: false,
     keyGenerator,
+    skip,
     handler: rateLimitHandler(message, errorCode),
   };
 
@@ -50,13 +51,23 @@ const createLimiter = ({ windowMs, limit, message, keyGenerator, prefix = 'rl:',
   return rateLimit(options);
 };
 
+const envLimit = (name, fallback) => {
+  const value = Number.parseInt(process.env[name], 10);
+  return Number.isInteger(value) && value > 0 ? value : fallback;
+};
+
+// req.user is populated exclusively by requireAuth after signature, session,
+// token-version and current database-role verification. Client headers are not
+// considered evidence of staff identity.
+const isVerifiedStaffRequest = (req) => Boolean(req.user?.id && req.user?.role === 'staff');
+
 const createIdentityLimiter = ({ windowMs, limit, message, prefix = 'rl:id:', identityExtractor }) => {
   return createLimiter({
     windowMs,
     limit,
     message,
     prefix,
-    keyGenerator: (req, res) => {
+    keyGenerator: (req, _res) => {
       let identity = identityExtractor(req);
       if (identity) {
         return `identity:${opaqueIdentityKey(String(identity).trim().toLowerCase())}`;
@@ -68,9 +79,10 @@ const createIdentityLimiter = ({ windowMs, limit, message, prefix = 'rl:id:', id
 
 const apiRateLimiter = createLimiter({
   windowMs: 60 * 1000,
-  limit: 1200,
+  limit: envLimit('API_REQUESTS_PER_IP_PER_MINUTE', 1200),
   message: 'Too many API requests. Please try again in a minute.',
   prefix: 'rl:api:',
+  skip: isVerifiedStaffRequest,
 });
 
 const loginRateLimiter = createLimiter({
@@ -219,7 +231,7 @@ const adminApiRateLimiter = (() => {
     limit: 300, // Higher limit for authenticated users sharing same office/event Wi-Fi
     standardHeaders: true,
     legacyHeaders: false,
-    keyGenerator: (req, res) => {
+    keyGenerator: (req, _res) => {
       // Use authenticated user ID to avoid blocking staff sharing a single IP (event venue)
       if (req.user?.id) return `user:${req.user.id}`;
       return requestIpKey(req);
@@ -236,11 +248,6 @@ const adminApiRateLimiter = (() => {
 
   return rateLimit(options);
 })();
-
-const envLimit = (name, fallback) => {
-  const value = Number.parseInt(process.env[name], 10);
-  return Number.isInteger(value) && value > 0 ? value : fallback;
-};
 
 // Public integrations use independent distributed buckets. The key is always
 // an opaque server-side identity; raw credentials never become Redis keys.
@@ -320,4 +327,5 @@ module.exports = {
   publicApiKeyRateLimiter,
   publicApiOrganizationRateLimiter,
   integrationRequestRateLimiter,
+  isVerifiedStaffRequest,
 };

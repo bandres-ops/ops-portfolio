@@ -65,6 +65,38 @@ test.describe.serial('IdentifiKTe critical E2E flows', () => {
     event = (await createResponse.json()).data.event;
     fixture.publicSlug = event.slug;
 
+    const formSchemaResponse = await api.put(`/api/events/${event.id}/form-schema`, {
+      headers: auth(organizerToken),
+      data: {
+        registrationFormSchema: {
+          version: 2,
+          title: 'Inscripción E2E',
+          submitLabel: 'Enviar inscripción',
+          sections: [
+            {
+              id: 'participant',
+              title: 'Datos del participante',
+              fields: [
+                { id: 'full_name', key: 'full_name', label: 'Nombre completo', type: 'text', required: true, order: 0 },
+                { id: 'email', key: 'email', label: 'Email', type: 'text', required: true, order: 1 },
+                { id: 'phone', key: 'phone', label: 'Teléfono', type: 'text', required: true, order: 2 },
+              ],
+              navigation: { rules: [], default: 'next' },
+            },
+            {
+              id: 'ticket',
+              title: 'Entrada',
+              fields: [
+                { id: 'ticket_type', key: 'ticket_type', label: 'Tipo de entrada', type: 'text', required: true, order: 0 },
+              ],
+              navigation: { rules: [], default: 'submit' },
+            },
+          ],
+        },
+      },
+    });
+    expect(formSchemaResponse.status()).toBe(200);
+
     const publishResponse = await api.patch(`/api/superadmin/events/${event.id}`, {
       headers: auth(organizerToken),
       data: { status: 'active' },
@@ -84,10 +116,16 @@ test.describe.serial('IdentifiKTe critical E2E flows', () => {
     await page.locator('#field-email').fill(`attendee-${Date.now()}@example.test`);
     await page.locator('#field-phone').fill('+54 11 5555 5555');
 
+    const formSubmit = page.locator('form button[type="submit"]');
+    await expect(formSubmit).toHaveAccessibleName(/siguiente/i);
+    await formSubmit.click();
+    await page.locator('#field-ticket_type').fill('General');
+    await expect(formSubmit).toHaveAccessibleName(/enviar inscripción/i);
+
     const responsePromise = page.waitForResponse((response) =>
       response.url().includes(`/api/public/events/${fixture.publicSlug}/registrations`) && response.request().method() === 'POST'
     );
-    await page.getByRole('button', { name: /registrar|continuar|inscrib/i }).click();
+    await formSubmit.click();
     const response = await responsePromise;
     expect(response.status()).toBe(201);
     const body = await response.json();

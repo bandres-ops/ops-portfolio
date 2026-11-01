@@ -149,7 +149,13 @@ test.describe.serial('IdentifiKTe critical E2E flows', () => {
     const signature = crypto.createHmac('sha256', webhookSecret).update(manifest).digest('hex');
     const webhook = await api.post('/api/public/payments/mercadopago/webhook', {
       headers: { 'x-request-id': requestId, 'x-signature': `ts=${ts},v1=${signature}` },
-      data: { type: 'payment', action: 'payment.updated', data: { id: paymentId }, external_reference: registration.id },
+      data: {
+        type: 'payment',
+        action: 'payment.updated',
+        user_id: 'e2e-seller',
+        data: { id: paymentId },
+        external_reference: registration.id,
+      },
     });
     expect([200, 202]).toContain(webhook.status());
 

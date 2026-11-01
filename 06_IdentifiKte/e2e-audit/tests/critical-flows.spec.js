@@ -182,13 +182,15 @@ test.describe.serial('IdentifiKTe critical E2E flows', () => {
     const response = await api.post(`/api/events/${event.id}/registrations/manual`, {
       headers: auth(organizerToken),
       data: {
-        full_name: 'E2E Invited Guest',
+        fullName: 'E2E Invited Guest',
         email: `manual-${Date.now()}@example.test`,
         phone: '+54 11 5555 5556',
-        ticket_type: 'Invitación',
+        ticketType: 'Invitación',
+        classification: 'COMPLIMENTARY',
         reason: 'INVITACION',
-        payment_method: 'invitation',
+        paymentMethod: 'invitation',
         amount: 0,
+        additionalData: { document_number: `E2E-${Date.now()}` },
       },
     });
     expect(response.status()).toBe(201);

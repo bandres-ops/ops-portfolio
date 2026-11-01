@@ -134,7 +134,7 @@ test.describe.serial('IdentifiKTe critical E2E flows', () => {
 
     const db = require('../../identifikte-events-api/tests/integration/testDatabase');
     const registrationResult = await db.query(
-      'SELECT id FROM registrations WHERE event_id = $1 AND email = $2',
+      'SELECT id, email FROM registrations WHERE event_id = $1 AND email = $2',
       [event.id, attendeeEmail]
     );
     expect(registrationResult.rowCount).toBe(1);
@@ -159,7 +159,9 @@ test.describe.serial('IdentifiKTe critical E2E flows', () => {
     });
     expect([200, 202]).toContain(webhook.status());
 
-    const statusResponse = await api.get(`/api/public/registrations/${registration.id}/status`);
+    const statusResponse = await api.get(`/api/public/registrations/${registration.id}/status`, {
+      params: { email: registration.email },
+    });
     expect(statusResponse.ok()).toBeTruthy();
     expect((await statusResponse.json()).data.payment_status).toBe('paid');
 

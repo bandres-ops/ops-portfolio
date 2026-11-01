@@ -117,21 +117,21 @@ app.use(systemRoutes);
 // must not inherit the browser/admin /api bucket below.
 app.use('/api/v1', publicApiV1Routes);
 
-app.use('/api', apiRateLimiter);
-app.use('/api/auth', authRoutes);
-app.use('/api/attendee/auth', attendeeAuthRoutes);
-app.use('/api/attendee', attendeePortalRoutes);
-app.use('/api/attendee/profile', attendeeProfileRoutes);
-// Use user_id-keyed rate limiter for authenticated routes to prevent
-// blocking staff sharing event venue Wi-Fi (shared IP problem)
-app.use('/api/superadmin', requireAuth, tenantMiddleware, adminApiRateLimiter, superadminRoutes);
-app.use('/api/events', requireAuth, tenantMiddleware, adminApiRateLimiter, adminRoutes);
-app.use('/api/public', domainTenantResolver, publicRoutes);
-app.use('/api/owner', requireAuth, tenantMiddleware, adminApiRateLimiter, ownerRoutes);
-app.use('/api/organization', requireAuth, tenantMiddleware, adminApiRateLimiter, organizationRoutes);
-app.use('/api/organization/billing', requireAuth, tenantMiddleware, adminApiRateLimiter, billingRoutes);
-app.use('/api/notifications', requireAuth, tenantMiddleware, adminApiRateLimiter, notificationsRoutes);
-app.use('/api/push/devices', requireAuth, tenantMiddleware, adminApiRateLimiter, pushDevicesRoutes);
+app.use('/api/auth', apiRateLimiter, authRoutes);
+app.use('/api/attendee/auth', apiRateLimiter, attendeeAuthRoutes);
+app.use('/api/attendee/profile', apiRateLimiter, attendeeProfileRoutes);
+app.use('/api/attendee', apiRateLimiter, attendeePortalRoutes);
+// Authentication must run before the public-traffic limiter on protected
+// routes. Only a server-verified staff identity can bypass that IP bucket;
+// the authenticated per-user limiter and endpoint-specific limits still run.
+app.use('/api/superadmin', requireAuth, apiRateLimiter, tenantMiddleware, adminApiRateLimiter, superadminRoutes);
+app.use('/api/events', requireAuth, apiRateLimiter, tenantMiddleware, adminApiRateLimiter, adminRoutes);
+app.use('/api/public', apiRateLimiter, domainTenantResolver, publicRoutes);
+app.use('/api/owner', requireAuth, apiRateLimiter, tenantMiddleware, adminApiRateLimiter, ownerRoutes);
+app.use('/api/organization/billing', requireAuth, apiRateLimiter, tenantMiddleware, adminApiRateLimiter, billingRoutes);
+app.use('/api/organization', requireAuth, apiRateLimiter, tenantMiddleware, adminApiRateLimiter, organizationRoutes);
+app.use('/api/notifications', requireAuth, apiRateLimiter, tenantMiddleware, adminApiRateLimiter, notificationsRoutes);
+app.use('/api/push/devices', requireAuth, apiRateLimiter, tenantMiddleware, adminApiRateLimiter, pushDevicesRoutes);
 
 if (sentryEnabled) {
   Sentry.setupExpressErrorHandler(app);

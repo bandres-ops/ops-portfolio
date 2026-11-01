@@ -129,7 +129,7 @@ const addStaffToEvent = async ({ eventId, userId, organizationId }) => {
 
 const cleanup = async (fixture) => {
   if (!fixture) return;
-  await db.query('DELETE FROM organizations WHERE id IN ($1, $2, $3)', [fixture.organizationA, fixture.organizationB, fixture.organizationStandard]);
+  await resetDatabase();
   await db.pool.end();
 };
 

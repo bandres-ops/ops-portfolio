@@ -224,6 +224,9 @@ const verifyAccessToken = async (token) => {
 
   return {
     ...decoded,
+    id: user.id,
+    email: user.email,
+    role: user.role,
     tokenVersion: user.token_version,
     organizationId: user.organization_id,
   };

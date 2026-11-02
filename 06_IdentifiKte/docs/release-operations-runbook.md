@@ -207,11 +207,17 @@ Render guarda secretos de ejecución; GitHub Actions guarda secretos de backup/
 restore. Acceso sólo para operadores responsables; nunca en repo, logs, build
 args o artefactos públicos. Mantener secrets separados por entorno.
 
-- `JWT_SECRET` firma access JWT y además deriva la clave heredada de
-  `cryptoService`; cifra credenciales SMTP/Mercado Pago/webhooks y tokens
-  temporales de email. Rotarlo invalida sesiones y puede volver ilegibles esos
-  ciphertexts. No rotación inmediata: diseñar re-encripción/dual-key o
-  confirmar que no quedan datos cifrados dependientes.
+- `JWT_SECRET` firma access JWT y su rotación invalida sesiones, pero ya no se
+  usa para escrituras cifradas. `PERSISTED_CREDENTIALS_ENCRYPTION_KEY` protege
+  credenciales SMTP/Mercado Pago/webhooks y tokens temporales de email.
+- Para el cutover desde el formato heredado, conservar temporalmente el JWT
+  anterior en `PERSISTED_CREDENTIALS_LEGACY_JWT_SECRET`, ejecutar primero
+  `npm run credentials:migrate:dry-run` y luego `npm run credentials:migrate`.
+  Retirar el secreto legacy tras una migración exitosa y recién entonces rotar
+  `JWT_SECRET`. Sin el JWT anterior, esos ciphertexts no pueden recuperarse.
+- La clave de credenciales se rota por separado incrementando
+  `PERSISTED_CREDENTIALS_KEY_VERSION` y declarando la versión anterior en
+  `PERSISTED_CREDENTIALS_PREVIOUS_KEYS` hasta completar el recifrado.
 - `JWT_REFRESH_SECRET` firma refresh tokens; distinto del anterior. Rotación
   invalida sesiones refresh, pero no es la clave de cifrado heredada.
 - `MFA_ENCRYPTION_KEY` cifra TOTP persistente. Falta de clave bloquea funciones

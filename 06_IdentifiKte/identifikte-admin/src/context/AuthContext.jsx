@@ -17,6 +17,20 @@ const persistNativeSession = async (refreshToken, user) => {
   }
 };
 
+const clearBrowserSessionState = () => {
+  // Capacitor Preferences uses localStorage on the web. Preserve only
+  // owner-scoped pending GPS operations; the next account uses a different
+  // key and cannot read or sync them through the application.
+  const pendingLocationQueues = [];
+  for (let index = 0; index < localStorage.length; index += 1) {
+    const key = localStorage.key(index);
+    if (key?.includes('identifikte:location:v1:')) pendingLocationQueues.push([key, localStorage.getItem(key)]);
+  }
+  localStorage.clear();
+  pendingLocationQueues.forEach(([key, value]) => localStorage.setItem(key, value));
+  sessionStorage.clear();
+};
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -169,8 +183,7 @@ export function AuthProvider({ children }) {
         await clearNativeRefreshToken().catch(() => {});
         clearPushUser();
         setUser(null);
-        localStorage.clear();
-        sessionStorage.clear();
+        clearBrowserSessionState();
 
         if (broadcast) {
           try {
@@ -205,8 +218,7 @@ export function AuthProvider({ children }) {
           clearAccessToken();
           setUser(null);
           clearNativeRefreshToken().catch(() => {});
-          localStorage.clear();
-          sessionStorage.clear();
+          clearBrowserSessionState();
           window.location.href = '/login';
         }
       };

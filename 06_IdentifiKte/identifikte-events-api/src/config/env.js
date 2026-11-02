@@ -72,6 +72,15 @@ const strongSecret = (label) => requiredText(label).refine((value) => {
     && !['secret', 'changeme', 'change-me', 'password', 'jwt-secret', 'test-secret'].some((placeholder) => normalized.includes(placeholder));
 }, `${label} debe tener al menos 32 caracteres y no puede ser un valor predecible en staging/production`);
 
+const is32ByteKey = (value) => {
+  const normalized = String(value || '').trim();
+  if (/^[0-9a-f]{64}$/i.test(normalized)) return true;
+  if (!/^[A-Za-z0-9+/]{43}=$|^[A-Za-z0-9+/]{42}==$/.test(normalized)) return false;
+  return Buffer.from(normalized, 'base64').length === 32;
+};
+
+const encryptionKey = (label) => z.string().trim().refine(is32ByteKey, `${label} debe contener exactamente 32 bytes en hex o base64`).optional();
+
 const parseOriginList = (value, { label }) => {
   if (!value) return [];
 
@@ -186,6 +195,10 @@ const envSchema = z.object({
     z.number().int().min(1).optional()
   ),
   MFA_ENCRYPTION_KEY: z.string().trim().min(32).optional(),
+  PERSISTED_CREDENTIALS_ENCRYPTION_KEY: encryptionKey('PERSISTED_CREDENTIALS_ENCRYPTION_KEY'),
+  PERSISTED_CREDENTIALS_KEY_VERSION: z.string().trim().regex(/^[A-Za-z0-9._-]{1,32}$/).default('v1'),
+  PERSISTED_CREDENTIALS_PREVIOUS_KEYS: z.string().trim().optional(),
+  PERSISTED_CREDENTIALS_LEGACY_JWT_SECRET: z.string().min(1).optional(),
   CONNECTOR_CREDENTIALS_ENCRYPTION_KEY: z.string().trim().min(32).optional(),
   CONNECTOR_CREDENTIALS_KEY_VERSION: z.string().trim().max(32).default('v1'),
   OAUTH_CONNECTOR_CALLBACK_URL: z.string().url().refine((value) => /^https:\/\//i.test(value), 'OAuth connector callback must use HTTPS').optional(),
@@ -326,6 +339,11 @@ if (!isDevelopmentLike && !parsedEnv.CONNECTOR_CREDENTIALS_ENCRYPTION_KEY) {
   process.exit(1);
 }
 
+if (!isDevelopmentLike && !parsedEnv.PERSISTED_CREDENTIALS_ENCRYPTION_KEY) {
+  console.error('[SECURITY] PERSISTED_CREDENTIALS_ENCRYPTION_KEY es obligatoria en production/staging; no se deriva de JWT_SECRET.');
+  process.exit(1);
+}
+
 const FRONTEND_URL = assertSafeOrigin(
   normalizeOrigin(parsedEnv.FRONTEND_URL, { label: 'FRONTEND_URL' }),
   { label: 'FRONTEND_URL' }
@@ -451,6 +469,10 @@ module.exports = {
   STORAGE_SECRET_KEY: parsedEnv.STORAGE_SECRET_KEY || null,
   TRUST_PROXY_HOPS: parsedEnv.TRUST_PROXY_HOPS || 1, // Default to 1 for standard single proxy
   MFA_ENCRYPTION_KEY: parsedEnv.MFA_ENCRYPTION_KEY || null,
+  PERSISTED_CREDENTIALS_ENCRYPTION_KEY: parsedEnv.PERSISTED_CREDENTIALS_ENCRYPTION_KEY || null,
+  PERSISTED_CREDENTIALS_KEY_VERSION: parsedEnv.PERSISTED_CREDENTIALS_KEY_VERSION,
+  PERSISTED_CREDENTIALS_PREVIOUS_KEYS: parsedEnv.PERSISTED_CREDENTIALS_PREVIOUS_KEYS || null,
+  PERSISTED_CREDENTIALS_LEGACY_JWT_SECRET: parsedEnv.PERSISTED_CREDENTIALS_LEGACY_JWT_SECRET || null,
   CONNECTOR_CREDENTIALS_ENCRYPTION_KEY: parsedEnv.CONNECTOR_CREDENTIALS_ENCRYPTION_KEY || null,
   CONNECTOR_CREDENTIALS_KEY_VERSION: parsedEnv.CONNECTOR_CREDENTIALS_KEY_VERSION,
   OAUTH_CONNECTOR_CALLBACK_URL: parsedEnv.OAUTH_CONNECTOR_CALLBACK_URL || null,

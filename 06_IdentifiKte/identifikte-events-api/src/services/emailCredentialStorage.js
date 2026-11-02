@@ -1,4 +1,4 @@
-const { encrypt, decrypt } = require('./cryptoService');
+const { encrypt, decrypt, isEncrypted } = require('./cryptoService');
 
 const CREDENTIAL_STORAGE_STATUS = Object.freeze({
   ENCRYPTED: 'ENCRYPTED_V1',
@@ -7,7 +7,6 @@ const CREDENTIAL_STORAGE_STATUS = Object.freeze({
   MISSING: 'MISSING',
 });
 
-const ENCRYPTED_PAYLOAD_PATTERN = /^[a-f0-9]{32}:[a-f0-9]{32}:[a-f0-9]+$/i;
 const CREDENTIAL_KEYS = new Set([
   'host', 'port', 'user', 'pass', 'api_key', 'apiKey', 'domain', 'region',
   'server_token', 'smtp_username', 'smtp_password',
@@ -65,7 +64,7 @@ const encryptedValue = (storedCredentials) => (
 
 const isValidEncryptedCredentials = (storedCredentials) => {
   const value = encryptedValue(storedCredentials);
-  if (typeof value !== 'string' || !ENCRYPTED_PAYLOAD_PATTERN.test(value)) return false;
+  if (typeof value !== 'string' || !isEncrypted(value)) return false;
 
   try {
     const parsed = JSON.parse(decrypt(value));

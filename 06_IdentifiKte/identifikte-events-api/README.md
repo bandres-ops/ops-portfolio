@@ -15,6 +15,8 @@ Backend en Node.js + Express + PostgreSQL.
 - `PORT`: puerto del servidor.
 - `DATABASE_URL`: conexion a PostgreSQL.
 - `JWT_SECRET`: firma de access tokens.
+- `PERSISTED_CREDENTIALS_ENCRYPTION_KEY`: clave independiente de 32 bytes (hex o base64) para credenciales persistidas. Nunca reutilizar `JWT_SECRET`.
+- `PERSISTED_CREDENTIALS_KEY_VERSION`: identificador de la clave de escritura activa (por ejemplo `v1`).
 - `JWT_REFRESH_SECRET`: firma de refresh tokens.
 - `NODE_ENV`: `development`, `staging` o `production`.
 - `AUTH_COOKIE_SECURE`: fuerza `Secure` en la cookie de refresh. En `staging` y `production` debe quedar en `true`.
@@ -117,6 +119,22 @@ Detalles operativos en [docs/auth-refresh-tokens.md](../docs/auth-refresh-tokens
 ## CORS endurecido
 
 La API valida `PORT`, `DATABASE_URL`, `JWT_SECRET`, `JWT_REFRESH_SECRET`, `FRONTEND_URL`, `MERCADOPAGO_ACCESS_TOKEN` y `MERCADOPAGO_WEBHOOK_URL` al arrancar. Si falta cualquiera de esas variables, el proceso registra el error y termina con codigo distinto de cero.
+
+### Migración de credenciales cifradas
+
+Antes de rotar el `JWT_SECRET` que históricamente protegía credenciales, configurá una clave independiente y conservá temporalmente el JWT anterior:
+
+```bash
+PERSISTED_CREDENTIALS_ENCRYPTION_KEY=<32-bytes-hex-o-base64>
+PERSISTED_CREDENTIALS_KEY_VERSION=v1
+PERSISTED_CREDENTIALS_LEGACY_JWT_SECRET=<JWT_SECRET-anterior>
+npm run credentials:migrate:dry-run
+npm run credentials:migrate
+```
+
+El comando recifra en una única transacción tokens de Mercado Pago, credenciales globales, secretos y snapshots de webhooks, desafíos de dominio y secretos pendientes en `email_jobs`. Si una fila no puede descifrarse, no se confirma ningún cambio. Después de una migración exitosa, quitá `PERSISTED_CREDENTIALS_LEGACY_JWT_SECRET` y recién entonces rotá `JWT_SECRET`.
+
+Para rotar la propia clave de cifrado, incrementá `PERSISTED_CREDENTIALS_KEY_VERSION`, poné la clave anterior en `PERSISTED_CREDENTIALS_PREVIOUS_KEYS` como JSON (`{"v1":"<clave-anterior>"}`), ejecutá ambos comandos y luego retirala del keyring. Si ya no existe el JWT histórico o una clave anterior necesaria, esos valores no son recuperables: las integraciones afectadas deben reconectarse o sus secretos deben regenerarse.
 
 - `*` en cualquier lista de orígenes.
 - URLs sin esquema o con path en `FRONTEND_URL`.

@@ -8,7 +8,7 @@ const {
   ADMIN_FRONTEND_URL,
 } = require('../config/appConfig');
 const { createOAuthState, claimOAuthState, completeOAuthState } = require('../services/mercadoPagoOAuthStateStore');
-const { encrypt, decryptIfEncrypted } = require('../services/cryptoService');
+const { encrypt, decryptIfEncrypted, isEncrypted } = require('../services/cryptoService');
 const { getOrganizationCredentials } = require('../services/mercadoPagoCredentialService');
 const {
   getMercadoPagoOAuthRedirectUri,
@@ -257,7 +257,7 @@ const getMpStatus = async (req, res, next) => {
     // Migrate credentials created by the previous plaintext implementation
     // when the organization next opens this status screen. The conditional
     // update avoids replacing a credential rotated concurrently.
-    if (isConnected && String(row.mp_access_token).split(':').length !== 3) {
+    if (isConnected && !isEncrypted(row.mp_access_token)) {
       const encryptedAccessToken = encrypt(row.mp_access_token);
       const encryptedRefreshToken = row.mp_refresh_token ? encrypt(decryptIfEncrypted(row.mp_refresh_token)) : null;
       await db.query(`

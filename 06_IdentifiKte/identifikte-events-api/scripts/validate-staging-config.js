@@ -22,7 +22,7 @@ const fail = (message) => {
 };
 
 const api = parse(files[0]);
-for (const key of ['APP_ENV', 'DATABASE_URL', 'JWT_SECRET', 'JWT_REFRESH_SECRET', 'FRONTEND_URL', 'ADMIN_FRONTEND_URL', 'CORS_ALLOWED_ORIGINS', 'USE_REDIS', 'REDIS_URL', 'MERCADOPAGO_WEBHOOK_URL']) {
+for (const key of ['APP_ENV', 'DATABASE_URL', 'JWT_SECRET', 'JWT_REFRESH_SECRET', 'PERSISTED_CREDENTIALS_ENCRYPTION_KEY', 'PERSISTED_CREDENTIALS_KEY_VERSION', 'FRONTEND_URL', 'ADMIN_FRONTEND_URL', 'CORS_ALLOWED_ORIGINS', 'USE_REDIS', 'REDIS_URL', 'MERCADOPAGO_WEBHOOK_URL']) {
   if (!api[key]) fail(`falta ${key}`);
 }
 if (api.APP_ENV !== 'staging') fail('APP_ENV debe ser staging');

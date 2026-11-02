@@ -125,12 +125,34 @@ describe('native refresh token storage', () => {
 
   it('removes both secure and legacy token values during logout cleanup', async () => {
     storage.secure.set('identifikte.mobile.refresh-token.v1', 'secure-refresh');
+    storage.secure.set('identifikte.mobile.offline-identity.v1', '{"id":"user-a"}');
     storage.legacy.set('identifikte.mobile.refresh-token', 'legacy-refresh');
     const { clearNativeRefreshToken } = await import('../nativeAuthSession');
 
     await expect(clearNativeRefreshToken()).resolves.toBeUndefined();
     expect(storage.secure.size).toBe(0);
     expect(storage.legacy.size).toBe(0);
+  });
+
+  it('stores and reads the verified offline owner only from secure storage', async () => {
+    const { getNativeOfflineIdentity, setNativeOfflineIdentity } = await import('../nativeAuthSession');
+    await setNativeOfflineIdentity({ id: 'user-a', organizationId: 'org-a', role: 'STAFF', email: 'a@example.test' });
+
+    await expect(getNativeOfflineIdentity()).resolves.toMatchObject({
+      version: 1,
+      id: 'user-a',
+      organizationId: 'org-a',
+      role: 'STAFF',
+      email: 'a@example.test',
+    });
+    expect(storage.legacy.size).toBe(0);
+  });
+
+  it('rejects an incomplete owner instead of creating an unscoped offline identity', async () => {
+    const { setNativeOfflineIdentity } = await import('../nativeAuthSession');
+    await expect(setNativeOfflineIdentity({ id: 'user-a', role: 'STAFF' }))
+      .rejects.toThrow('Authenticated identity is incomplete.');
+    expect(storage.secure.has('identifikte.mobile.offline-identity.v1')).toBe(false);
   });
 
   it('clears secure and legacy tokens even when secure delete fails', async () => {

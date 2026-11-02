@@ -34,6 +34,7 @@ jobs:
       R2_ENDPOINT: https://${{ secrets.IDENTIFIKTE_R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
       BUCKET_NAME: ${{ secrets.IDENTIFIKTE_R2_BUCKET_NAME }}
       VALIDATION_ONLY: ${{ inputs.validation_only }}
+      PG_RESTORE_PATH: /usr/lib/postgresql/18/bin/pg_restore
     steps:
       - uses: actions/checkout@v4
         with:
@@ -65,8 +66,8 @@ jobs:
             | sudo tee /etc/apt/sources.list.d/pgdg.sources >/dev/null
           sudo apt-get update
           sudo apt-get install -y postgresql-client-18
-          pg_dump --version
-          pg_restore --version
+          /usr/lib/postgresql/18/bin/pg_dump --version
+          /usr/lib/postgresql/18/bin/pg_restore --version
           aws --version
       - name: Create and verify a new dump and checksum
         if: steps.config.outputs.perform_operation == 'true'
@@ -74,7 +75,7 @@ jobs:
           FILENAME: ${{ steps.config.outputs.filename }}
         run: |
           set -euo pipefail
-          pg_dump --dbname="$BACKUP_DATABASE_URL" --no-owner --no-privileges --format=custom --file="$FILENAME"
+          /usr/lib/postgresql/18/bin/pg_dump --dbname="$BACKUP_DATABASE_URL" --no-owner --no-privileges --format=custom --file="$FILENAME"
           test -s "$FILENAME"
           sha256sum "$FILENAME" > "$FILENAME.sha256"
           node 06_IdentifiKte/identifikte-events-api/scripts/postgres-backup-verify.js "$FILENAME" "$FILENAME.sha256" | tee backup-verification.json

@@ -200,8 +200,8 @@ const envSchema = z.object({
     z.number().int().min(1)
   ),
   RETENTION_SCANS_DAYS: z.preprocess(
-    (value) => (typeof value === 'string' && value.trim() ? Number(value) : 90),
-    z.number().int().min(1)
+    (value) => (typeof value === 'string' && value.trim() ? Number(value) : 730),
+    z.number().int().min(730)
   ),
   RETENTION_PRIVATE_FILES_DAYS: z.preprocess(
     (value) => (typeof value === 'string' && value.trim() ? Number(value) : 90),
@@ -216,8 +216,8 @@ const envSchema = z.object({
     z.number().int().min(1)
   ),
   RETENTION_AUDIT_DAYS: z.preprocess(
-    (value) => (typeof value === 'string' && value.trim() ? Number(value) : 730),
-    z.number().int().min(1)
+    (value) => (typeof value === 'string' && value.trim() ? Number(value) : 365),
+    z.number().int().min(365)
   ),
 });
 

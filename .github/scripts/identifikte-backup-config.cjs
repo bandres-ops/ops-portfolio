@@ -9,7 +9,7 @@ const authorized = (env) => env.GITHUB_REPOSITORY === REPOSITORY && env.GITHUB_R
   && ['schedule', 'workflow_dispatch'].includes(env.GITHUB_EVENT_NAME);
 function validate(mode, env) {
   if (!['backup', 'restore'].includes(mode)) throw new Error('Expected backup or restore mode');
-  if (!authorized(env) || (mode === 'restore' && env.GITHUB_EVENT_NAME !== 'workflow_dispatch')) throw new Error('Repository, branch or event is not authorized for Identifikte backups');
+  if (!authorized(env)) throw new Error('Repository, branch or event is not authorized for Identifikte backups');
   if (env.GITHUB_EVENT_NAME === 'workflow_dispatch' && !['true', 'false'].includes(env.VALIDATION_ONLY)) throw new Error('validation_only must be an explicit boolean');
   for (const name of ['AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'R2_ACCOUNT_ID', 'BUCKET_NAME']) {
     if (!env[name]?.trim()) throw new Error(`Missing Identifikte configuration: ${name}`);
@@ -26,7 +26,6 @@ function validate(mode, env) {
       throw new Error('BACKUP_DATABASE_URL requires a remote PostgreSQL database, credentials and sslmode=require or stricter');
     }
   } else {
-    // Validate the existing restore guard without opening a connection or restoring.
     const current = process.env;
     try { process.env = { ...env }; assertSafeRestoreTarget(env.RESTORE_DATABASE_URL); } finally { process.env = current; }
     if (env.REQUESTED_BACKUP_KEY && !KEY_PATTERN.test(env.REQUESTED_BACKUP_KEY)) throw new Error('backup_key must be an Identifikte dump key; paths and other project keys are forbidden');

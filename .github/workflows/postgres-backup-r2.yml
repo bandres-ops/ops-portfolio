@@ -2,7 +2,8 @@ name: Identifikte PostgreSQL Backup (Neon to private R2)
 
 on:
   schedule:
-    - cron: '0 2 * * *'
+    # Four independent recovery points per day. Minute 17 avoids peak-hour cron congestion.
+    - cron: '17 */6 * * *'
   workflow_dispatch:
     inputs:
       validation_only:
@@ -59,7 +60,8 @@ jobs:
           pg_dump --dbname="$BACKUP_DATABASE_URL" --no-owner --no-privileges --format=custom --file="$FILENAME"
           test -s "$FILENAME"
           sha256sum "$FILENAME" > "$FILENAME.sha256"
-          node 06_IdentifiKte/identifikte-events-api/scripts/postgres-backup-verify.js "$FILENAME" "$FILENAME.sha256"
+          node 06_IdentifiKte/identifikte-events-api/scripts/postgres-backup-verify.js "$FILENAME" "$FILENAME.sha256" | tee backup-verification.json
+          cat backup-verification.json >> "$GITHUB_STEP_SUMMARY"
       - name: Upload new objects without overwriting existing backups
         if: steps.config.outputs.perform_operation == 'true'
         env:
@@ -74,3 +76,36 @@ jobs:
             test "$remote_size" = "$local_size"
           done
           echo 'New Identifikte backup and checksum uploaded and sizes verified.'
+
+  backup-alert:
+    name: Alert on scheduled backup failure
+    needs: backup
+    if: always() && github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Open or resolve the backup incident
+        uses: actions/github-script@v7
+        env:
+          BACKUP_RESULT: ${{ needs.backup.result }}
+        with:
+          script: |
+            const title = '[Backup] Identifikte scheduled backup is failing';
+            const { owner, repo } = context.repo;
+            const issues = await github.paginate(github.rest.issues.listForRepo, {
+              owner, repo, state: 'open', per_page: 100,
+            });
+            const incident = issues.find((issue) => !issue.pull_request && issue.title === title);
+            const runUrl = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
+            if (process.env.BACKUP_RESULT === 'success') {
+              if (incident) {
+                await github.rest.issues.createComment({ owner, repo, issue_number: incident.number, body: `Backup recovered: ${runUrl}` });
+                await github.rest.issues.update({ owner, repo, issue_number: incident.number, state: 'closed' });
+              }
+              return;
+            }
+            const body = `The scheduled Neon to R2 backup failed. No production restore was attempted.\n\nRun: ${runUrl}\nResult: ${process.env.BACKUP_RESULT}`;
+            if (incident) await github.rest.issues.createComment({ owner, repo, issue_number: incident.number, body });
+            else await github.rest.issues.create({ owner, repo, title, body });

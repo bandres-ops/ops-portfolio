@@ -36,13 +36,13 @@ import { FEATURE_CODES } from '../services/featureEntitlementService';
 import { getScannerPreferences, saveScannerPreferences } from '../utils/scannerPreferences';
 import {
   getOfflineScannerStatus,
+  getPendingOfflineScans,
   isOfflineScannerSupported,
   markOfflineScannerCheckedIn,
   replaceOfflineScannerCache,
+  settleOfflineScan,
   validateOfflineScan,
 } from '../services/offlineScannerStore';
-
-import { syncPendingOfflineScans } from '../services/offlineScannerSync';
 
 const RESULT_META = {
   valid: {
@@ -107,6 +107,7 @@ const formatDateTime = (value) => {
 export default function StaffScannerPage() {
   const { logout, user } = useAuth();
   const { eventId } = useParams();
+  const offlineScope = useMemo(() => ({ organizationId: user?.organizationId, userId: user?.id, eventId }), [user?.organizationId, user?.id, eventId]);
   const toast = useToast();
   const videoRef = useRef(null);
   const streamRef = useRef(null);
@@ -338,10 +339,10 @@ export default function StaffScannerPage() {
 
   const refreshOfflineScannerStatus = useCallback(async () => {
     if (!isOfflineScannerSupported()) return null;
-    const status = await getOfflineScannerStatus(eventId);
+    const status = await getOfflineScannerStatus(offlineScope);
     setOfflineScannerStatus(status);
     return status;
-  }, [eventId]);
+  }, [offlineScope]);
 
   const downloadOfflineScannerCache = useCallback(async () => {
     if (!isOfflineScannerSupported() || !navigator.onLine) return;
@@ -355,22 +356,41 @@ export default function StaffScannerPage() {
       records.push(...(page.records || []));
       offset = page.nextOffset;
     } while (offset !== null && offset !== undefined);
-    const status = await replaceOfflineScannerCache(eventId, records);
+    const status = await replaceOfflineScannerCache(offlineScope, records);
     setOfflineScannerStatus(status);
-  }, [eventId]);
+  }, [eventId, offlineScope]);
 
   const syncOfflineScans = useCallback(async () => {
     if (!isOfflineScannerSupported() || !navigator.onLine || offlineSyncingRef.current) return;
     offlineSyncingRef.current = true;
     setOfflineSyncing(true);
     try {
-      await syncPendingOfflineScans(eventId);
+      const pendingScans = await getPendingOfflineScans(offlineScope);
+      for (const scan of pendingScans) {
+        try {
+          const { data } = await api.post(`/api/events/${eventId}/scanner/scan`, {
+            code: scan.code,
+            clientScanId: scan.id,
+            offlineScannedAt: scan.scanned_at,
+          });
+          const result = data?.data || {};
+          await settleOfflineScan(
+            offlineScope,
+            scan.id,
+            result.status === 'valid' ? 'synced' : 'conflict',
+            result.message || null,
+          );
+        } catch (error) {
+          if (!error?.response) break;
+          await settleOfflineScan(offlineScope, scan.id, 'conflict', error?.response?.data?.error?.message || 'No se pudo confirmar el ingreso.');
+        }
+      }
       await refreshOfflineScannerStatus();
     } finally {
       offlineSyncingRef.current = false;
       setOfflineSyncing(false);
     }
-  }, [eventId, refreshOfflineScannerStatus]);
+  }, [eventId, offlineScope, refreshOfflineScannerStatus]);
 
   const prepareOfflineScanner = useCallback(async () => {
     if (!isOfflineScannerSupported()) return;
@@ -428,7 +448,7 @@ export default function StaffScannerPage() {
 
       if (status === 'valid') {
         if (!normalizedCode.startsWith('idk:p1:')) {
-          void markOfflineScannerCheckedIn(eventId, normalizedCode, result.checkedInAt).catch(() => {});
+          void markOfflineScannerCheckedIn(offlineScope, normalizedCode, result.checkedInAt).catch(() => {});
         }
         // Enforce cooldown after success so we don't scan it again immediately
         cooldownRef.current = Date.now() + 5000; 
@@ -453,7 +473,7 @@ export default function StaffScannerPage() {
       const canUseOfflineCache = isOfflineScannerSupported() && (!navigator.onLine || !err?.response);
       if (canUseOfflineCache) {
         try {
-          const offlineResult = await validateOfflineScan(eventId, normalizedCode);
+          const offlineResult = await validateOfflineScan(offlineScope, normalizedCode);
           const registration = offlineResult.registration;
           if (offlineResult.status === 'valid') {
             setOfflineScannerStatus((current) => ({ ...(current || {}), supported: true, ready: true, pending: offlineResult.pending }));

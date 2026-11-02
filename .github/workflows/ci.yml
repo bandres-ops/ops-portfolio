@@ -96,6 +96,7 @@ jobs:
       TEST_DATABASE_URL: postgresql://testuser:testpassword@127.0.0.1:5432/identifikte_ephemeral_phase4_validation_test
       TEST_JWT_SECRET: critical-ci-jwt-secret-only
       TEST_JWT_REFRESH_SECRET: critical-ci-refresh-secret-only
+      MFA_ENCRYPTION_KEY: critical-ci-mfa-encryption-key-32-bytes-only
       AUTH_COOKIE_SECURE: 'false'
       AUTH_COOKIE_SAMESITE: lax
       LOG_LEVEL: silent

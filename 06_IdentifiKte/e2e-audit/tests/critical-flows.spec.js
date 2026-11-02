@@ -134,7 +134,7 @@ test.describe.serial('IdentifiKTe critical E2E flows', () => {
 
     const db = require('../../identifikte-events-api/tests/integration/testDatabase');
     const registrationResult = await db.query(
-      'SELECT id, email FROM registrations WHERE event_id = $1 AND email = $2',
+      'SELECT id, email, buyer_total, ticket_price FROM registrations WHERE event_id = $1 AND email = $2',
       [event.id, attendeeEmail]
     );
     expect(registrationResult.rowCount).toBe(1);
@@ -142,7 +142,9 @@ test.describe.serial('IdentifiKTe critical E2E flows', () => {
   });
 
   test('aprueba pago con webhook controlado, genera QR y permite check-in', async () => {
-    const paymentId = `e2e-payment-${registration.id}`;
+    const expectedAmount = Number(registration.buyer_total ?? registration.ticket_price);
+    expect(expectedAmount).toBeGreaterThan(0);
+    const paymentId = `e2e-payment-${registration.id}-${expectedAmount}`;
     const requestId = `e2e-request-${registration.id}`;
     const ts = Math.floor(Date.now() / 1000);
     const manifest = `id:${paymentId};request-id:${requestId};ts:${ts};`;

@@ -163,7 +163,9 @@ describe('offline wallet IndexedDB projection', () => {
     await expect(getOfflineTickets({ ownerId: 'attendee-a' })).rejects.toThrow('Synthetic IndexedDB read failure');
     fake.setFailRead(false);
     fake.setFailWrite(true);
-    await expect(replaceOfflineTickets([validTicket()], { userId: 'attendee-a' })).rejects.toThrow('Synthetic IndexedDB write failure');
+    await expect(replaceOfflineTickets([validTicket()], {
+      now: new Date('2026-10-05T12:00:00.000Z'), userId: 'attendee-a',
+    })).rejects.toThrow('Synthetic IndexedDB write failure');
   });
 
   it('removes structurally corrupt data without returning it', async () => {

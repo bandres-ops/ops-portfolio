@@ -30,6 +30,9 @@
     "react-router-dom": "^7.18.0",
     "tailwind-merge": "^3.6.0"
   },
+  "overrides": {
+    "follow-redirects": "1.16.2"
+  },
   "devDependencies": {
     "@testing-library/dom": "^10.4.0",
     "@testing-library/jest-dom": "^6.9.1",

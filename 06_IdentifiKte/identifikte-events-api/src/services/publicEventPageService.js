@@ -64,6 +64,7 @@ const normalizeContent = (input = {}) => {
   const contacts = listInput(input.contacts, 'Contactos', 50).map((item, index) => {
     if (!CONTACT_TYPES.has(item.type)) fail('Tipo de contacto inválido.');
     const phone = cleanText(item.phone, 80, { required: true });
+    if (!/^[+0-9() .-]+$/.test(phone)) fail('El teléfono oficial contiene caracteres no permitidos.');
     return { id: cleanText(item.id || randomUUID(), 80), label: cleanText(item.label, 120, { required: true }), type: item.type,
       phone, description: cleanText(item.description, 500),
       displayOrder: Number.isInteger(Number(item.displayOrder)) ? Number(item.displayOrder) : index + 1, visible: item.visible !== false };

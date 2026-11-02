@@ -68,7 +68,7 @@ describe('public event page snapshots', () => {
 
     expect(upload.status).toBe(200);
     const uploadUrl = new URL(upload.body.data.url, 'http://localhost');
-    expect(uploadUrl.pathname).toMatch(/^\/uploads\/uploads\/file-/);
+    expect(uploadUrl.pathname).toMatch(/^\/uploads\/file-/);
     const key = uploadUrl.pathname.replace(/^\/uploads\//, '');
     const metadata = await testDb.pool.query(
       'SELECT classification, event_id, organization_id FROM stored_files WHERE object_key=$1', [key]
@@ -109,7 +109,7 @@ describe('public event page snapshots', () => {
     await testDb.pool.query('UPDATE public_event_pages SET published_snapshot=$1::jsonb WHERE event_id=$2', [JSON.stringify(poisonedSnapshot), eventId]);
     const publicDto = (await request(app).get(`/api/public/event-pages/${fixtures.paidEvent.slug}`)).body.data;
     expect(Object.keys(publicDto).sort()).toEqual(['announcements', 'contacts', 'event', 'points', 'publication', 'route', 'schedule']);
-    expect(Object.keys(publicDto.event).sort()).toEqual(['coverImage', 'coverPosition', 'currency', 'description', 'endDate', 'hasAddons', 'location', 'name', 'organizationName', 'price', 'startDate', 'ticketTypes']);
+    expect(Object.keys(publicDto.event).sort()).toEqual(['coverImage', 'coverPosition', 'currency', 'description', 'endDate', 'hasAddons', 'location', 'name', 'organizationName', 'price', 'showEndDate', 'startDate', 'ticketTypes']);
     expect(publicDto.event.coverPosition).toEqual({ x: 38, y: 64 });
     const serialized = JSON.stringify(publicDto);
     for (const blocked of ['settings', 'stripe_secret', 'billingEmail', 'registration_id', 'payment_status', 'participant_profile_id',

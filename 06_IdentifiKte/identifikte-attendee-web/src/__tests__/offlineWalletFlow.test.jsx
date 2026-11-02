@@ -111,11 +111,11 @@ describe('complete offline QR flow', () => {
       ticket_type: 'General',
       payment_status: 'paid',
       checked_in: false,
-      start_date: '2026-11-01T10:00:00.000Z',
-      end_date: '2026-11-01T18:00:00.000Z',
+      start_date: '2099-11-01T10:00:00.000Z',
+      end_date: '2099-11-01T18:00:00.000Z',
       qr_payload: `idk:v1:event-offline-1:registration-offline-1:${'c'.repeat(22)}`,
     };
-    await replaceOfflineTickets([ticket], { now: new Date('2026-10-05T12:00:00.000Z'), userId: 'attendee-a' });
+    await replaceOfflineTickets([ticket], { now: new Date(), userId: 'attendee-a' });
     getMyEvents.mockRejectedValueOnce(Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' }));
     const online = renderFlow('/wallet');
     await waitFor(async () => expect(await getOfflineTickets({ ownerId: 'attendee-a' })).toHaveLength(1));
@@ -134,10 +134,10 @@ describe('complete offline QR flow', () => {
   it('does not expose cached ticket data to an unauthenticated offline route', async () => {
     const ticket = {
       id: 'registration-private', event_id: 'event-private', event_name: 'Private offline event', ticket_type: 'General',
-      payment_status: 'paid', checked_in: false, start_date: '2026-11-01T10:00:00.000Z',
-      end_date: '2026-11-01T18:00:00.000Z', qr_payload: `idk:v1:event-private:registration-private:${'c'.repeat(22)}`,
+      payment_status: 'paid', checked_in: false, start_date: '2099-11-01T10:00:00.000Z',
+      end_date: '2099-11-01T18:00:00.000Z', qr_payload: `idk:v1:event-private:registration-private:${'c'.repeat(22)}`,
     };
-    await replaceOfflineTickets([ticket], { now: new Date('2026-10-05T12:00:00.000Z'), userId: 'attendee-a' });
+    await replaceOfflineTickets([ticket], { now: new Date(), userId: 'attendee-a' });
     refreshAuthSession.mockRejectedValueOnce(Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' }));
     renderFlow('/wallet/offline');
     expect(await screen.findByText('Login route')).toBeInTheDocument();

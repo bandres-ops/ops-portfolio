@@ -68,23 +68,23 @@ const findUploadOwnership = async (key, organizationId, { global = false } = {})
   const result = await db.query(`
     SELECT * FROM (
       SELECT sf.organization_id, sf.event_id, sf.registration_id, sf.attendee_id,
-             sf.classification, 'stored_file' AS source, 0 AS priority
+             sf.classification, sf.object_key, 'stored_file' AS source, 0 AS priority
       FROM stored_files sf
-        WHERE sf.object_key = $1 ${organizationClause}
+        WHERE (sf.object_key = $1 OR (POSITION('/' IN $1) = 0 AND sf.object_key = 'uploads/' || $1)) ${organizationClause}
       UNION ALL
       SELECT e.organization_id, e.id AS event_id, NULL::uuid AS registration_id, NULL::uuid AS attendee_id,
-             'PUBLIC_ASSET' AS classification, 'event_asset' AS source, 1 AS priority
+             'PUBLIC_ASSET' AS classification, NULL::text AS object_key, 'event_asset' AS source, 1 AS priority
       FROM events e
         WHERE (e.settings->>'logo_url' LIKE $2 OR e.settings->>'coverUrl' LIKE $2)
           ${global ? '' : 'AND e.organization_id = $3'}
       UNION ALL
       SELECT o.id AS organization_id, NULL::uuid AS event_id, NULL::uuid AS registration_id, NULL::uuid AS attendee_id,
-             'PUBLIC_ASSET' AS classification, 'organization_asset' AS source, 2 AS priority
+             'PUBLIC_ASSET' AS classification, NULL::text AS object_key, 'organization_asset' AS source, 2 AS priority
       FROM organizations o
         WHERE (o.branding->>'logo_url' LIKE $2 OR o.logo_url LIKE $2) ${global ? '' : 'AND o.id = $3'}
       UNION ALL
       SELECT r.organization_id, r.event_id, r.id AS registration_id, NULL::uuid AS attendee_id,
-             'SENSITIVE_PRIVATE' AS classification, 'registration' AS source, 3 AS priority
+             'SENSITIVE_PRIVATE' AS classification, NULL::text AS object_key, 'registration' AS source, 3 AS priority
       FROM registrations r
         WHERE r.additional_data::text LIKE $2 ${global ? '' : 'AND r.organization_id = $3'}
     ) owners
@@ -141,6 +141,15 @@ const isPublicBrandingUpload = async (key) => runWithGlobalContext(
   }
 );
 
+const resolvePublicBrandingUploadKey = async (key) => runWithGlobalContext(
+  { actor: { type: 'system_auth' }, reason: 'resolve-public-branding-asset-key' },
+  async () => {
+    const normalizedKey = normalizeUploadKey(key);
+    const owner = await findUploadOwnership(normalizedKey, null, { global: true });
+    return owner?.classification === 'PUBLIC_ASSET' ? (owner.object_key || normalizedKey) : null;
+  }
+);
+
 module.exports = {
   DEFAULT_TTL_SECONDS,
   getPrivateFileTtlSeconds,
@@ -151,4 +160,5 @@ module.exports = {
   findUploadOwnership,
   canAccessUpload,
   isPublicBrandingUpload,
+  resolvePublicBrandingUploadKey,
 };

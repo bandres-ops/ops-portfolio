@@ -3,7 +3,7 @@ const router = express.Router();
 const StorageFactory = require('../services/storage/StorageFactory');
 const { AppError } = require('../middleware/errorHandler');
 const { verifyAccessToken } = require('../middleware/auth');
-const { normalizeUploadKey, isPublicBrandingUpload, verifySignedUploadToken, canAccessUpload } = require('../services/uploadAccessService');
+const { normalizeUploadKey, resolvePublicBrandingUploadKey, verifySignedUploadToken, canAccessUpload } = require('../services/uploadAccessService');
 
 router.get(/(.*)/, async (req, res, next) => {
   try {
@@ -12,7 +12,8 @@ router.get(/(.*)/, async (req, res, next) => {
     // Public access is granted only when DB metadata/legacy branding
     // references classify this object as PUBLIC_ASSET. A filename prefix is
     // never an authorization decision.
-    const isPublicLogoOrCover = await isPublicBrandingUpload(filename);
+    const publicStorageKey = await resolvePublicBrandingUploadKey(filename);
+    const isPublicLogoOrCover = Boolean(publicStorageKey);
 
     if (!isPublicLogoOrCover) {
       if (req.query.token) return next(new AppError('La autenticacion por query string no esta permitida', 401, 'QUERY_TOKEN_NOT_ALLOWED'));
@@ -30,7 +31,7 @@ router.get(/(.*)/, async (req, res, next) => {
     }
 
     const storageProvider = StorageFactory.getInstance();
-    const stream = await storageProvider.getStream(filename);
+    const stream = await storageProvider.getStream(publicStorageKey || filename);
     const ext = filename.split('.').pop().toLowerCase();
     const mimeTypes = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', heic: 'image/heic', pdf: 'application/pdf' };
     const contentType = mimeTypes[ext] || 'application/octet-stream';

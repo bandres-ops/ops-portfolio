@@ -18,7 +18,6 @@ const TYPE_BY_MIME = Object.freeze({
   'image/gif': { extensions: ['.gif'], format: 'gif' },
   'image/webp': { extensions: ['.webp'], format: 'webp' },
   'image/heic': { extensions: ['.heic'], format: 'heif' },
-  'image/avif': { extensions: ['.avif'], format: 'heif' },
   'application/pdf': { extensions: ['.pdf'], format: 'pdf' },
 });
 
@@ -48,7 +47,7 @@ const validateImage = async (buffer, expectedFormat) => {
     const ftypOffset = buffer.indexOf(Buffer.from('ftyp'));
     if (ftypOffset < 4 || ftypOffset > 16) fail();
     const brands = buffer.subarray(ftypOffset + 4, Math.min(buffer.length, ftypOffset + 64)).toString('ascii');
-    if (!/(?:heic|heix|hevc|hevx|avif|avis)/.test(brands)) fail();
+    if (!/(?:heic|heix|hevc|hevx)/.test(brands)) fail();
   }
   let image;
   try {
@@ -132,11 +131,8 @@ const uploadToCloud = async (req, res, next) => {
     req.file.storageCreated = true;
     req.file.storageProvider = (process.env.STORAGE_PROVIDER || 'local').toLowerCase();
     req.file.storagePersisted = false;
-    // Each storage adapter owns the public URL shape. Building it here duplicated the
-    // `uploads/` prefix for local storage and bypassed configured CDN URLs for R2/S3.
-    req.file.publicUrl = typeof storageProvider.getPublicUrl === 'function'
-      ? storageProvider.getPublicUrl(storedKey)
-      : `${(process.env.PUBLIC_API_URL || '').replace(/\/$/, '')}/uploads/${storedKey}`;
+    const publicKey = String(storedKey).replace(/^uploads\//, '');
+    req.file.publicUrl = `${(process.env.PUBLIC_API_URL || '').replace(/\/$/, '')}/uploads/${publicKey}`;
     await unlinkTemp(req.file);
     const rollback = () => { if (!req.file.storagePersisted) void cleanupUploadedFile(req); };
     res.once('finish', rollback);

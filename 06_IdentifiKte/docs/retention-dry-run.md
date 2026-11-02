@@ -1,63 +1,83 @@
-# Retención de datos: infraestructura segura y dry-run
+# Retención de datos: análisis y ejecución controlada
 
-Esta fase agrega únicamente infraestructura de análisis. No ejecuta purgas ni anonimiza datos históricos.
+El worker mantiene el dry-run como modo predeterminado. La ejecución real sólo
+está habilitada para categorías cuya política publicada define un plazo y una
+acción inequívocos. Las demás categorías permanecen bloqueadas en `REVIEW`.
 
 ## Configuración
 
-Las variables se leen desde la configuración central del API:
-
-| Variable | Default técnico | Uso |
+| Variable | Default | Uso |
 |---|---:|---|
 | `RETENTION_ENABLED` | `false` | El worker normal permanece desactivado. |
-| `RETENTION_DRY_RUN` | `true` | Debe permanecer en `true`; las acciones reales aún no están implementadas. |
-| `RETENTION_BATCH_SIZE` | `100` | Máximo de candidatos por consulta. |
-| `RETENTION_GPS_DAYS` | `7` | Criterio técnico para analizar ubicaciones posteriores al evento. |
-| `RETENTION_SCANS_DAYS` | `90` | Criterio técnico para analizar scans posteriores al evento. |
-| `RETENTION_PRIVATE_FILES_DAYS` | `90` | Criterio técnico para archivos privados. |
-| `RETENTION_REGISTRATION_PII_DAYS` | `180` | Criterio técnico para revisar PII de registrations. |
-| `RETENTION_EXPORTS_HOURS` | `24` | Criterio técnico para exports temporales. |
-| `RETENTION_AUDIT_DAYS` | `730` | Criterio técnico para revisar audit logs. |
+| `RETENTION_DRY_RUN` | `true` | `false` habilita únicamente acciones aprobadas cuando el worker también está habilitado. |
+| `RETENTION_BATCH_SIZE` | `100` | Máximo de filas seleccionadas por lote. |
+| `RETENTION_GPS_DAYS` | `7` | Criterio técnico de análisis; no autoriza borrado. |
+| `RETENTION_SCANS_DAYS` | `730` | Mínimo publicado: dos años desde la finalización del evento. |
+| `RETENTION_PRIVATE_FILES_DAYS` | `90` | Criterio técnico de revisión. |
+| `RETENTION_REGISTRATION_PII_DAYS` | `180` | Criterio técnico de revisión. |
+| `RETENTION_EXPORTS_HOURS` | `24` | Criterio técnico de revisión. |
+| `RETENTION_AUDIT_DAYS` | `365` | Mínimo publicado: un año. |
 
-Los defaults son configurables y no representan una obligación legal.
+Los mínimos de scans y auditoría reflejan
+`docs/legal/retencion_datos.md` y no admiten configuraciones más cortas. GPS,
+archivos, PII y exports mantienen criterios técnicos para estimar volumen, pero
+no una autorización de eliminación.
 
-## Ejecución segura
+## Matriz de decisión
+
+| Categoría | Acción | Decisión |
+|---|---|---|
+| QR scans | `DELETE` | Política publicada: 730 días desde el fin del evento. |
+| Audit logs | `DELETE` | Política publicada: 365 días. |
+| GPS | `REVIEW` | No existe plazo aprobado; siete días es sólo criterio técnico. |
+| Archivos privados / exports | `REVIEW` | Falta aprobar borrado coordinado de metadata y objeto R2. |
+| PII de asistentes | `REVIEW` | Depende del estado de la organización y solicitudes verificadas. |
+| Medical data | `REVIEW` | Falta metadata canónica de sensibilidad de campos. |
+
+## Ejecución
+
+El análisis seguro se ejecuta con:
 
 ```bash
 npm run retention:dry-run
 ```
 
-El comando usa un contexto global explícito del worker, consulta candidatos en batches y muestra solo identificadores técnicos y conteos. No inicia la aplicación, workers externos, pagos, emails ni Redis.
+`npm run retention:worker` permanece desactivado mientras
+`RETENTION_ENABLED=false`. Con `RETENTION_ENABLED=true` y
+`RETENTION_DRY_RUN=false`, elimina en lotes únicamente scans y logs de auditoría
+vencidos. Cada `DELETE` vuelve a comprobar el plazo y los legal holds, de modo
+que una protección agregada entre selección y mutación prevalece.
 
-`npm run retention:worker` permanece desactivado mientras `RETENTION_ENABLED=false`. Aunque alguien cambie accidentalmente `RETENTION_DRY_RUN=false`, el worker falla: las acciones reales no existen todavía.
+El repositorio no determina dónde se agenda el worker productivo. La
+configuración externa del cron debe permanecer pendiente hasta que el operador
+confirme las variables anteriores en el entorno correspondiente.
 
-## Criterios
+## Cálculo y métricas
 
-- GPS y scans se analizan usando `events.end_date` y la política configurada.
-- Archivos `PUBLIC_ASSET` quedan fuera; los privados se reportan sin `object_key`, URLs firmadas ni nombres sensibles.
-- Registrations se reportan con indicadores de PII, evidencia financiera, QR y archivos relacionados. La fila no se modifica.
-- Medical/DNI dentro de `additional_data` no se detecta por nombres heurísticos. Como el schema actual de campos no contiene metadata de sensibilidad suficiente, el job queda en `requires review`.
-- Audit logs se analizan por fecha sin borrar evidencia.
-- Legal holds activos excluyen candidatos de la acción futura. Se soportan scopes de organización, evento, registration, attendee, payment y recurso.
+- GPS y scans parten de `events_base.end_date`: el evento debe haber cumplido
+  el plazo completo. El timestamp individual no adelanta el vencimiento.
+- El límite temporal es inclusivo: una fila entra exactamente al cumplirse el
+  plazo.
+- Los conteos usan IDs distintos y separan `candidates`, `selected`, `affected`
+  y `processed`; joins y legal holds no duplican filas.
+- `candidates` es el total elegible antes de procesar; `selected` suma las filas
+  elegidas en lotes; `affected` es lo devuelto por la mutación revalidada; y
+  `processed` confirma las filas cuya acción terminó.
+- Una segunda ejecución no vuelve a procesar filas ya eliminadas.
+- Legal holds activos excluyen organización, evento, registration, attendee o
+  recurso según corresponda.
 
-## Persistencia de operación
+## Datos preservados
 
-La migración `0052_retention_infrastructure` agrega únicamente:
+- No se eliminan GPS, registrations, evidencia financiera, QR, archivos ni PII
+  mediante categorías `REVIEW`.
+- Los assets `PUBLIC_ASSET` permanecen fuera del análisis de archivos privados.
+- Medical/DNI no se infiere por nombres heurísticos en `additional_data`.
+- El dry-run no modifica tablas de dominio.
+- `retention_runs` sigue reservada; las métricas se emiten en el resultado y en
+  logs estructurados del worker.
 
-- `retention_legal_holds`, para holds activos/liberados;
-- `retention_runs`, para conteos y estado de ejecuciones.
-
-No agrega `retention_due_at` a todas las tablas: la fecha se calcula dinámicamente para evitar duplicación y migraciones masivas.
-
-## Cloudflare R2 y datos históricos
-
-Los archivos privados se identifican mediante `stored_files`, pero no se llama a ningún método de eliminación de R2 y no se elimina metadata. Los assets públicos no entran en las reglas privadas.
-
-No se modifican organizaciones, eventos, registrations, pagos, QR, scans, GPS ni archivos existentes. La única escritura operativa del dry-run es el registro de la propia ejecución en `retention_runs` cuando la migración ya fue aplicada.
-
-## Garantía de no escritura
-
-El dry-run actual no escribe en `retention_runs` ni en tablas de dominio: solo consulta Neon y emite un reporte/log sanitizado. La tabla `retention_runs` queda preparada para una fase futura controlada, pero no se usa en esta fase.
-
-## Fase futura
-
-Antes de habilitar cualquier acción real se requiere una fase separada con aprobación explícita, pruebas de legal hold, política aprobada, idempotencia, estrategia de archivos R2, exportación/anonimización y un mecanismo de rollback o recuperación. Esta fase no contiene `DELETE`, anonimización ni invalidación de QR.
+Antes de convertir cualquier categoría `REVIEW` en una acción real se requiere
+una política publicada, aprobación explícita, pruebas de legal hold y una
+estrategia de anonimización, objetos externos y recuperación. En particular,
+GPS no se eliminará hasta definir su plazo.

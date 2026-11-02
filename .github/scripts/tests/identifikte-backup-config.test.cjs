@@ -46,9 +46,9 @@ test('workflow discovery, dispatch guards, scoped secrets and no-overwrite comma
     for (const step of content.split(/\n      - /).filter((part) => /(?:pg_dump|aws s3|postgres-restore-test\.js|postgres-backup-verify\.js)/.test(part))) assert.match(step, /if: steps.config.outputs.perform_operation == 'true'/);
   }
   const backup = fs.readFileSync(path.join(root, '.github/workflows/postgres-backup-r2.yml'), 'utf8');
-  assert.match(backup, /cron: '17 \\*\\/6 \\* \\* \\*'/); assert.equal((backup.match(/--if-none-match '\\*'/g) || []).length, 2);
+  assert.equal(backup.includes("cron: '17 */6 * * *'"), true); assert.equal((backup.match(/--if-none-match '\*'/g) || []).length, 2);
   const restore = fs.readFileSync(path.join(root, '.github/workflows/postgres-restore-test.yml'), 'utf8');
-  assert.match(restore, /--prefix 'identifikte-backup-'/); assert.doesNotMatch(restore, /put-object|delete-object|pg_dump/); assert.match(restore, /cron: '43 6 1 \\* \\*'/);
+  assert.match(restore, /--prefix 'identifikte-backup-'/); assert.doesNotMatch(restore, /put-object|delete-object|pg_dump/); assert.equal(restore.includes("cron: '43 6 1 * *'"), true);
 });
 test('manual validation CLI writes only its local outputs and never prints secret values', () => {
   const { spawnSync } = require('node:child_process');

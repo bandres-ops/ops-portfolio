@@ -70,10 +70,8 @@ const findUploadOwnership = async (key, organizationId, { global = false } = {})
       SELECT sf.organization_id, sf.event_id, sf.registration_id, sf.attendee_id,
              sf.classification, 'stored_file' AS source, 0 AS priority, sf.object_key
       FROM stored_files sf
-        WHERE (sf.object_key = SELECT sf.organization_id, sf.event_id, sf.registration_id, sf.attendee_id,
-             sf.classification, 'stored_file' AS source, 0 AS priority
-          OR sf.object_key = 'uploads/' || regexp_replace(SELECT sf.organization_id, sf.event_id, sf.registration_id, sf.attendee_id,
-             sf.classification, 'stored_file' AS source, 0 AS priority, '^uploads/', '')) ${organizationClause}
+        WHERE (sf.object_key = $1
+          OR sf.object_key = 'uploads/' || regexp_replace($1, '^uploads/', '')) ${organizationClause}
       UNION ALL
       SELECT e.organization_id, e.id AS event_id, NULL::uuid AS registration_id, NULL::uuid AS attendee_id,
              'PUBLIC_ASSET' AS classification, 'event_asset' AS source, 1 AS priority, NULL::text AS object_key

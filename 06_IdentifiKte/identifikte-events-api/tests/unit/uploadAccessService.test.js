@@ -61,6 +61,24 @@ describe('upload access signatures', () => {
     await expect(service.isPublicBrandingUpload(key)).resolves.toBe(true);
   });
 
+  it('resolves a public URL alias to the stored object key using bound SQL parameters', async () => {
+    realDb.query.mockResolvedValueOnce({ rows: [{
+      organization_id: 'org-a',
+      classification: 'PUBLIC_ASSET',
+      source: 'stored_file',
+      object_key: 'uploads/file-cover.webp',
+    }] });
+
+    await expect(service.resolvePublicBrandingUploadKey('file-cover.webp'))
+      .resolves.toBe('uploads/file-cover.webp');
+
+    const [sql, params] = realDb.query.mock.calls[0];
+    expect(sql).toContain('sf.object_key = $1');
+    expect(sql).toContain("'uploads/' || regexp_replace($1, '^uploads/', '')");
+    expect(sql).not.toContain('sf.object_key = SELECT');
+    expect(params).toEqual(['file-cover.webp', '%/uploads/file-cover.webp%']);
+  });
+
   it('does not classify a DB-backed private file as public', async () => {
     realDb.query.mockResolvedValueOnce({ rows: [{ organization_id: 'org-a', classification: 'SENSITIVE_PRIVATE', source: 'stored_file' }] });
     await expect(service.isPublicBrandingUpload(key)).resolves.toBe(false);

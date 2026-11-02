@@ -1,7 +1,7 @@
 const axios = require('axios');
 const crypto = require('crypto');
 const dns = require('dns');
-const net = require('net');
+const ipaddr = require('ipaddr.js');
 const db = require('../config/database');
 const { logger } = require('../config/logger');
 const { serializeOperationalEvent } = require('./outboundWebhookRegistry');
@@ -26,31 +26,96 @@ const EXECUTION_BLOCK_MESSAGES = Object.freeze({
   ENDPOINT_DISABLED: 'El webhook está desactivado o ya no existe.',
 });
 
+const ssrfBlocked = (message = 'Webhook destination is not allowed') => {
+  const error = new Error(message);
+  error.code = 'SSRF_BLOCKED';
+  return error;
+};
+
+const normalizeIpLiteral = (address) => {
+  const raw = String(address || '').trim();
+  const hasOpeningBracket = raw.startsWith('[');
+  const hasClosingBracket = raw.endsWith(']');
+  if (hasOpeningBracket !== hasClosingBracket || raw.includes('%')) return null;
+  const unwrapped = hasOpeningBracket ? raw.slice(1, -1) : raw;
+  if (!ipaddr.isValid(unwrapped)) return null;
+  return ipaddr.parse(unwrapped);
+};
+
+const embeddedIpv4 = (address) => {
+  if (address.kind() !== 'ipv6') return null;
+  if (address.isIPv4MappedAddress()) return address.toIPv4Address();
+  if (!['rfc6052', 'rfc6145'].includes(address.range())) return null;
+  return new ipaddr.IPv4(address.toByteArray().slice(-4));
+};
+
+const isDisallowedParsedAddress = (address) => {
+  const embedded = embeddedIpv4(address);
+  if (embedded) return embedded.range() !== 'unicast';
+  return address.range() !== 'unicast';
+};
+
 const isPrivateAddress = (address) => {
-  const version = net.isIP(address);
-  if (version === 4) {
-    const [a, b] = address.split('.').map(Number);
-    return a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127);
+  const parsed = normalizeIpLiteral(address);
+  return parsed ? isDisallowedParsedAddress(parsed) : false;
+};
+
+const normalizeHostname = (hostname) => {
+  const raw = String(hostname || '').trim().toLowerCase();
+  if (!raw || raw.includes('%')) throw ssrfBlocked('Webhook destination hostname is invalid');
+  const hasOpeningBracket = raw.startsWith('[');
+  const hasClosingBracket = raw.endsWith(']');
+  if (hasOpeningBracket !== hasClosingBracket) throw ssrfBlocked('Webhook destination hostname is ambiguous');
+  return (hasOpeningBracket ? raw.slice(1, -1) : raw).replace(/\.$/, '');
+};
+
+const assertAllowedWebhookUrl = (value) => {
+  let parsedUrl;
+  try {
+    parsedUrl = new URL(value);
+  } catch {
+    throw ssrfBlocked('Webhook destination URL is invalid');
   }
-  if (version === 6) {
-    const normalized = address.toLowerCase();
-    const mappedIpv4 = normalized.match(/^::ffff:(?:0:)?([0-9.]+)$/i)?.[1];
-    if (mappedIpv4 && net.isIP(mappedIpv4) === 4) return isPrivateAddress(mappedIpv4);
-    return normalized === '::1' || normalized === '::' || normalized.startsWith('fc') || normalized.startsWith('fd') || /^fe[89ab]/.test(normalized);
+  const hostname = normalizeHostname(parsedUrl.hostname);
+  if (parsedUrl.protocol !== 'https:' || parsedUrl.username || parsedUrl.password
+      || hostname === 'localhost' || hostname.endsWith('.localhost')
+      || hostname === 'localhost.localdomain' || hostname.endsWith('.localdomain')) {
+    throw ssrfBlocked();
   }
-  return false;
+  const literal = normalizeIpLiteral(hostname);
+  if (literal && isDisallowedParsedAddress(literal)) throw ssrfBlocked();
+  return { parsedUrl, hostname, normalizedAddress: literal?.toString() || null };
 };
 
 const safeDnsLookup = (hostname, options, callback) => {
-  dns.lookup(hostname, { all: true, family: options?.family || 0 }, (error, addresses) => {
-    if (error) return callback(error);
-    const allowed = addresses.filter((entry) => !isPrivateAddress(entry.address));
-    if (!allowed.length) {
-      const blocked = new Error('Webhook destination resolves to a private address');
-      blocked.code = 'SSRF_BLOCKED';
-      return callback(blocked);
+  let normalizedHostname;
+  try {
+    normalizedHostname = normalizeHostname(hostname);
+    const literal = normalizeIpLiteral(normalizedHostname);
+    if (literal) {
+      if (isDisallowedParsedAddress(literal)) return callback(ssrfBlocked('Webhook destination resolves to a non-public address'));
+      return callback(null, literal.toString(), literal.kind() === 'ipv4' ? 4 : 6);
     }
-    return callback(null, allowed[0].address, allowed[0].family);
+  } catch (error) {
+    return callback(error);
+  }
+  dns.lookup(normalizedHostname, { all: true, family: options?.family || 0 }, (error, addresses) => {
+    if (error) return callback(error);
+    if (!Array.isArray(addresses) || !addresses.length) return callback(ssrfBlocked('Webhook destination did not resolve'));
+    let normalized;
+    try {
+      normalized = addresses.map((entry) => {
+        const parsed = normalizeIpLiteral(entry.address);
+        if (!parsed) throw ssrfBlocked('Webhook destination resolved to an invalid address');
+        return { address: parsed.toString(), family: parsed.kind() === 'ipv4' ? 4 : 6, blocked: isDisallowedParsedAddress(parsed) };
+      });
+    } catch (normalizationError) {
+      return callback(normalizationError);
+    }
+    // Mixed public/private answers are ambiguous and must fail closed. The
+    // selected address is the exact address handed to the HTTP socket.
+    if (normalized.some((entry) => entry.blocked)) return callback(ssrfBlocked('Webhook destination resolves to a non-public address'));
+    return callback(null, normalized[0].address, normalized[0].family);
   });
 };
 
@@ -256,12 +321,7 @@ const sendDelivery = async ({ delivery, workerId, httpClient = axios }) => {
   }
 
   try {
-    const parsedUrl = new URL(delivery.target_url);
-    if (parsedUrl.protocol !== 'https:' || isPrivateAddress(parsedUrl.hostname) || ['localhost', 'localhost.localdomain'].includes(parsedUrl.hostname.toLowerCase())) {
-      const blocked = new Error('Webhook destination is not allowed');
-      blocked.code = 'SSRF_BLOCKED';
-      throw blocked;
-    }
+    assertAllowedWebhookUrl(delivery.target_url);
     const secret = require('./cryptoService').decrypt(delivery.secret_encrypted_snapshot);
     response = await httpClient.post(delivery.target_url, body, {
       timeout: REQUEST_TIMEOUT_MS, maxRedirects: 0, validateStatus: () => true,
@@ -333,4 +393,4 @@ const createTestDelivery = async ({ organizationId, endpoint, createdBy, client 
   return { ...toDeliveryDto(delivery.rows[0]), test: true };
 };
 
-module.exports = { DELIVERY_STATUS, RETRY_DELAYS_MS, MAX_ATTEMPTS, LEASE_MS, REQUEST_TIMEOUT_MS, MAX_CLOCK_SKEW_SECONDS, classifyFailure, safeResponseExcerpt, isPrivateAddress, safeDnsLookup, buildSignature, getExecutionBlock, assertExecutionAllowed, createDeliveriesForEvent, reconcileOperationalEvents, claimDeliveries, startAttempt, finishAttempt, finishDelivery, sendDelivery, runDeliveryWorker, toDeliveryDto, listDeliveries, getDeliveryDetail, requestManualRetry, createTestDelivery };
+module.exports = { DELIVERY_STATUS, RETRY_DELAYS_MS, MAX_ATTEMPTS, LEASE_MS, REQUEST_TIMEOUT_MS, MAX_CLOCK_SKEW_SECONDS, classifyFailure, safeResponseExcerpt, normalizeIpLiteral, isPrivateAddress, assertAllowedWebhookUrl, safeDnsLookup, buildSignature, getExecutionBlock, assertExecutionAllowed, createDeliveriesForEvent, reconcileOperationalEvents, claimDeliveries, startAttempt, finishAttempt, finishDelivery, sendDelivery, runDeliveryWorker, toDeliveryDto, listDeliveries, getDeliveryDetail, requestManualRetry, createTestDelivery };

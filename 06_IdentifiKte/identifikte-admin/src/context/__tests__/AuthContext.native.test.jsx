@@ -50,6 +50,8 @@ const CaptureAuth = forwardRef(function CaptureAuth(_props, ref) {
 describe('native auth token lifecycle', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    localStorage.clear();
+    sessionStorage.clear();
     mocks.refreshAuthSession.mockResolvedValue({ accessToken: null, user: null });
     mocks.apiPost.mockReset();
     mocks.setNativeRefreshToken.mockResolvedValue(undefined);
@@ -134,6 +136,8 @@ describe('native auth token lifecycle', () => {
     mocks.apiPost.mockResolvedValue({ data: { success: true } });
     mocks.clearNativeRefreshToken.mockRejectedValue(new Error('secure storage unavailable'));
     const authRef = { current: null };
+    localStorage.setItem('CapacitorStorage.identifikte:location:v1:synthetic-org:synthetic-user:event-1', '[{"latitude":1}]');
+    localStorage.setItem('unscoped-ui-state', 'remove-me');
     render(<AuthProvider><CaptureAuth ref={authRef} /></AuthProvider>);
     await waitFor(() => expect(screen.getByText('synthetic-user')).toBeTruthy());
 
@@ -144,6 +148,8 @@ describe('native auth token lifecycle', () => {
     expect(mocks.clearNativeRefreshToken).toHaveBeenCalledTimes(1);
     expect(mocks.clearPushUser).toHaveBeenCalledTimes(1);
     expect(mocks.isolateOfflineScannerOwner).toHaveBeenCalledWith({ organizationId: 'synthetic-org', userId: 'synthetic-user' });
+    expect(localStorage.getItem('CapacitorStorage.identifikte:location:v1:synthetic-org:synthetic-user:event-1')).toBe('[{"latitude":1}]');
+    expect(localStorage.getItem('unscoped-ui-state')).toBeNull();
     expect(screen.getByText('signed-out')).toBeTruthy();
   });
 

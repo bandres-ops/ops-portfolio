@@ -386,6 +386,19 @@ const validateRegistrationSubmission = (schemaInput, body) => {
   };
 };
 
+const makePublicRegistrationAccountNeutral = (schemaInput) => {
+  const schema = normalizeRegistrationFormSchema(schemaInput);
+  const neutralize = (field) => field.key === 'password' ? { ...field, required: false } : field;
+  return {
+    ...schema,
+    fields: schema.fields.map(neutralize),
+    sections: schema.sections.map((section) => ({
+      ...section,
+      fields: section.fields.map(neutralize),
+    })),
+  };
+};
+
 const calculateRegistrationTotal = (schemaInput, body) => {
   const schema = normalizeRegistrationFormSchema(schemaInput);
   const additionalData = isRecord(body.additional_data) ? body.additional_data : {};
@@ -461,5 +474,6 @@ module.exports = {
   evaluateSectionNavigation,
   calculateRegistrationTotal,
   buildRegistrationFormValidationSchema,
+  makePublicRegistrationAccountNeutral,
   projectSchemaByMode,
 };

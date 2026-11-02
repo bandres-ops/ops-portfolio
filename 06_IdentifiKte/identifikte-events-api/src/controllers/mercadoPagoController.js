@@ -1,6 +1,6 @@
 const db = require('../config/database');
 const { AppError } = require('../middleware/errorHandler');
-const { normalizeRegistrationFormSchema, validateRegistrationSubmission, projectSchemaByMode } = require('../services/registrationFormSchema');
+const { normalizeRegistrationFormSchema, validateRegistrationSubmission, makePublicRegistrationAccountNeutral, projectSchemaByMode } = require('../services/registrationFormSchema');
 const { ensureRegistrationQrCode } = require('../services/registrationQrCode');
 const { queueRegistrationQrEmail } = require('../services/registrationEmail');
 const { queuePendingPaymentEmail } = require('../services/pendingPaymentEmail');
@@ -79,27 +79,13 @@ const createRegistrationCheckout = async (req, res, next) => {
     const capacity = Number(event.capacity || 0);
     const occupiedSpots = Number(event.occupied_spots || 0);
 
-    const normalizedSchema = normalizeRegistrationFormSchema(
-      projectSchemaByMode(event.registration_form_schema, event.registration_mode)
+    const normalizedSchema = makePublicRegistrationAccountNeutral(
+      normalizeRegistrationFormSchema(projectSchemaByMode(event.registration_form_schema, event.registration_mode))
     );
     
-    const email = (req.body.email || '').toLowerCase().trim();
-    const existingAttendeeResult = await client.query(
-      `SELECT id FROM attendees WHERE email = $1 LIMIT 1`,
-      [email]
-    );
-    const attendeeExists = existingAttendeeResult.rows.length > 0;
-
-    if (attendeeExists) {
-      normalizedSchema.fields = normalizedSchema.fields.map(f => 
-        f.key === 'password' ? { ...f, required: false } : f
-      );
-      normalizedSchema.sections.forEach(sec => {
-        sec.fields = sec.fields.map(f => 
-          f.key === 'password' ? { ...f, required: false } : f
-        );
-      });
-    }
+    // Public registration never authenticates an existing attendee and never
+    // persists the submitted password. Access is established later through a
+    // magic link, so password requirements must not vary by account existence.
 
     const { coreValues, additionalData } = validateRegistrationSubmission(normalizedSchema, req.body);
     const configuredTicketTypes = Array.isArray(event.settings?.ticket_types) ? event.settings.ticket_types : [];

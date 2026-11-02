@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import PublicEventPage from '../PublicEventPage';
@@ -66,6 +66,19 @@ describe('public registration page closure', () => {
     expect(screen.getByRole('button', { name: /comprar entrada/i })).toBeTruthy();
     expect(container.querySelector('form')).toBeTruthy();
     expect(screen.getByText('Tipo de entrada')).toBeTruthy();
+  });
+
+  it('does not probe account existence or vary the public password field by email', async () => {
+    renderEvent(eventFor({ registrationFormSchema: { fields: [
+      { id: 'name', key: 'full_name', label: 'Nombre', type: 'text', required: true },
+      { id: 'email', key: 'email', label: 'Email', type: 'text', required: true },
+      { id: 'password', key: 'password', label: 'Contraseña', type: 'password', required: true },
+    ] } }));
+
+    fireEvent.change(screen.getByRole('textbox', { name: /Email/ }), { target: { value: 'known@example.test' } });
+    expect(screen.queryByLabelText(/Contraseña/)).toBeNull();
+    await waitFor(() => expect(apiState.get).toHaveBeenCalled());
+    expect(apiState.get.mock.calls.some(([url]) => String(url).includes('/attendees/check-email'))).toBe(false);
   });
 
   it('closes an active event whose end date has elapsed even if availability is positive', () => {

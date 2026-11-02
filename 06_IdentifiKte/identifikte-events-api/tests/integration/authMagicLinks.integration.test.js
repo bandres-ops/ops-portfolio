@@ -182,6 +182,12 @@ describe('attendee magic-link transaction and consumption', () => {
     const response = await request(app).post('/api/attendee/auth/request-magic-link').send({ email: attendee.email });
     expect(response.status).toBe(200);
     expect(response.body.success).toBe(true);
+    const unknownResponse = await request(app).post('/api/attendee/auth/request-magic-link').send({ email: 'unknown-magic@example.test' });
+    expect({ status: unknownResponse.status, body: unknownResponse.body, contentType: unknownResponse.headers['content-type'] }).toEqual({
+      status: response.status,
+      body: response.body,
+      contentType: response.headers['content-type'],
+    });
 
     const job = await waitFor(async () => {
       const result = await database.query(
@@ -197,6 +203,10 @@ describe('attendee magic-link transaction and consumption', () => {
     expect(stored.rows[0].attendee_id).toBe(attendee.id);
     expect(new Date(stored.rows[0].expires_at).getTime()).toBeGreaterThan(Date.now());
     expect(JSON.stringify(job.payload)).not.toContain(token);
+    expect((await database.query(
+      `SELECT count(*)::int AS count FROM email_jobs WHERE job_type = 'magic_link' AND recipient_email = $1`,
+      ['unknown-magic@example.test']
+    )).rows[0].count).toBe(0);
 
     const login = await request(app).post('/api/attendee/auth/magic-login').send({ token });
     expect(login.status).toBe(200);

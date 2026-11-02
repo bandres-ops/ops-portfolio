@@ -1,7 +1,19 @@
 import { describe, expect, it } from 'vitest';
-const { validateRegistrationSubmission, normalizeRegistrationFormSchema } = require('../../src/services/registrationFormSchema');
+const { validateRegistrationSubmission, normalizeRegistrationFormSchema, makePublicRegistrationAccountNeutral } = require('../../src/services/registrationFormSchema');
 
 describe('registration form persistence', () => {
+  it('uses the same password-optional schema regardless of attendee existence', () => {
+    const configured = { fields: [
+      { key: 'full_name', label: 'Nombre', type: 'text', required: true },
+      { key: 'email', label: 'Email', type: 'text', required: true },
+      { key: 'password', label: 'Contraseña', type: 'password', required: true },
+    ] };
+    const publicSchema = makePublicRegistrationAccountNeutral(configured);
+    expect(publicSchema.fields.find((field) => field.key === 'password')?.required).toBe(false);
+    expect(() => validateRegistrationSubmission(publicSchema, {
+      full_name: 'Cuenta neutral', email: 'unknown@example.test', phone: '+5491112345678',
+    })).not.toThrow();
+  });
   it('does not resurrect removed optional system fields and accepts new registrations without them', () => {
     const inputSchema = { version: 2, sections: [{ id: 's1', fields: [
       { id: 'name', key: 'full_name', type: 'text', required: true },

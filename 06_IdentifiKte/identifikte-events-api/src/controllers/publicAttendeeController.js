@@ -1,25 +1,17 @@
-const db = require('../config/database');
-const { AppError } = require('../middleware/errorHandler');
+const PUBLIC_EMAIL_RESPONSE = Object.freeze({
+  success: true,
+  message: 'Si corresponde, podrás continuar o recibir instrucciones por correo.',
+});
 
-const checkEmailExists = async (req, res, next) => {
-  try {
-    const { email } = req.query;
-
-    if (!email) {
-      return res.json({ success: true, data: { exists: false } });
-    }
-
-    const result = await db.query(
-      `SELECT id FROM attendees WHERE email = $1 LIMIT 1`,
-      [email.toLowerCase().trim()]
-    );
-
-    res.json({ success: true, data: { exists: result.rows.length > 0 } });
-  } catch (err) {
-    next(err);
-  }
+// Kept temporarily for backwards-compatible clients. This endpoint must never
+// query account data or expose whether an attendee exists.
+const checkEmailExists = (_req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.set('Pragma', 'no-cache');
+  return res.status(202).json(PUBLIC_EMAIL_RESPONSE);
 };
 
 module.exports = {
-  checkEmailExists
+  PUBLIC_EMAIL_RESPONSE,
+  checkEmailExists,
 };

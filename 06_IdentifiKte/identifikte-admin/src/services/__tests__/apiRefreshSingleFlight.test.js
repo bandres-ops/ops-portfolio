@@ -9,6 +9,7 @@ const nativeSession = vi.hoisted(() => ({
   getNativeRefreshToken: vi.fn(),
   isNativeMobileApp: vi.fn(),
   setNativeRefreshToken: vi.fn(),
+  setNativeOfflineIdentity: vi.fn(),
   clearNativeRefreshToken: vi.fn(),
 }));
 
@@ -25,10 +26,12 @@ describe('refreshAuthSession single-flight', () => {
     nativeSession.getNativeRefreshToken.mockReset();
     nativeSession.isNativeMobileApp.mockReset();
     nativeSession.setNativeRefreshToken.mockReset();
+    nativeSession.setNativeOfflineIdentity.mockReset();
     nativeSession.clearNativeRefreshToken.mockReset();
     nativeSession.getNativeRefreshToken.mockResolvedValue('old-refresh');
     nativeSession.isNativeMobileApp.mockReturnValue(true);
     nativeSession.setNativeRefreshToken.mockResolvedValue(undefined);
+    nativeSession.setNativeOfflineIdentity.mockResolvedValue(undefined);
     nativeSession.clearNativeRefreshToken.mockResolvedValue(undefined);
   });
 
@@ -43,7 +46,7 @@ describe('refreshAuthSession single-flight', () => {
     resolveRefresh({ data: { data: {
       accessToken: 'fresh-access',
       tokens: { accessToken: 'fresh-access', refreshToken: 'rotated-refresh' },
-      user: { id: 'synthetic-user' },
+      user: { id: 'synthetic-user', organizationId: 'synthetic-org', role: 'STAFF' },
     } } });
 
     const sessions = await Promise.all([first, second]);
@@ -52,6 +55,7 @@ describe('refreshAuthSession single-flight', () => {
     expect(axiosMock.post).toHaveBeenCalledTimes(1);
     expect(nativeSession.setNativeRefreshToken).toHaveBeenCalledTimes(1);
     expect(nativeSession.setNativeRefreshToken).toHaveBeenCalledWith('rotated-refresh');
+    expect(nativeSession.setNativeOfflineIdentity).toHaveBeenCalledWith(expect.objectContaining({ id: 'synthetic-user' }));
     expect(tokenStore.setAccessToken).toHaveBeenCalledWith('fresh-access');
   });
 

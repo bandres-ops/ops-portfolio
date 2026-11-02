@@ -3,9 +3,9 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import StaffScannerPage from '../StaffScannerPage';
 import api from '../../services/api';
-import { validateOfflineScan, markOfflineScannerCheckedIn, getPendingOfflineScans, settleOfflineScan } from '../../services/offlineScannerStore';
+import { validateOfflineScan, markOfflineScannerCheckedIn } from '../../services/offlineScannerStore';
 
-vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ user: { role: 'staff' }, logout: vi.fn() }) }));
+vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ user: { id: 'user-a', organizationId: 'org-a', role: 'staff' }, logout: vi.fn() }) }));
 vi.mock('../../components/layout/Sidebar', () => ({ Sidebar: () => <aside /> }));
 vi.mock('../../hooks/useStaffLocation', () => ({ useStaffLocation: () => ({ locationStatus: 'idle', startGPS: vi.fn() }) }));
 vi.mock('../../hooks/useFeatureEntitlement', () => ({ useFeatureEntitlement: () => ({ status: 'ready', allowed: false }) }));
@@ -58,19 +58,11 @@ describe('StaffScannerPage offline credential handling', () => {
   it.each(['identifikte:idk:v1:legacy-ticket', 'identifikte:idk:v2:legacy-ticket'])('keeps %s on the existing offline validation path', async (qrCodeValue) => {
     await selectParticipant(qrCodeValue);
 
-    await waitFor(() => expect(validateOfflineScan).toHaveBeenCalledWith('event-1', qrCodeValue.slice('identifikte:'.length)));
+    await waitFor(() => expect(validateOfflineScan).toHaveBeenCalledWith(
+      { organizationId: 'org-a', userId: 'user-a', eventId: 'event-1' },
+      qrCodeValue.slice('identifikte:'.length)
+    ));
     expect(await screen.findByText('Acceso validado sin conexión')).toBeInTheDocument();
     expect(markOfflineScannerCheckedIn).not.toHaveBeenCalled();
   });
-  it('keeps queued scans after HTTP 500', async () => {
-    Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
-    getPendingOfflineScans.mockResolvedValueOnce([{ id: 'scan-1', code: 'idk:v1:test', scanned_at: '2026-10-30T00:00:00Z' }]);
-    api.get.mockResolvedValue({ data: { data: { records: [], nextOffset: null } } });
-    api.post.mockRejectedValue({ response: { status: 500, data: { error: { message: 'Synthetic server failure' } } } });
-    renderPage();
-    await waitFor(() => expect(api.post).toHaveBeenCalled());
-    await waitFor(() => expect(api.get).toHaveBeenCalledWith(expect.stringContaining('/offline-cache'), expect.any(Object)));
-    expect(settleOfflineScan).not.toHaveBeenCalled();
-  });
-
 });

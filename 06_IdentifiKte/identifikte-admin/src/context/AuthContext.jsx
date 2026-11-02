@@ -1,11 +1,21 @@
 import { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import api, { beginLogout, completeLogin, refreshAuthSession } from '../services/api';
 import { clearAccessToken, setAccessToken } from '../services/authTokenStore';
-import { clearNativeRefreshToken, setNativeRefreshToken } from '../services/nativeAuthSession';
+import { clearNativeRefreshToken, getNativeOfflineIdentity, setNativeOfflineIdentity, setNativeRefreshToken } from '../services/nativeAuthSession';
 import { revokePushDevice, clearPushUser } from '../services/pushNotifications';
-import { clearLocationQueuesForUser } from '../utils/locationQueue';
+import { isolateOfflineScannerOwner } from '../services/offlineScannerStore';
 
 const AuthContext = createContext(null);
+
+const persistNativeSession = async (refreshToken, user) => {
+  try {
+    await setNativeRefreshToken(refreshToken);
+    await setNativeOfflineIdentity(user);
+  } catch (error) {
+    await clearNativeRefreshToken().catch(() => {});
+    throw error;
+  }
+};
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
@@ -31,11 +41,13 @@ export function AuthProvider({ children }) {
         if (session.accessToken) {
           setAccessToken(session.accessToken);
         }
-      } catch {
-        if (!cancelled) {
-          clearAccessToken();
-          setUser(null);
-        }
+      } catch (error) {
+        if (cancelled) return;
+        clearAccessToken();
+        const offlineIdentity = !error?.authFailure && !error?.response
+          ? await getNativeOfflineIdentity().catch(() => null)
+          : null;
+        setUser(offlineIdentity ? { ...offlineIdentity, offlineSession: true } : null);
       } finally {
         setLoading(false);
       }
@@ -50,13 +62,14 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     const handleInvalidSession = () => {
+      if (user?.organizationId && user?.id) void isolateOfflineScannerOwner({ organizationId: user.organizationId, userId: user.id }).catch(() => {});
       clearAccessToken();
       setUser(null);
       setLoading(false);
     };
     window.addEventListener('identifikte:auth-invalid', handleInvalidSession);
     return () => window.removeEventListener('identifikte:auth-invalid', handleInvalidSession);
-  }, []);
+  }, [user?.organizationId, user?.id]);
 
   const reloadUser = useCallback(async () => {
     if (logoutInProgressRef.current) return null;
@@ -95,7 +108,7 @@ export function AuthProvider({ children }) {
     const accessToken = data.data.accessToken || data.data.tokens?.accessToken;
     if (!accessToken) throw new Error('Login did not establish an authenticated session.');
 
-    await setNativeRefreshToken(data.data.tokens?.refreshToken);
+    await persistNativeSession(data.data.tokens?.refreshToken, nextUser);
     completeLogin();
     logoutInProgressRef.current = false;
     logoutPromiseRef.current = null;
@@ -116,7 +129,7 @@ export function AuthProvider({ children }) {
     const accessToken = data.data.accessToken || data.data.tokens?.accessToken;
     if (!accessToken) throw new Error('MFA verification did not establish an authenticated session.');
 
-    await setNativeRefreshToken(data.data.tokens?.refreshToken);
+    await persistNativeSession(data.data.tokens?.refreshToken, nextUser);
     completeLogin();
     logoutInProgressRef.current = false;
     logoutPromiseRef.current = null;
@@ -132,7 +145,9 @@ export function AuthProvider({ children }) {
     if (logoutPromiseRef.current) return logoutPromiseRef.current;
 
     logoutInProgressRef.current = true;
-    await clearLocationQueuesForUser({ organizationId: user?.organizationId, userId: user?.id }).catch(() => {});
+    if (user?.organizationId && user?.id) {
+      await isolateOfflineScannerOwner({ organizationId: user.organizationId, userId: user.id }).catch(() => {});
+    }
     await revokePushDevice().catch(() => {});
     beginLogout();
     setUser(null);
@@ -182,6 +197,9 @@ export function AuthProvider({ children }) {
       channel = new BroadcastChannel('identifikte_session');
       channel.onmessage = (event) => {
         if (event.data.type === 'LOGOUT') {
+          if (user?.organizationId && user?.id) {
+            void isolateOfflineScannerOwner({ organizationId: user.organizationId, userId: user.id }).catch(() => {});
+          }
           logoutInProgressRef.current = true;
           beginLogout();
           clearAccessToken();
@@ -196,7 +214,7 @@ export function AuthProvider({ children }) {
       // Ignore
     }
     return () => channel?.close();
-  }, []);
+  }, [user?.organizationId, user?.id]);
 
   const contextValue = useMemo(
     () => ({ user, login, verifyMfa, logout, loading, reloadUser }),

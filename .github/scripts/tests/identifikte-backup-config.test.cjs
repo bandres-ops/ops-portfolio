@@ -29,7 +29,7 @@ test('explicit manual false enables backup and ephemeral restore only', () => {
   assert.equal(validate('backup', { ...env(), VALIDATION_ONLY: 'false' }).performOperation, true);
   assert.equal(validate('restore', { ...env(), VALIDATION_ONLY: 'false' }).performOperation, true);
 });
-test('restore cannot run on a schedule', () => assert.throws(() => validate('restore', { ...env(), GITHUB_EVENT_NAME: 'schedule' }), /not authorized/));
+test('scheduled restore enables only the guarded ephemeral drill', () => assert.equal(validate('restore', { ...env(), GITHUB_EVENT_NAME: 'schedule', VALIDATION_ONLY: '' }).performOperation, true));
 for (const url of ['', 'not-a-url', 'https://db.example', 'postgresql://user:secret@db.example/data', 'postgresql://user:secret@localhost/data?sslmode=require']) test(`reject invalid source URL ${url}`, () => assert.throws(() => validate('backup', { ...env(), BACKUP_DATABASE_URL: url }), /BACKUP_DATABASE_URL/));
 for (const url of ['postgresql://testuser:synthetic@remote.example:5432/identifikte_ephemeral_restore_ci_test', 'postgresql://testuser:synthetic@127.0.0.1:5432/production', 'postgresql://root:synthetic@127.0.0.1:5432/identifikte_ephemeral_restore_ci_test']) test('existing guard rejects an unsafe restore target', () => assert.throws(() => validate('restore', { ...env(), RESTORE_DATABASE_URL: url }), /Refusing restore/));
 for (const key of ['other-project.dump', '../identifikte-backup-2026-10-30T02-00-00Z.dump', 'folder/identifikte-backup-2026-10-30T02-00-00Z.dump', 'identifikte-backup-invalid.dump', '$(touch injected).dump']) test(`reject foreign or malformed backup key ${key}`, () => assert.throws(() => validate('restore', { ...env(), REQUESTED_BACKUP_KEY: key }), /backup_key/));
@@ -46,9 +46,9 @@ test('workflow discovery, dispatch guards, scoped secrets and no-overwrite comma
     for (const step of content.split(/\n      - /).filter((part) => /(?:pg_dump|aws s3|postgres-restore-test\.js|postgres-backup-verify\.js)/.test(part))) assert.match(step, /if: steps.config.outputs.perform_operation == 'true'/);
   }
   const backup = fs.readFileSync(path.join(root, '.github/workflows/postgres-backup-r2.yml'), 'utf8');
-  assert.match(backup, /cron: '0 2 \* \* \*'/); assert.equal((backup.match(/--if-none-match '\*'/g) || []).length, 2);
+  assert.match(backup, /cron: '17 \\*\\/6 \\* \\* \\*'/); assert.equal((backup.match(/--if-none-match '\\*'/g) || []).length, 2);
   const restore = fs.readFileSync(path.join(root, '.github/workflows/postgres-restore-test.yml'), 'utf8');
-  assert.match(restore, /--prefix 'identifikte-backup-'/); assert.doesNotMatch(restore, /put-object|delete-object|pg_dump|schedule:/);
+  assert.match(restore, /--prefix 'identifikte-backup-'/); assert.doesNotMatch(restore, /put-object|delete-object|pg_dump/); assert.match(restore, /cron: '43 6 1 \\* \\*'/);
 });
 test('manual validation CLI writes only its local outputs and never prints secret values', () => {
   const { spawnSync } = require('node:child_process');

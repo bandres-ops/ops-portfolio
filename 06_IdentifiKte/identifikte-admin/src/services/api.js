@@ -5,6 +5,7 @@ import {
   clearNativeRefreshToken,
   getNativeRefreshToken,
   isNativeMobileApp,
+  setNativeOfflineIdentity,
   setNativeRefreshToken,
 } from './nativeAuthSession';
 
@@ -109,6 +110,7 @@ const performRefresh = async () => {
   if (session.refreshToken && isNativeMobileApp()) {
     try {
       await setNativeRefreshToken(session.refreshToken);
+      await setNativeOfflineIdentity(session.user);
     } catch {
       invalidateSession();
       await clearNativeRefreshToken().catch(() => {});

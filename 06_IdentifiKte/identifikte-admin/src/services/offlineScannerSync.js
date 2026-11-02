@@ -24,8 +24,15 @@ export function classifyOfflineScanResponse(response) {
   return null;
 }
 
-async function processPendingScans(eventId) {
-  const scans = await getPendingOfflineScans(eventId);
+const scopeKey = (scope) => JSON.stringify({
+  organizationId: scope?.organizationId,
+  userId: scope?.userId,
+  eventId: scope?.eventId,
+});
+
+async function processPendingScans(scope) {
+  const eventId = scope?.eventId;
+  const scans = await getPendingOfflineScans(scope);
   for (const scan of scans) {
     let response;
     try {
@@ -42,13 +49,15 @@ async function processPendingScans(eventId) {
     // The next existing startup/online sync can safely retry the same operation.
     if (!resolution) break;
     // Storage failures must propagate, never be mistaken for HTTP rejections.
-    await settleOfflineScan(scan.id, resolution.status, resolution.message);
+    await settleOfflineScan(scope, scan.id, resolution.status, resolution.message);
   }
 }
 
-export function syncPendingOfflineScans(eventId) {
-  if (inFlight.has(eventId)) return inFlight.get(eventId);
-  const task = processPendingScans(eventId).finally(() => inFlight.delete(eventId));
-  inFlight.set(eventId, task);
+export function syncPendingOfflineScans(scope) {
+  const key = scopeKey(scope);
+  if (inFlight.has(key)) return inFlight.get(key);
+  const task = processPendingScans(scope).finally(() => inFlight.delete(key));
+  inFlight.set(key, task);
   return task;
 }
+

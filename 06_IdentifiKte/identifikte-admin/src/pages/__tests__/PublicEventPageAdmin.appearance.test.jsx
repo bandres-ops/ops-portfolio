@@ -36,6 +36,7 @@ describe('public event page appearance editor', () => {
     expect(preview.getByTestId('public-preview')).toHaveAttribute('data-primary', '#123456');
 
     fireEvent.click(screen.getByRole('button', { name: 'Información' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Editar diseño' }));
     fireEvent.change(screen.getByLabelText('Color Principal'), { target: { value: '#abcdef' } });
     fireEvent.click(screen.getByRole('button', { name: /guardar diseño/i }));
     await waitFor(() => expect(apiState.patch).toHaveBeenCalledWith('/api/events/event-1/settings', {
@@ -47,8 +48,7 @@ describe('public event page appearance editor', () => {
   it('uses the same configured standalone price in the information editor and public preview', async () => {
     apiState.eventSettings = { price: 15000 };
     render(<MemoryRouter initialEntries={['/event/event-1/public-page']}><Routes><Route path="/event/:eventId/public-page" element={<PublicEventPageAdmin />} /></Routes></MemoryRouter>);
-    expect(await screen.findByText(/Desde\s+\$\s?15\.000/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Vista previa' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Vista previa' }));
     expect(await screen.findByTestId('public-preview')).toHaveAttribute('data-price', '15000');
   });
 

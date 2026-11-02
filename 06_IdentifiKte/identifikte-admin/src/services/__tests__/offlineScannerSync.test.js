@@ -34,6 +34,7 @@ vi.mock('@capacitor-community/sqlite', () => ({
   },
 }));
 let directory, store, worker;
+const scope = { organizationId: 'organization-1', userId: 'staff-1', eventId: 'event-1' };
 const success = { status: 200, data: { success: true, data: { status: 'valid', registration: { id: 'registration-1' } } } };
 const failure = (status, code = 'INTERNAL_SERVER_ERROR') => ({ response: { status, data: { success: false, error: { code, message: 'Synthetic scan response' } } } });
 async function restart() {
@@ -43,8 +44,8 @@ async function restart() {
   worker = await import('../offlineScannerSync');
 }
 async function enqueue(code = 'idk:v1:test') {
-  await store.replaceOfflineScannerCache('event-1', [{ code, registrationId: 'registration-1', fullName: 'Synthetic Participant', checkedIn: false }]);
-  return store.validateOfflineScan('event-1', code);
+  await store.replaceOfflineScannerCache(scope, [{ code, registrationId: 'registration-1', fullName: 'Synthetic Participant', checkedIn: false }]);
+  return store.validateOfflineScan(scope, code);
 }
 beforeEach(async () => {
   directory = mkdtempSync(join(tmpdir(), 'identifikte-f04-'));
@@ -56,40 +57,40 @@ describe('durable offline scan retries', () => {
   it.each([500, 502, 503, 504, 408, 425, 429, 401, 403])('retains HTTP %s across restart and resends the original idempotency key', async (status) => {
     const scan = await enqueue();
     state.post.mockRejectedValueOnce(failure(status));
-    await worker.syncPendingOfflineScans('event-1');
-    expect((await store.getOfflineScannerStatus('event-1')).pending).toBe(1);
+    await worker.syncPendingOfflineScans(scope);
+    expect((await store.getOfflineScannerStatus(scope)).pending).toBe(1);
     await restart();
-    expect(await store.getPendingOfflineScans('event-1')).toEqual([expect.objectContaining({ id: scan.id, scanned_at: scan.scannedAt })]);
+    expect(await store.getPendingOfflineScans(scope)).toEqual([expect.objectContaining({ id: scan.id, scanned_at: scan.scannedAt })]);
     state.post.mockResolvedValueOnce(success);
-    await worker.syncPendingOfflineScans('event-1');
+    await worker.syncPendingOfflineScans(scope);
     const originalRequest = state.post.mock.calls[0];
     expect(state.post.mock.calls[1]).toEqual(originalRequest);
     expect(originalRequest[1]).toMatchObject({ clientScanId: scan.id, offlineScannedAt: scan.scannedAt });
     await restart();
-    expect(await store.getPendingOfflineScans('event-1')).toEqual([]);
+    expect(await store.getPendingOfflineScans(scope)).toEqual([]);
     expect(state.db.prepare('SELECT sync_status FROM offline_scan_queue').get().sync_status).toBe('synced');
   });
   it('retains a network failure and stops the ordered pass without consuming later scans', async () => {
     await enqueue('idk:v1:first'); await enqueue('idk:v1:second');
     state.post.mockRejectedValue(new Error('network unavailable'));
-    await worker.syncPendingOfflineScans('event-1');
+    await worker.syncPendingOfflineScans(scope);
     expect(state.post).toHaveBeenCalledTimes(1);
     await restart();
-    expect(await store.getPendingOfflineScans('event-1')).toHaveLength(2);
+    expect(await store.getPendingOfflineScans(scope)).toHaveLength(2);
   });
   it.each(['invalid', 'unpaid', 'already_used', 'no_registration'])('stores the explicit terminal outcome %s across restart', async (status) => {
     await enqueue();
     state.post.mockResolvedValue({ status: 200, data: { success: true, data: { status } } });
-    await worker.syncPendingOfflineScans('event-1'); await restart();
-    expect(await store.getPendingOfflineScans('event-1')).toEqual([]);
+    await worker.syncPendingOfflineScans(scope); await restart();
+    expect(await store.getPendingOfflineScans(scope)).toEqual([]);
     expect(state.db.prepare('SELECT sync_status, sync_message FROM offline_scan_queue').get()).toMatchObject({ sync_status: 'conflict', sync_message: `Resolución del servidor: ${status}` });
-    await worker.syncPendingOfflineScans('event-1');
+    await worker.syncPendingOfflineScans(scope);
     expect(state.post).toHaveBeenCalledTimes(1);
   });
   it.each(['INVALID_QR_FORMAT', 'INVALID_QR_PAYLOAD', 'INVALID_OFFLINE_SCAN_TIME'])('settles the explicit permanent request rejection %s', async (code) => {
     await enqueue(); state.post.mockRejectedValue(failure(400, code));
-    await worker.syncPendingOfflineScans('event-1'); await restart();
-    expect(await store.getPendingOfflineScans('event-1')).toEqual([]);
+    await worker.syncPendingOfflineScans(scope); await restart();
+    expect(await store.getPendingOfflineScans(scope)).toEqual([]);
     expect(state.db.prepare('SELECT sync_status FROM offline_scan_queue').get().sync_status).toBe('conflict');
   });
   it.each([
@@ -103,34 +104,35 @@ describe('durable offline scan retries', () => {
     failure(500, 'INVALID_QR_PAYLOAD').response,
   ])('keeps ambiguous or recoverable response %# pending', async (response) => {
     const scan = await enqueue(); state.post.mockResolvedValue(response);
-    await worker.syncPendingOfflineScans('event-1'); await restart();
-    expect(await store.getPendingOfflineScans('event-1')).toEqual([expect.objectContaining({ id: scan.id })]);
+    await worker.syncPendingOfflineScans(scope); await restart();
+    expect(await store.getPendingOfflineScans(scope)).toEqual([expect.objectContaining({ id: scan.id })]);
   });
   it('replays safely after a received success cannot be persisted locally', async () => {
     const scan = await enqueue(); state.post.mockResolvedValue(success); state.failSettlement = true;
-    await expect(worker.syncPendingOfflineScans('event-1')).rejects.toThrow('Synthetic local write failure');
+    await expect(worker.syncPendingOfflineScans(scope)).rejects.toThrow('Synthetic local write failure');
     await restart(); state.failSettlement = false;
-    expect(await store.getPendingOfflineScans('event-1')).toHaveLength(1);
+    expect(await store.getPendingOfflineScans(scope)).toHaveLength(1);
     state.post.mockResolvedValue({ ...success, data: { success: true, data: { ...success.data.data, idempotent: true } } });
-    await worker.syncPendingOfflineScans('event-1');
+    await worker.syncPendingOfflineScans(scope);
     expect(state.post.mock.calls.map(([, body]) => body.clientScanId)).toEqual([scan.id, scan.id]);
-    expect(await store.getPendingOfflineScans('event-1')).toHaveLength(0);
+    expect(await store.getPendingOfflineScans(scope)).toHaveLength(0);
   });
   it('shares simultaneous syncs and does not recreate an accepted local scan', async () => {
     await enqueue();
     let resolve;
     state.post.mockImplementation(() => new Promise((done) => { resolve = done; }));
-    const first = worker.syncPendingOfflineScans('event-1');
-    const second = worker.syncPendingOfflineScans('event-1');
+    const first = worker.syncPendingOfflineScans(scope);
+    const second = worker.syncPendingOfflineScans(scope);
     expect(second).toBe(first);
     await vi.waitFor(() => expect(state.post).toHaveBeenCalledTimes(1));
     resolve(success); await first;
-    expect((await store.validateOfflineScan('event-1', 'idk:v1:test')).status).toBe('already_used');
+    expect((await store.validateOfflineScan(scope, 'idk:v1:test')).status).toBe('already_used');
     expect(state.db.prepare('SELECT COUNT(*) AS count FROM offline_scan_queue').get().count).toBe(1);
   });
   it('rejects unsupported local terminal states', async () => {
     const scan = await enqueue();
-    await expect(store.settleOfflineScan(scan.id, 'failed')).rejects.toThrow('Resolución');
-    expect(await store.getPendingOfflineScans('event-1')).toHaveLength(1);
+    await expect(store.settleOfflineScan(scope, scan.id, 'failed')).rejects.toThrow('Resolución');
+    expect(await store.getPendingOfflineScans(scope)).toHaveLength(1);
   });
 });
+

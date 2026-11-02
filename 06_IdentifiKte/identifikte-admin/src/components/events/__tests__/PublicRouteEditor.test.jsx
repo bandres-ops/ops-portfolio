@@ -18,30 +18,26 @@ vi.mock('../../ui/MapSearch', () => ({
 }));
 
 describe('PublicRouteEditor', () => {
-  it('loads a previously saved route and keeps its waypoint order for recalculation', () => {
+  it('uses the unified point list and keeps route-stop order for recalculation', () => {
     const onCalculate = vi.fn().mockResolvedValue({ distanceMeters: 1200, durationSeconds: 600 });
-    render(<PublicRouteEditor route={{
-      origin: 'Salida', destination: 'Llegada', waypoints: [
-        { name: 'Salida', lat: -34.7, lng: -58.5 },
-        { name: 'Parada existente', lat: -34.65, lng: -58.45 },
-        { name: 'Llegada', lat: -34.6, lng: -58.4 },
-      ],
-    }} onCalculate={onCalculate} />);
+    render(<PublicRouteEditor route={null} points={[
+      { id: 'start', name: 'Salida', address: 'Plaza A', type: 'departure', lat: -34.7, lng: -58.5, visible: true },
+      { id: 'stop', name: 'Parada existente', address: 'Plaza B', type: 'route_stop', lat: -34.65, lng: -58.45, visible: true },
+      { id: 'info', name: 'Punto informativo', address: 'Plaza C', type: 'information', lat: -34.63, lng: -58.43, visible: true },
+      { id: 'end', name: 'Llegada', address: 'Plaza D', type: 'arrival', lat: -34.6, lng: -58.4, visible: true },
+    ]} onCalculate={onCalculate} />);
 
-    expect(screen.getByText(/SALIDA · Salida/)).toBeTruthy();
-    expect(screen.getByText('Parada existente')).toBeTruthy();
+    expect(screen.getByText(/lista de arriba elegí el tipo/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Calcular recorrido' }));
     expect(onCalculate).toHaveBeenCalledWith(expect.objectContaining({
-      origin: 'Salida', destination: 'Llegada', waypoints: [expect.objectContaining({ name: 'Parada existente', address: 'Parada existente', lat: -34.65, lng: -58.45 })],
+      origin: 'Plaza A', destination: 'Plaza D', waypoints: [expect.objectContaining({ name: 'Parada existente', address: 'Plaza B', lat: -34.65, lng: -58.45 })],
     }));
   });
 
-  it('requires locations chosen from search and supports adding and removing stops', () => {
-    render(<PublicRouteEditor route={null} onCalculate={vi.fn()} />);
+  it('requires one departure and one arrival from the unified point list', () => {
+    render(<PublicRouteEditor route={null} points={[]} onCalculate={vi.fn()} />);
     expect(screen.getByRole('button', { name: 'Calcular recorrido' }).disabled).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Agregar parada' }));
-    expect(screen.getByText('Parada 1')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Quitar parada 1' }));
-    expect(screen.getByText('No agregaste paradas intermedias.')).toBeTruthy();
+    expect(screen.getByText(/Agregá y completá un punto de tipo Salida/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Agregar parada' })).not.toBeInTheDocument();
   });
 });

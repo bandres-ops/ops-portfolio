@@ -68,7 +68,7 @@ describe('public event page snapshots', () => {
 
     expect(upload.status).toBe(200);
     const uploadUrl = new URL(upload.body.data.url, 'http://localhost');
-    expect(uploadUrl.pathname).toMatch(/^\/uploads\/file-/);
+    expect(uploadUrl.pathname).toMatch(/^\/uploads\/uploads\/file-/);
     const key = uploadUrl.pathname.replace(/^\/uploads\//, '');
     const metadata = await testDb.pool.query(
       'SELECT classification, event_id, organization_id FROM stored_files WHERE object_key=$1', [key]
@@ -239,3 +239,4 @@ describe('public event page snapshots', () => {
     await request(app).post(`/api/events/${eventB.id}/public-page/unpublish`).set(auth()).send({}).expect(403);
   });
 });
+

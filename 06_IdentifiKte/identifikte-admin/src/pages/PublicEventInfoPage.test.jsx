@@ -18,6 +18,6 @@ describe('PublicEventInfoContent vertical spacing', () => {
     const { container } = render(<PublicEventInfoContent page={{ ...minimalPage({ coverImage: 'https://images.example.test/cover.jpg' }), schedule: [{ label: 'Apertura', time: '09:00' }] }} embedded />);
     expect(container.querySelector('[style*="background-image"]')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Horarios importantes' })).toBeInTheDocument();
-    expect(container.querySelector('.max-w-3xl.space-y-5')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Horarios importantes' }).closest('section')).toHaveClass('pt-6');
   });
 });

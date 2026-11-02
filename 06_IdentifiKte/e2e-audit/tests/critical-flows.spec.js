@@ -159,7 +159,8 @@ test.describe.serial('IdentifiKTe critical E2E flows', () => {
         external_reference: registration.id,
       },
     });
-    expect([200, 202]).toContain(webhook.status());
+    const webhookBody = await webhook.json().catch(() => ({}));
+    expect([200, 202], `webhook failed with HTTP ${webhook.status()}: ${JSON.stringify(webhookBody)}`).toContain(webhook.status());
 
     const statusResponse = await api.get(`/api/public/registrations/${registration.id}/status`, {
       params: { email: registration.email },
@@ -234,3 +235,4 @@ test.describe.serial('IdentifiKTe critical E2E flows', () => {
     expect([403, 404]).toContain(scanResponse.status());
   });
 });
+

@@ -27,6 +27,8 @@ const configureTestEnvironment = () => {
   process.env.PORT = process.env.PORT || '3000';
   process.env.JWT_SECRET = 'e2e-jwt-secret-only';
   process.env.JWT_REFRESH_SECRET = 'e2e-refresh-secret-only';
+  process.env.PERSISTED_CREDENTIALS_ENCRYPTION_KEY = Buffer.alloc(32, 42).toString('base64');
+  process.env.PERSISTED_CREDENTIALS_KEY_VERSION = 'v1';
   process.env.FRONTEND_URL = process.env.TEST_FRONTEND_URL || 'http://127.0.0.1:5175';
   process.env.PUBLIC_API_URL = process.env.E2E_API_URL || 'http://127.0.0.1:3000';
   process.env.MERCADOPAGO_ACCESS_TOKEN = 'e2e-mock-token-only';
@@ -55,3 +57,4 @@ const configureTestEnvironment = () => {
 };
 
 module.exports = { configureTestEnvironment };
+

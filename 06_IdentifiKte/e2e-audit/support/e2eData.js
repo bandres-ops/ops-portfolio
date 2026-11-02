@@ -16,7 +16,7 @@ const loadApiTestInfrastructure = () => {
   ({ prepareDatabase, resetDatabase } = require(path.join(apiRoot, 'tests/integration/helpers')));
 };
 
-const createOrganization = async (id, name) => {
+const createOrganization = async (id, name, mercadoPagoUserId) => {
   await db.query(
     `INSERT INTO organizations (id, name, active_plan_id)
      VALUES ($1, $2, (SELECT id FROM plans WHERE plan_code = 'pro' OR name = 'Pro' LIMIT 1))
@@ -25,12 +25,12 @@ const createOrganization = async (id, name) => {
   );
   await db.withTenantTransaction(id, (client) => client.query(
     `INSERT INTO billing_details (organization_id, mp_access_token, mp_user_id, mp_expires_at)
-     VALUES ($1, 'e2e-mock-token-only', 'e2e-seller', NOW() + INTERVAL '180 days')
+     VALUES ($1, 'e2e-mock-token-only', $2, NOW() + INTERVAL '180 days')
      ON CONFLICT (organization_id) DO UPDATE SET
        mp_access_token = EXCLUDED.mp_access_token,
        mp_user_id = EXCLUDED.mp_user_id,
        mp_expires_at = EXCLUDED.mp_expires_at`,
-    [id]
+    [id, mercadoPagoUserId]
   ));
 };
 
@@ -89,8 +89,8 @@ const bootstrap = async () => {
   const eventB = crypto.randomUUID();
   const suffix = crypto.randomUUID().slice(0, 8);
 
-  await createOrganization(organizationA, `E2E Organization A ${suffix}`);
-  await createOrganization(organizationB, `E2E Organization B ${suffix}`);
+  await createOrganization(organizationA, `E2E Organization A ${suffix}`, 'e2e-seller');
+  await createOrganization(organizationB, `E2E Organization B ${suffix}`, 'e2e-seller-b');
   await db.query(
     `INSERT INTO organizations (id, name, active_plan_id)
      VALUES ($1, $2, (SELECT id FROM plans WHERE plan_code = 'standard' LIMIT 1))`,
@@ -134,3 +134,4 @@ const cleanup = async (fixture) => {
 };
 
 module.exports = { bootstrap, addStaffToEvent, cleanup };
+

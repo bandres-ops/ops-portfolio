@@ -1,7 +1,8 @@
 const env = require('./env');
 
-// These are technical defaults for candidate analysis, not legal retention advice.
-// Real actions are intentionally not implemented in this phase.
+// GPS/files/PII/exports remain review-only until their policies are approved.
+// Scan and audit minimums mirror docs/legal/retencion_datos.md and cannot be
+// shortened through environment configuration.
 const retentionConfig = Object.freeze({
   enabled: env.RETENTION_ENABLED,
   dryRun: env.RETENTION_DRY_RUN,

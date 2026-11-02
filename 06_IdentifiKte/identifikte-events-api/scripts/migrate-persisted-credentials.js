@@ -6,7 +6,7 @@ const apply = process.argv.includes('--apply');
 
 const main = async () => {
   const stats = await db.withGlobalTransaction(
-    { actor: 'persisted-credential-migration', reason: apply ? 'apply' : 'dry-run' },
+    { actor: { type: 'worker', name: 'persisted-credential-migration' }, reason: apply ? 'apply' : 'dry-run' },
     (client) => migratePersistedCredentials(client, { apply })
   );
   console.log(JSON.stringify({ mode: apply ? 'apply' : 'dry-run', ...stats }));

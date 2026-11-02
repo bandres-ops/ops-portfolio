@@ -21,6 +21,12 @@ describe('persisted credential migration transformations', () => {
     expect(source.credentials).toEqual({ user: 'mailer', pass: 'secret' });
   });
 
+  it('leaves current global email credentials unchanged on repeated runs', () => {
+    const current = encrypt(JSON.stringify({ user: 'mailer', pass: 'secret' }));
+    const source = { enabled: true, credentials: { encrypted: current } };
+    expect(migrateSystemSetting('global_email', source))
+      .toEqual({ value: source, changed: false });
+  });
   it('migrates only known encrypted fields in queued email payloads', () => {
     process.env.PERSISTED_CREDENTIALS_KEY_VERSION = 'migration-v2';
     process.env.PERSISTED_CREDENTIALS_PREVIOUS_KEYS = JSON.stringify({ 'migration-v1': Buffer.alloc(32, 21).toString('base64') });

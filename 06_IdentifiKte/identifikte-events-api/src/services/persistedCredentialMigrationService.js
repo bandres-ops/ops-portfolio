@@ -27,6 +27,9 @@ const migrateSystemSetting = (key, rawValue) => {
       value.credentials = { encrypted: reencrypt(value.credentials.encrypted) };
       return { value, changed: true };
     }
+    if (typeof value.credentials.encrypted === 'string') {
+      return { value, changed: false };
+    }
     // Very old installations stored this object in plaintext. The migration
     // encrypts it as one authenticated payload without ever logging it.
     if (typeof value.credentials === 'object' && Object.keys(value.credentials).length > 0) {

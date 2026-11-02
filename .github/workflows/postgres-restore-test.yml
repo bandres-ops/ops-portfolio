@@ -55,6 +55,8 @@ jobs:
       RESTORE_DATABASE_URL: postgresql://testuser:restore_test_only@127.0.0.1:5432/identifikte_ephemeral_restore_ci_test
       RESTORE_TARGET_ENV: test
       RESTORE_CONFIRMATION: RESTORE_TO_TEMPORARY_DB
+      PG_RESTORE_PATH: /usr/lib/postgresql/18/bin/pg_restore
+      PSQL_PATH: /usr/lib/postgresql/18/bin/psql
     steps:
       - uses: actions/checkout@v4
         with:
@@ -86,7 +88,8 @@ jobs:
             | sudo tee /etc/apt/sources.list.d/pgdg.sources >/dev/null
           sudo apt-get update
           sudo apt-get install -y postgresql-client-18
-          pg_restore --version
+          /usr/lib/postgresql/18/bin/pg_restore --version
+          /usr/lib/postgresql/18/bin/psql --version
           aws --version
       - name: Download selected or latest Identifikte backup and checksum
         if: steps.config.outputs.perform_operation == 'true'

@@ -100,6 +100,30 @@ const loginIdentityRateLimiter = createIdentityLimiter({
   identityExtractor: (req) => req.body?.email
 });
 
+const mfaChallengeRateLimiter = createIdentityLimiter({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  message: 'Demasiados intentos de verificación MFA. Intentá nuevamente más tarde.',
+  prefix: 'rl:mfa:challenge:',
+  identityExtractor: (req) => req.body?.challengeToken,
+});
+
+const mfaRecoveryRateLimiter = createIdentityLimiter({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  message: 'Demasiados intentos de recuperación MFA. Intentá nuevamente más tarde.',
+  prefix: 'rl:mfa:recovery:',
+  identityExtractor: (req) => req.body?.challengeToken,
+});
+
+const mfaAuthenticatedRateLimiter = createLimiter({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  message: 'Demasiadas operaciones MFA. Intentá nuevamente más tarde.',
+  prefix: 'rl:mfa:account:',
+  keyGenerator: (req) => `user:${req.user?.id || requestIpKey(req)}`,
+});
+
 const passwordResetRequestRateLimiter = createLimiter({
   windowMs: 15 * 60 * 1000,
   limit: 3,
@@ -304,6 +328,9 @@ module.exports = {
   apiRateLimiter,
   loginRateLimiter,
   loginIdentityRateLimiter,
+  mfaChallengeRateLimiter,
+  mfaRecoveryRateLimiter,
+  mfaAuthenticatedRateLimiter,
   passwordResetRequestRateLimiter,
   passwordResetReqIdentityRateLimiter,
   passwordResetConfirmRateLimiter,

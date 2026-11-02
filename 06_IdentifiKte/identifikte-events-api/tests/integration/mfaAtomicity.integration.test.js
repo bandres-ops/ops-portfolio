@@ -93,6 +93,8 @@ describe('MFA confirmation and disable atomicity', () => {
     expect(decryptData(stored.user.mfa_secret)).toBe(configured.secret);
     expect(stored.user.mfa_secret).not.toBe(configured.secret);
     expect(stored.codes).toHaveLength(10);
+    expect(configured.recoveryCodes.every((code) => /^[A-Za-z0-9_-]{22}$/.test(code))).toBe(true);
+    expect(new Set(configured.recoveryCodes).size).toBe(10);
     expect(stored.codes.map((code) => code.code_hash).sort()).toEqual(configured.recoveryCodes.map(sha256).sort());
     expect(stored.codes.every((code) => !code.used)).toBe(true);
   });

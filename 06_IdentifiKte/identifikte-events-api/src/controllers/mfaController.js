@@ -80,7 +80,7 @@ const enableMfa = async (req, res, next) => {
     const encryptedSecret = encryptData(payload.tempSecret);
 
     // Generate 10 recovery codes
-    const plainCodes = Array.from({ length: 10 }, () => crypto.randomBytes(4).toString('hex'));
+    const plainCodes = Array.from({ length: 10 }, () => crypto.randomBytes(16).toString('base64url'));
     const hashedCodes = plainCodes.map(c => crypto.createHash('sha256').update(c).digest('hex'));
 
     await db.withTransaction(async (client) => {

@@ -10,7 +10,7 @@
   "scripts": {
     "start": "node src/index.js",
     "dev": "nodemon src/index.js",
-    "lint": "eslint src scripts/build.js scripts/migrate.js scripts/migrate-persisted-credentials.js scripts/migrationCatalog.js scripts/migrationState.js scripts/migrationChecksum.js scripts/testDatabaseSafety.js scripts/testFreshMigrationChain.js scripts/validate-migrations.js scripts/validate-staging-config.js scripts/staging-reset.js scripts/external-integration-smoke.js",
+    "lint": "eslint src scripts/build.js scripts/migrate.js scripts/migrate-persisted-credentials.js scripts/migrate-mfa-secrets.js scripts/migrationCatalog.js scripts/migrationState.js scripts/migrationChecksum.js scripts/testDatabaseSafety.js scripts/testFreshMigrationChain.js scripts/validate-migrations.js scripts/validate-staging-config.js scripts/staging-reset.js scripts/external-integration-smoke.js",
     "test": "NODE_ENV=test vitest run",
     "test:integration": "NODE_ENV=test vitest run tests/integration --no-file-parallelism --maxWorkers=1",
     "test:integration:release": "node scripts/testReleaseIntegration.js",
@@ -28,6 +28,8 @@
     "db:migrate:validate": "node scripts/validate-migrations.js",
     "credentials:migrate:dry-run": "node scripts/migrate-persisted-credentials.js",
     "credentials:migrate": "node scripts/migrate-persisted-credentials.js --apply",
+    "mfa:migrate:dry-run": "node scripts/migrate-mfa-secrets.js",
+    "mfa:migrate": "node scripts/migrate-mfa-secrets.js --apply",
     "test:db:migrate:fresh": "node scripts/testFreshMigrationChain.js",
     "test:migration:0128-history": "node scripts/testMigration0128History.js",
     "db:backup:verify": "node scripts/postgres-backup-verify.js",

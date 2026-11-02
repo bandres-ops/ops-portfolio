@@ -20,6 +20,9 @@ const { validateRequest } = require('../middleware/validateRequest');
 const {
   loginRateLimiter,
   loginIdentityRateLimiter,
+  mfaChallengeRateLimiter,
+  mfaRecoveryRateLimiter,
+  mfaAuthenticatedRateLimiter,
   passwordResetRequestRateLimiter,
   passwordResetReqIdentityRateLimiter,
   passwordResetConfirmRateLimiter,
@@ -47,13 +50,13 @@ const {
 } = require('../controllers/mfaController');
 
 // MFA verification endpoints during login (protected by rate limiters)
-router.post('/mfa/verify-login', loginRateLimiter, loginIdentityRateLimiter, verifyMfaLogin);
-router.post('/mfa/verify-recovery', loginRateLimiter, loginIdentityRateLimiter, verifyMfaRecovery);
+router.post('/mfa/verify-login', loginRateLimiter, mfaChallengeRateLimiter, verifyMfaLogin);
+router.post('/mfa/verify-recovery', loginRateLimiter, mfaRecoveryRateLimiter, verifyMfaRecovery);
 
 // Authenticated user MFA endpoints
-router.post('/mfa/setup', requireAuth, setupMfa);
-router.post('/mfa/enable', requireAuth, enableMfa);
-router.post('/mfa/disable', requireAuth, disableMfa);
+router.post('/mfa/setup', requireAuth, mfaAuthenticatedRateLimiter, setupMfa);
+router.post('/mfa/enable', requireAuth, mfaAuthenticatedRateLimiter, enableMfa);
+router.post('/mfa/disable', requireAuth, mfaAuthenticatedRateLimiter, disableMfa);
 
 // Email Verification
 router.post('/email/verify', loginRateLimiter, auditAction({ action: 'verify_email', entity: 'user' }), verifyEmail);

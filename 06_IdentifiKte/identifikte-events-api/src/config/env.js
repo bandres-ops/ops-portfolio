@@ -195,6 +195,9 @@ const envSchema = z.object({
     z.number().int().min(1).optional()
   ),
   MFA_ENCRYPTION_KEY: z.string().trim().min(32).optional(),
+  MFA_ENCRYPTION_KEY_VERSION: z.string().trim().regex(/^[A-Za-z0-9._-]{1,32}$/).default('v1'),
+  MFA_ENCRYPTION_PREVIOUS_KEYS: z.string().trim().optional(),
+  MFA_ENCRYPTION_LEGACY_KEY: z.string().min(32).optional(),
   PERSISTED_CREDENTIALS_ENCRYPTION_KEY: encryptionKey('PERSISTED_CREDENTIALS_ENCRYPTION_KEY'),
   PERSISTED_CREDENTIALS_KEY_VERSION: z.string().trim().regex(/^[A-Za-z0-9._-]{1,32}$/).default('v1'),
   PERSISTED_CREDENTIALS_PREVIOUS_KEYS: z.string().trim().optional(),
@@ -469,6 +472,9 @@ module.exports = {
   STORAGE_SECRET_KEY: parsedEnv.STORAGE_SECRET_KEY || null,
   TRUST_PROXY_HOPS: parsedEnv.TRUST_PROXY_HOPS || 1, // Default to 1 for standard single proxy
   MFA_ENCRYPTION_KEY: parsedEnv.MFA_ENCRYPTION_KEY || null,
+  MFA_ENCRYPTION_KEY_VERSION: parsedEnv.MFA_ENCRYPTION_KEY_VERSION,
+  MFA_ENCRYPTION_PREVIOUS_KEYS: parsedEnv.MFA_ENCRYPTION_PREVIOUS_KEYS || null,
+  MFA_ENCRYPTION_LEGACY_KEY: parsedEnv.MFA_ENCRYPTION_LEGACY_KEY || null,
   PERSISTED_CREDENTIALS_ENCRYPTION_KEY: parsedEnv.PERSISTED_CREDENTIALS_ENCRYPTION_KEY || null,
   PERSISTED_CREDENTIALS_KEY_VERSION: parsedEnv.PERSISTED_CREDENTIALS_KEY_VERSION,
   PERSISTED_CREDENTIALS_PREVIOUS_KEYS: parsedEnv.PERSISTED_CREDENTIALS_PREVIOUS_KEYS || null,

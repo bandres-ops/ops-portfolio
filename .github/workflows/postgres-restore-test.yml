@@ -86,7 +86,6 @@ jobs:
             | sudo tee /etc/apt/sources.list.d/pgdg.sources >/dev/null
           sudo apt-get update
           sudo apt-get install -y postgresql-client-18
-          pg_dump --version
           pg_restore --version
           aws --version
       - name: Download selected or latest Identifikte backup and checksum

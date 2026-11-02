@@ -31,7 +31,7 @@ jobs:
     environment: identifikte-restore-test
     services:
       postgres:
-        image: postgres:16
+        image: postgres:18
         env:
           POSTGRES_USER: testuser
           POSTGRES_PASSWORD: restore_test_only
@@ -70,7 +70,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y postgresql-client-16
+          sudo apt-get install -y postgresql-client-18
           aws --version
       - name: Download selected or latest Identifikte backup and checksum
         if: steps.config.outputs.perform_operation == 'true'

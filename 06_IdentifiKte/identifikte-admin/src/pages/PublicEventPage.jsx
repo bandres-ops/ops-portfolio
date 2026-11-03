@@ -654,7 +654,6 @@ export default function PublicEventPage() {
 
         {!isPaymentResultScreen && publicPage && <div className="mb-10 space-y-4">
           <PublicEventInfoContent embedded showContacts={false} branding={{ ...resolvedBranding, logo: getFullLogoUrl(resolvedBranding.logo) }} page={{ ...publicPage, event: { ...publicPage.event, coverImage: publicPage.event.coverImage || settings?.coverImage || settings?.coverUrl || coverUrl, logoUrl: getFullLogoUrl(settings?.logo_url || resolvedBranding.logo), ticketTypes: event.ticketTypes || [] } }} />
-          {!isRegistrationClosed && !isSoldOut && <div className="flex justify-center"><a href="#registro" className="inline-flex items-center gap-2 rounded-xl bg-[var(--brand-primary)] px-6 py-3 font-bold text-[var(--brand-on-primary)] shadow-lg hover:bg-[var(--brand-primary-hover)]">{event.registrationMode === 'quick' ? 'Comprar entrada' : 'Inscribirme'}<ArrowRight size={17} /></a></div>}
         </div>}
 
         <div id="registro" className="w-full">

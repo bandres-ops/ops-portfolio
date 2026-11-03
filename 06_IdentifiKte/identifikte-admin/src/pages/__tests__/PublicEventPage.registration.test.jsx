@@ -128,7 +128,8 @@ describe('public registration page closure', () => {
     expect(await screen.findByText('Horarios importantes')).toBeTruthy();
     expect(screen.getByText('Acreditación')).toBeTruthy();
     expect(screen.getByText('Descripción publicada')).toBeTruthy();
-    expect(screen.getByRole('link', { name: /inscribirme/i })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /inscribirme|comprar entrada/i })).toBeNull();
+    expect(screen.getByRole('button', { name: /inscribirme/i }).getAttribute('type')).toBe('submit');
     await waitFor(() => expect(apiState.get).toHaveBeenCalledWith('/api/public/event-pages/fixture-event'));
   });
 

@@ -30,6 +30,9 @@ El proyecto está estructurado como un monorepo que alberga la API y tres client
 
 La documentación completa se encuentra en el directorio [`docs/`](docs/). Por favor refiérete a los siguientes documentos según tu rol:
 
+### ✅ Release
+- **[Estado único de release](docs/RELEASE_STATUS.md)** — única fuente autorizada para el SHA evaluado, evidencias, riesgos aceptados y decisión GO/NO-GO.
+
 ### ⚙️ Ingeniería e Infraestructura
 - **[Despliegue y Orquestación (Docker)](docs/deployment.md)**
 - **[Variables de Entorno (Centralizadas)](docs/environment-variables.md)**

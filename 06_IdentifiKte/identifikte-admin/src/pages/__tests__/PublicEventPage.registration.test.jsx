@@ -81,7 +81,9 @@ describe('public registration page closure', () => {
     }));
 
     const total = screen.getByText('Total a pagar');
-    const instructions = screen.getByText(/Alias: LA\.LUJANETA/);
+    const instructions = screen.getByText((_, element) => (
+      element.tagName === 'P' && element.textContent.includes('Alias: LA.LUJANETA')
+    ));
     const receipt = screen.getByText('Comprobante de pago');
     expect(total.compareDocumentPosition(receipt) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(instructions.compareDocumentPosition(receipt) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

@@ -49,7 +49,7 @@ describe('public registration page closure', () => {
   it('shows the organization farewell instead of the registration form for a finished event with seats', () => {
     const { container } = renderEvent(eventFor({ status: 'finished', registrationClosed: true }));
     expect(screen.getByRole('heading', { name: '¡Este evento ya finalizó!' })).toBeTruthy();
-    expect(screen.getAllByText('Organización de prueba')).toHaveLength(2);
+    expect(screen.getAllByText('Organización de prueba')).toHaveLength(1);
     expect(screen.getByText('Evento finalizado')).toBeTruthy();
     expect(container.querySelector('form')).toBeNull();
     expect(screen.queryByRole('textbox')).toBeNull();
@@ -61,11 +61,36 @@ describe('public registration page closure', () => {
     expect(container.querySelector('form')).toBeTruthy();
   });
 
-  it('uses the quick purchase action while retaining the existing registration form flow', () => {
+  it('does not recreate a ticket selector deleted from the configured form', () => {
     const { container } = renderEvent(eventFor({ registrationMode: 'quick', ticketTypes: [{ id: 'general', name: 'General', price: 1000, quantity: 10, available: 8 }] }));
     expect(screen.getByRole('button', { name: /comprar entrada/i })).toBeTruthy();
     expect(container.querySelector('form')).toBeTruthy();
-    expect(screen.getByText('Tipo de entrada')).toBeTruthy();
+    expect(screen.queryByText('Tipo de entrada')).toBeNull();
+    expect(screen.getByText('Total a pagar')).toBeTruthy();
+  });
+
+  it('shows manual payment details and the total immediately before the receipt upload', () => {
+    renderEvent(eventFor({
+      ticketTypes: [{ id: 'general', name: 'General', price: 25000, quantity: 200, available: 165 }],
+      settings: { payment_methods: { manual: { enabled: true, alias: 'LA.LUJANETA', cbu: '000123', owner: 'La Lujaneta' } } },
+      entitlements: { fileUploads: true },
+      registrationFormSchema: { title: 'Inscripción', fields: [
+        { id: 'name', key: 'full_name', label: 'Nombre completo', type: 'text', required: true },
+        { id: 'proof', key: 'payment_proof', label: 'Comprobante de pago', type: 'file', required: true },
+      ] },
+    }));
+
+    const total = screen.getByText('Total a pagar');
+    const instructions = screen.getByText(/Alias: LA\.LUJANETA/);
+    const receipt = screen.getByText('Comprobante de pago');
+    expect(total.compareDocumentPosition(receipt) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(instructions.compareDocumentPosition(receipt) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('keeps the final submit action centered', () => {
+    renderEvent(eventFor({ registrationFormSchema: { title: 'Inscripción', submitLabel: 'Enviar formulario', fields: [] } }));
+    const submit = screen.getByRole('button', { name: /enviar formulario/i });
+    expect(submit.className).toContain('sm:col-start-2');
   });
 
   it('does not probe account existence or vary the public password field by email', async () => {
@@ -105,5 +130,17 @@ describe('public registration page closure', () => {
     expect(screen.getByText('Descripción publicada')).toBeTruthy();
     expect(screen.getByRole('link', { name: /inscribirme/i })).toBeTruthy();
     await waitFor(() => expect(apiState.get).toHaveBeenCalledWith('/api/public/event-pages/fixture-event'));
+  });
+
+  it('moves official contacts below the registration form instead of showing them above it', async () => {
+    apiState.get.mockResolvedValue({ data: { data: {
+      event: { name: 'Encuentro de prueba', organizationName: 'Organización de prueba', startDate: '2030-10-20T12:00:00.000Z' },
+      schedule: [], route: null, points: [], announcements: [],
+      contacts: [{ id: 'contact-1', label: 'WhatsApp', phone: '1173566281' }],
+    } } });
+    const { container } = renderEvent(eventFor());
+    const contacts = await screen.findByRole('region', { name: 'Contactos oficiales' });
+    const form = container.querySelector('form');
+    expect(form.compareDocumentPosition(contacts) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });

@@ -5,7 +5,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import api from '../services/api';
 import { CARTO_ATTRIBUTION, CARTO_VOYAGER_TILE_URL } from '../services/cartoBasemaps';
-import { formatMoney } from '../utils/publicEventPresentation';
+
 
 const dateLabel = (value) => value ? new Date(value).toLocaleString('es-AR', { dateStyle: 'long', timeStyle: 'short', timeZone: 'America/Argentina/Buenos_Aires' }) : '';
 const pointTypeLabel = (type) => ({ departure: 'Salida', arrival: 'Llegada', route_stop: 'Parada de recorrido', rest: 'Descanso', hydration: 'Hidratación', medical: 'Asistencia médica', bathroom: 'Baño', food: 'Comida', meeting: 'Encuentro', information: 'Información', other: 'Otro' }[type] || type || 'Punto informativo');
@@ -55,7 +55,12 @@ function EventMap({ route, points, primary }) {
   return <div ref={host} className="h-[320px] w-full rounded-2xl border border-white/10" aria-label="Mapa del recorrido" />;
 }
 
-export function PublicEventInfoContent({ page, embedded = false, previewOnly = false, branding = {} }) {
+export function PublicEventContacts({ contacts = [] }) {
+  if (!contacts.length) return null;
+  return <section aria-label="Contactos oficiales" className="space-y-4 border-t border-white/15 pt-6 text-[var(--public-text)]"><div><h2 className="text-xl font-bold text-[var(--public-text)]">¿Necesitás ayuda? Estamos para acompañarte</h2><p className="mt-1 text-sm text-[var(--public-muted)]">Contactá al equipo organizador por el canal que te resulte más cómodo.</p></div><ul className="flex flex-wrap gap-x-8 gap-y-5">{contacts.map((contact) => { const value = String(contact.phone || ''); const isEmail = value.includes('@'); return <li key={contact.id} className="min-w-0"><p className="font-semibold text-white">{contact.label}</p>{contact.description && <p className="mt-1 text-sm text-[var(--public-muted)]">{contact.description}</p>}<a className="mt-1 inline-flex items-center gap-2 font-semibold text-white transition-colors hover:text-[var(--public-primary)]" href={isEmail ? `mailto:${value}` : `tel:${value}`}>{isEmail ? <Mail size={16} /> : <Phone size={16} />}{value}</a></li>; })}</ul></section>;
+}
+
+export function PublicEventInfoContent({ page, embedded = false, previewOnly = false, branding = {}, showContacts = true }) {
   if (!page) return null;
   const event = page.event || {};
   const points = page.points || [];
@@ -76,7 +81,7 @@ export function PublicEventInfoContent({ page, embedded = false, previewOnly = f
   const hasBodyContent = (page.announcements || []).length > 0
     || (page.schedule || []).length > 0
     || Boolean(page.route?.geometry || (page.route?.waypoints || []).length || points.length)
-    || (page.contacts || []).length > 0
+    || (showContacts && (page.contacts || []).length > 0)
     || (event.ticketTypes || []).length > 0;
   const publicStyle = { '--public-primary': primary, '--public-hero': hero, '--public-surface': surface, '--public-text': text, '--public-muted': muted };
   const content = <>
@@ -95,7 +100,7 @@ export function PublicEventInfoContent({ page, embedded = false, previewOnly = f
       {(page.schedule || []).length > 0 && <section className="space-y-4 border-t border-white/10 pt-6"><h2 className="text-xl font-bold text-[var(--public-text)]">Horarios importantes</h2><ul className="grid gap-x-8 gap-y-4 sm:grid-cols-2">{page.schedule.map((item, index) => <li key={`${item.label}-${index}`} className="flex gap-3"><Clock3 size={18} className="mt-0.5 shrink-0" style={{ color: primary }} /><div><p className="font-semibold">{item.label}{item.time && <span className="ml-2" style={{ color: primary }}>{item.time}</span>}</p>{item.description && <p className="mt-1 text-sm text-[var(--public-muted)]">{item.description}</p>}</div></li>)}</ul></section>}
       {(page.route?.geometry || (page.route?.waypoints || []).length > 0 || points.length > 0) && <section className="space-y-5 text-[var(--public-text)]"><div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.55fr)_minmax(220px,.75fr)]"><div className="hidden md:block"><EventMap route={page.route} points={points} primary={primary} /></div>{points.length > 0 && <ol className="relative ml-2 border-l border-white/15 pl-6">{points.map((point) => { const color = point.type === 'departure' ? '#4ade80' : point.type === 'arrival' ? '#fb923c' : '#c4b5fd'; return <li key={point.id} className="relative pb-5 last:pb-0"><span aria-hidden="true" className="absolute -left-[31px] top-1.5 h-3 w-3 rounded-full border-2 border-[var(--public-hero)]" style={{ backgroundColor: color }} /><div className="flex items-start justify-between gap-3"><div><p className="text-sm font-semibold text-[var(--public-text)]">{pointDisplayName(point, page.route)}</p><p className="mt-0.5 text-xs font-medium" style={{ color }}>{pointTypeLabel(point.type)}</p></div>{point.schedule && <p className="shrink-0 pt-0.5 text-xs text-[var(--public-muted)]">{point.schedule}</p>}</div></li>; })}</ol>}</div></section>}
             
-      {(page.contacts || []).length > 0 && <footer className="space-y-4 border-t border-white/15 pt-6 text-[var(--public-text)]"><div><h2 className="text-xl font-bold text-[var(--public-text)]">¿Necesitás ayuda? Estamos para acompañarte</h2><p className="mt-1 text-sm text-[var(--public-muted)]">Contactá al equipo organizador por el canal que te resulte más cómodo.</p></div><ul className="flex flex-wrap gap-x-8 gap-y-5">{page.contacts.map((contact) => { const isEmail = contact.phone.includes('@'); return <li key={contact.id} className="min-w-0"><p className="font-semibold text-white">{contact.label}</p>{contact.description && <p className="mt-1 text-sm text-[var(--public-muted)]">{contact.description}</p>}<a className="mt-1 inline-flex items-center gap-2 font-semibold text-white transition-colors hover:text-[var(--public-primary)]" href={isEmail ? `mailto:${contact.phone}` : `tel:${contact.phone}`}>{isEmail ? <Mail size={16} /> : <Phone size={16} />}{contact.phone}</a></li>; })}</ul></footer>}
+      {showContacts && <PublicEventContacts contacts={page.contacts || []} />}
     </div>}
     {!embedded && <footer className="px-5 pb-8 text-center text-xs text-[var(--public-muted)]">Información publicada {dateLabel(page.publication?.publishedAt)}</footer>}
   </>;
@@ -126,3 +131,4 @@ export default function PublicEventInfoPage() {
   if (!page) return <main className="grid min-h-screen place-items-center bg-[#f5f7f5] text-[var(--public-muted)]">Cargando información…</main>;
   return <PublicEventInfoContent page={page} />;
 }
+

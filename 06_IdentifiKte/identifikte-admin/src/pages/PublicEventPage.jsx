@@ -1,22 +1,16 @@
-import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import  { Fragment, useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import 'react-quill-new/dist/quill.snow.css';
 import {
   ArrowRight,
   ArrowLeft,
-  CalendarDays,
   CheckCircle2,
-  MapPin,
-  Sparkles,
   Ticket,
   Users,
   AlertCircle,
   Clock,
   ShieldCheck,
   RefreshCw,
-  User,
-  HeartPulse,
-  PhoneCall,
 } from 'lucide-react';
 import api from '../services/api';
 import { API_BASE_URL } from '../services/apiBaseUrl';
@@ -35,16 +29,16 @@ import {
 import { useApi } from '../hooks/useApi';
 import { PageLoader } from '../components/ui/PageLoader';
 import { Loader } from '../components/ui/Loader';
-import { Card } from '../components/ui/Card';
+
 import { Button } from '../components/ui/Button';
 import { SEO } from '../components/ui/SEO';
-import { BrandLogo } from '../components/ui/BrandLogo';
+
 const logo = '/identifikte-isotipo.svg';
 import LegalModal from '../components/legal/LegalModal';
 import { PaymentSummary } from '../components/registration/PaymentSummary';
 import RegistrationClosedNotice from '../components/registration/RegistrationClosedNotice';
-import { PublicEventInfoContent } from './PublicEventInfoPage';
-import { formatMoney } from '../utils/publicEventPresentation';
+import { PublicEventContacts, PublicEventInfoContent } from './PublicEventInfoPage';
+
 import { isEventEnded } from '../utils/eventCompletion';
 import { estimateTicketPrice, PRICE_MODES } from '../utils/ticketPricing';
 import {
@@ -54,48 +48,13 @@ import {
   savePublicRegistrationDraft,
 } from '../utils/publicRegistrationDraft';
 
-const dateFormatter = new Intl.DateTimeFormat('es-AR', {
-  weekday: 'long',
-  year: 'numeric',
-  month: 'long',
-  day: 'numeric',
-});
 
-const timeFormatter = new Intl.DateTimeFormat('es-AR', {
-  hour: '2-digit',
-  minute: '2-digit',
-});
 
-const formatLocation = (location) => {
-  if (!location) return 'Ubicacion a confirmar';
-  if (typeof location === 'string') return location;
-  if (typeof location !== 'object') return 'Ubicacion a confirmar';
 
-  const parts = [location.address, location.city, location.state, location.country].filter(Boolean);
-  if (parts.length > 0) return parts.join(', ');
-  return location.name || 'Ubicacion a confirmar';
-};
 
-const formatDateRange = (startDate, endDate) => {
-  if (!startDate) return 'Fecha a confirmar';
 
-  const start = new Date(startDate);
-  const end = endDate ? new Date(endDate) : null;
 
-  if (Number.isNaN(start.getTime())) return 'Fecha a confirmar';
-  if (!end || Number.isNaN(end.getTime())) return dateFormatter.format(start);
 
-  const sameDay =
-    start.getFullYear() === end.getFullYear() &&
-    start.getMonth() === end.getMonth() &&
-    start.getDate() === end.getDate();
-
-  if (sameDay) {
-    return `${dateFormatter.format(start)} · ${timeFormatter.format(start)} a ${timeFormatter.format(end)}`;
-  }
-
-  return `${dateFormatter.format(start)} · ${timeFormatter.format(start)} - ${dateFormatter.format(end)} · ${timeFormatter.format(end)}`;
-};
 
 const createEmptyFieldErrors = (fields) =>
   fields.reduce((acc, field) => {
@@ -118,7 +77,7 @@ export default function PublicEventPage() {
   const navigate = useNavigate();
   
   const [loadingTextIndex, setLoadingTextIndex] = useState(0);
-  const loadingTexts = ["Conectando con el banco...", "Asegurando tu cupo...", "Generando entrada oficial..."];
+  const loadingTexts = useMemo(() => ["Conectando con el banco...", "Asegurando tu cupo...", "Generando entrada oficial..."], []);
   
   const fetchEventApi = useCallback(() => api.get(`/api/public/events/${slug}`), [slug]);
   const { data: eventResponse, loading, error, execute: fetchEvent } = useApi(fetchEventApi, true);
@@ -175,11 +134,9 @@ export default function PublicEventPage() {
   const [sectionHistory, setSectionHistory] = useState([]);
 
   const [paymentStatus, setPaymentStatus] = useState(null);
-  const [pollingCount, setPollingCount] = useState(0);
   const [registrationId, setRegistrationId] = useState(null);
   const [rawMpStatus, setRawMpStatus] = useState(null);
   
-  const [countdown, setCountdown] = useState(null);
   const [legalModal, setLegalModal] = useState({ isOpen: false, tab: 'terms' });
   
   const [couponCode, setCouponCode] = useState('');
@@ -224,10 +181,10 @@ export default function PublicEventPage() {
       }, 2500);
       return () => clearInterval(timer);
     }
-  }, [paymentStatus]);
+  }, [loadingTexts.length, paymentStatus]);
 
   useEffect(() => {
-    let intervalId;
+    
 
     if (paymentStatus === 'verifying' && registrationId) {
       // FIX: guard with ref to avoid duplicate intervals and stale closures
@@ -299,12 +256,10 @@ export default function PublicEventPage() {
     if (!event?.registrationFormSchema) return null;
     const normalized = normalizeSectionedSchema(event.registrationFormSchema);
     if (event.ticketTypes?.length) {
-      let ticketField = normalized.sections.flatMap((section) => section.fields).find((field) => field.key === 'ticket_type');
-      if (!ticketField) {
-        ticketField = { id: 'ticket_type', key: 'ticket_type', label: 'Tipo de entrada', type: 'select', required: true, placeholder: '', helpText: '', order: -1, system: false, locked: false, options: [] };
-        normalized.sections[0].fields.unshift(ticketField);
+      const ticketField = normalized.sections.flatMap((section) => section.fields).find((field) => field.key === 'ticket_type');
+      if (ticketField) {
+        Object.assign(ticketField, { type: 'select', required: true, label: 'Tipo de entrada', placeholder: '', options: event.ticketTypes.map((ticket) => ({ id: ticket.id, value: ticket.name, label: ticket.name, price: null, limit: ticket.quantity, description: ticket.description })) });
       }
-      Object.assign(ticketField, { type: 'select', required: true, label: 'Tipo de entrada', placeholder: '', options: event.ticketTypes.map((ticket) => ({ id: ticket.id, value: ticket.name, label: ticket.name, price: null, limit: ticket.quantity, description: ticket.description })) });
       normalized.fields = normalized.sections.flatMap((section) => section.fields);
     }
     return normalized;
@@ -331,6 +286,17 @@ export default function PublicEventPage() {
     if (!schema) return [];
     return getAllInputFields(schema);
   }, [schema]);
+
+  const visibleTicketField = useMemo(
+    () => allInputFields.some((field) => field.key === 'ticket_type'),
+    [allInputFields]
+  );
+
+  const defaultTicket = useMemo(() => {
+    if (visibleTicketField) return null;
+    const activeTickets = (event?.ticketTypes || []).filter((ticket) => ticket?.active !== false);
+    return activeTickets.length === 1 ? activeTickets[0] : null;
+  }, [event?.ticketTypes, visibleTicketField]);
 
   useEffect(() => {
     if (draftSlugRef.current !== slug) {
@@ -373,7 +339,10 @@ export default function PublicEventPage() {
     setSubmitting(true);
     setFormError('');
     try {
-      const payload = splitRegistrationPayload(schema, validatedData);
+      const payload = splitRegistrationPayload(schema, {
+        ...validatedData,
+        ticket_type: validatedData.ticket_type || defaultTicket?.name || '',
+      });
       if (appliedCoupon) {
         payload.coupon_code = appliedCoupon.code;
       }
@@ -526,52 +495,7 @@ export default function PublicEventPage() {
 
   const currentSection = schema?.sections?.[currentSectionIndex];
 
-  const groupedFields = useMemo(() => {
-    if (!currentSection || !currentSection.fields) return [];
-    
-    const emergencyKeys = ['emergency_contact_name', 'emergency_contact_phone'];
-    const medicalKeys = ['medical_allergies', 'medical_medication', 'medical_condition'];
-    
-    const emergencyGroup = { isGroup: true, title: 'CONTACTO DE EMERGENCIA', icon: PhoneCall, key: 'emergency_group', fields: [] };
-    const medicalGroup = { isGroup: true, title: 'INFORMACIÓN MÉDICA', icon: HeartPulse, key: 'medical_group', fields: [] };
-    const personalGroup = { isGroup: true, title: 'DATOS PERSONALES', icon: User, key: 'personal_group', fields: [] };
-    
-    currentSection.fields.forEach(field => {
-      if (emergencyKeys.includes(field.key)) {
-        emergencyGroup.fields.push(field);
-      } else if (medicalKeys.includes(field.key)) {
-        medicalGroup.fields.push(field);
-      }
-    });
-    
-    let finalFields = [];
-    let emergencyAdded = false;
-    let medicalAdded = false;
-    let personalAdded = false;
-    
-    currentSection.fields.forEach(field => {
-      if (emergencyKeys.includes(field.key)) {
-        if (!emergencyAdded) {
-          finalFields.push(emergencyGroup);
-          emergencyAdded = true;
-        }
-      } else if (medicalKeys.includes(field.key)) {
-        if (!medicalAdded) {
-          finalFields.push(medicalGroup);
-          medicalAdded = true;
-        }
-      } else {
-        // Enforce implicit personal group for the rest
-        if (!personalAdded) {
-          finalFields.push(personalGroup);
-          personalAdded = true;
-        }
-        personalGroup.fields.push(field);
-      }
-    });
-    
-    return finalFields;
-  }, [currentSection]);
+  
 
   const hasPaymentTotalField = useMemo(() => {
     return schema?.sections?.some(s => s.fields?.some(f => f.type === 'payment_total')) || false;
@@ -602,12 +526,12 @@ export default function PublicEventPage() {
     return url;
   };
 
-  const { name: eventTitle, description: eventDescription, startDate: eventStartDate, endDate: eventEndDate, location: eventLocation, capacity, availableSpots, coverUrl, status } = event;
+  const { name: eventTitle, description: eventDescription, endDate: eventEndDate, capacity, availableSpots, coverUrl, status } = event;
   const title = publicPage?.event?.name || eventTitle;
   const description = publicPage?.event?.description || eventDescription;
-  const startDate = publicPage?.event?.startDate || eventStartDate;
+  
   const endDate = publicPage?.event?.endDate || eventEndDate;
-  const location = publicPage?.event?.location || eventLocation;
+  
   const displayRegistrationLabel = event.registrationMode === 'quick' ? 'Comprar entrada'
     : event.registrationMode === 'basic' ? 'Inscribirme'
       : (schema.submitLabel || 'Enviar inscripción');
@@ -620,6 +544,8 @@ export default function PublicEventPage() {
   const isDraft = status === 'draft';
   const isRegistrationClosed = eventForcedClosed || Boolean(event.registrationClosed)
     || isEventEnded({ status, endDate }, new Date(clockNow));
+  const isPaymentResultScreen = paymentStatus === 'verifying'
+    || (Boolean(successMessage) && paymentStatus !== 'rejected');
 
   // Branding fallback is resolved by the public API once for the whole experience.
   const resolvedEventImage = getFullLogoUrl(
@@ -630,9 +556,11 @@ export default function PublicEventPage() {
     ? title
     : resolvedBranding.organizationName || 'Identifikte';
   
-  const isLastStep = currentSection ? evaluateSectionNavigation(currentSection.navigation, formData) === 'submit' : false;
+  const isLastStep = currentSection
+    ? (evaluateSectionNavigation(currentSection.navigation, formData) === 'submit' || currentSectionIndex >= schema.sections.length - 1)
+    : false;
   
-  const selectedTicket = event.ticketTypes?.find((ticket) => ticket.name === formData.ticket_type);
+  const selectedTicket = event.ticketTypes?.find((ticket) => ticket.name === formData.ticket_type) || defaultTicket;
   const basePrice = Number(event.ticketTypes?.length ? selectedTicket?.price || 0 : event.price || 0);
   const calculatedAdditions = calculateTotal(schema, formData);
   const totalAmount = basePrice + calculatedAdditions;
@@ -660,10 +588,15 @@ export default function PublicEventPage() {
   const buyerTotal = priceQuote.buyerTotal;
 
   const manualPayment = event?.settings?.payment_methods?.manual;
-  const showManualPayment = manualPayment?.enabled;
-  const paymentInstructions = showManualPayment 
-    ? `🏦 DATOS BANCARIOS\nAlias: ${manualPayment.alias || '-'}\nCBU/CVU: ${manualPayment.cbu || '-'}\nTitular: ${manualPayment.owner || '-'}\n${manualPayment.instructions ? `\n📌 INSTRUCCIONES ADICIONALES:\n${manualPayment.instructions}` : ''}`
-    : schema.paymentInfo;
+  const showManualPayment = Boolean(manualPayment?.enabled || event.paymentProvider === 'manual');
+  const manualPaymentDetails = [
+    manualPayment?.alias && `Alias: ${manualPayment.alias}`,
+    manualPayment?.cbu && `CBU/CVU: ${manualPayment.cbu}`,
+    manualPayment?.owner && `Titular: ${manualPayment.owner}`,
+    manualPayment?.instructions,
+  ].filter(Boolean).join('\n');
+  const paymentInstructions = String(schema.paymentInfo || '').trim()
+    || (showManualPayment ? manualPaymentDetails : '');
 
   const showSchemaHeader = schema.title && schema.title.toLowerCase() !== 'formulario de inscripcion' && !schema.description?.includes('Datos requeridos');
   const isDefaultSectionTitle = currentSection?.title ? /^Secci[oó]n \d+$/i.test(currentSection.title.trim()) : false;
@@ -684,21 +617,7 @@ export default function PublicEventPage() {
           pageType="PUBLIC_EVENT"
         />
       )}
-      <header className="absolute top-0 w-full z-50 bg-[var(--brand-background)]/90 backdrop-blur-md border-b border-[var(--brand-border)]">
-        <div className="max-w-4xl mx-auto px-6 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <img src={getFullLogoUrl(brandingLogo) || "/identifikte-logo-blanco.svg"} alt={resolvedBranding.logoAlt || "Identifikte"} className="h-5 hidden sm:block" />
-            <img src={getFullLogoUrl(brandingLogo) || logo} alt={resolvedBranding.logoAlt || "Identifikte"} className="w-6 h-6 brightness-0 invert sm:hidden" />
-          </div>
-          {event?.organization?.name && (
-            <span className="text-[var(--brand-text-muted)] text-xs font-semibold tracking-wider uppercase">
-              {resolvedBranding.organizationName || event.organization.name}
-            </span>
-          )}
-        </div>
-      </header>
-
-      <main className="max-w-3xl mx-auto px-4 py-20 sm:py-28 relative z-10">
+      <main className="mx-auto max-w-5xl px-4 py-8 sm:py-12 relative z-10">
         
         {/* EVENT HEADER REFINED */}
         {!publicPage && <div className="flex flex-col items-center text-center mb-10">
@@ -733,8 +652,8 @@ export default function PublicEventPage() {
           </div>
         </div>}
 
-        {publicPage && <div className="mb-10 space-y-4">
-          <PublicEventInfoContent embedded branding={{ ...resolvedBranding, logo: getFullLogoUrl(resolvedBranding.logo) }} page={{ ...publicPage, event: { ...publicPage.event, coverImage: publicPage.event.coverImage || settings?.coverImage || settings?.coverUrl || coverUrl, logoUrl: getFullLogoUrl(settings?.logo_url || resolvedBranding.logo), ticketTypes: event.ticketTypes || [] } }} />
+        {!isPaymentResultScreen && publicPage && <div className="mb-10 space-y-4">
+          <PublicEventInfoContent embedded showContacts={false} branding={{ ...resolvedBranding, logo: getFullLogoUrl(resolvedBranding.logo) }} page={{ ...publicPage, event: { ...publicPage.event, coverImage: publicPage.event.coverImage || settings?.coverImage || settings?.coverUrl || coverUrl, logoUrl: getFullLogoUrl(settings?.logo_url || resolvedBranding.logo), ticketTypes: event.ticketTypes || [] } }} />
           {!isRegistrationClosed && !isSoldOut && <div className="flex justify-center"><a href="#registro" className="inline-flex items-center gap-2 rounded-xl bg-[var(--brand-primary)] px-6 py-3 font-bold text-[var(--brand-on-primary)] shadow-lg hover:bg-[var(--brand-primary-hover)]">{event.registrationMode === 'quick' ? 'Comprar entrada' : 'Inscribirme'}<ArrowRight size={17} /></a></div>}
         </div>}
 
@@ -905,16 +824,21 @@ export default function PublicEventPage() {
                   />
                 )}
 
-                <div className="p-6 sm:p-8 rounded-2xl border border-[#30383A] bg-[#1A1E1F] shadow-sm flex flex-col gap-6 mb-8">
-                  {currentSection.fields.map((item) => {
+                <div className="grid grid-cols-1 gap-x-8 gap-y-5 rounded-2xl border border-[#30383A] bg-[#151A19] p-5 sm:grid-cols-2 sm:p-8 mb-6">
+                  {currentSection.fields.map((item, itemIndex) => {
                     const isVisible = evaluateFieldLogic(item.logic, formData);
                     if (!isVisible) return null;
 
+                    const isPaymentReceipt = item.type === 'file' && /(?:comprobante.*pago|payment.*proof)/i.test(`${item.key} ${item.label}`);
+                    const paymentTotalIndex = currentSection.fields.findIndex((field) => field.type === 'payment_total');
+                    const paymentReceiptIndex = currentSection.fields.findIndex((field) => field.type === 'file' && /(?:comprobante.*pago|payment.*proof)/i.test(`${field.key} ${field.label}`));
+                    const summaryIndex = showManualPayment && paymentReceiptIndex >= 0 ? paymentReceiptIndex : paymentTotalIndex;
+
                     if (item.type === 'payment_total') {
-                      if (totalAmount <= 0) return null;
+                      if (totalAmount <= 0 || itemIndex !== summaryIndex) return null;
                       return (
+                        <div key={item.id} className="sm:col-span-2">
                         <PaymentSummary
-                          key={item.id}
                           totalAmount={totalAmount}
                           appliedCoupon={appliedCoupon}
                           discountAmount={discountAmount}
@@ -926,26 +850,39 @@ export default function PublicEventPage() {
                           isLastStep={isLastStep}
                           embedded
                         />
+                        </div>
                       );
                     }
 
-                    return (
-                      <RegistrationField
-                        key={item.id}
-                        field={item}
-                        value={formData[item.key]}
-                        error={fieldErrors[item.key]}
-                        onChange={handleFieldChange}
-                        disabled={submitting}
-                        featureLocked={item.type === 'file' && event?.entitlements?.fileUploads === false}
-                        darkContext={true}
-                        consumedOptions={consumedOptions}
-                      />
-                    );
+                    const fieldNeedsFullWidth = ['file', 'heading', 'paragraph', 'checkbox', 'textarea'].includes(item.type);
+                    return <Fragment key={item.id}>
+                      {isPaymentReceipt && showManualPayment && totalAmount > 0 && summaryIndex === itemIndex && <div className="sm:col-span-2"><PaymentSummary
+                        totalAmount={totalAmount}
+                        appliedCoupon={appliedCoupon}
+                        discountAmount={discountAmount}
+                        platformFee={platformFee}
+                        buyerTotal={buyerTotal}
+                        pricingMode={event.ticketPricingMode}
+                        currency={event?.organization?.currency}
+                        paymentInstructions={paymentInstructions}
+                        isLastStep={isLastStep}
+                        embedded
+                      /></div>}
+                      <div className={fieldNeedsFullWidth ? 'sm:col-span-2' : ''}><RegistrationField
+                          field={item}
+                          value={formData[item.key]}
+                          error={fieldErrors[item.key]}
+                          onChange={handleFieldChange}
+                          disabled={submitting}
+                          featureLocked={item.type === 'file' && event?.entitlements?.fileUploads === false}
+                          darkContext={true}
+                          consumedOptions={consumedOptions}
+                        /></div>
+                    </Fragment>;
                   })}
                 </div>
 
-                {!hasPaymentTotalField && totalAmount > 0 && (
+                {!hasPaymentTotalField && !(showManualPayment && currentSection.fields.some((field) => field.type === 'file' && /(?:comprobante.*pago|payment.*proof)/i.test(`${field.key} ${field.label}`))) && totalAmount > 0 && (
                   <PaymentSummary
                     totalAmount={totalAmount}
                     appliedCoupon={appliedCoupon}
@@ -959,7 +896,7 @@ export default function PublicEventPage() {
                   />
                 )}
 
-                {isLastStep && totalAmount > 0 && !appliedCoupon && (
+                {isLastStep && totalAmount > 0 && event.hasDiscountCodes === true && !appliedCoupon && (
                   <div className="mb-8 p-6 rounded-2xl border border-[#30383A] bg-[#1A1E1F] flex flex-col gap-3">
                     <label className="text-xs font-bold text-[#F5F7F6] uppercase tracking-widest">¿Tienes un código de descuento?</label>
                     <div className="flex flex-col sm:flex-row gap-3">
@@ -998,23 +935,23 @@ export default function PublicEventPage() {
                   </div>
                 )}
 
-                <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-8">
+                <div className="grid grid-cols-1 items-center gap-3 pt-8 sm:grid-cols-[1fr_auto_1fr] sm:gap-4">
                   {sectionHistory.length > 0 ? (
                     <button
                       type="button"
                       onClick={handleBack}
                       disabled={submitting}
-                      className="w-full sm:w-auto flex items-center justify-center gap-2 px-6 py-4 bg-transparent hover:bg-[#1A1E1F] text-[#A7AFAC] hover:text-[#F5F7F6] font-bold uppercase tracking-widest text-xs rounded-xl transition-all disabled:opacity-50 border border-[#30383A]"
+                      className="w-full sm:w-auto sm:col-start-1 sm:row-start-1 sm:justify-self-start flex items-center justify-center gap-2 px-6 py-4 bg-transparent hover:bg-[#1A1E1F] text-[#A7AFAC] hover:text-[#F5F7F6] font-bold uppercase tracking-widest text-xs rounded-xl transition-all disabled:opacity-50 border border-[#30383A]"
                     >
                       <ArrowLeft size={16} />
                       Atrás
                     </button>
-                  ) : <div className="hidden sm:block"></div>}
+                  ) : <div className="hidden sm:col-start-1 sm:row-start-1 sm:block"></div>}
                   
                   <button
                     type="submit"
                     disabled={submitting || isDraft}
-                    className="w-full sm:w-auto flex items-center justify-center gap-3 px-10 py-4 bg-[#22B982] hover:bg-[#1B9A6D] text-[#07110D] font-black uppercase tracking-widest text-sm rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-[0_4px_14px_rgba(34,185,130,0.2)]"
+                    className="w-full max-w-[320px] sm:col-start-2 sm:row-start-1 sm:w-auto flex items-center justify-center gap-3 rounded-2xl border border-[#55D7A5]/40 bg-gradient-to-r from-[#22B982] to-[#31C996] px-10 py-4 text-sm font-black uppercase tracking-[0.12em] text-[#07110D] shadow-[0_8px_24px_rgba(34,185,130,0.24)] transition-all duration-200 hover:-translate-y-0.5 hover:from-[#31C996] hover:to-[#22B982] hover:shadow-[0_12px_30px_rgba(34,185,130,0.34)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#55D7A5] focus-visible:ring-offset-2 focus-visible:ring-offset-[#121416] disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {submitting ? (
                       <>
@@ -1039,6 +976,7 @@ export default function PublicEventPage() {
             );
           })()}
         </div>
+        {!isPaymentResultScreen && publicPage && <div className="mt-14" style={{ '--public-primary': publicTheme.primary || publicTheme.interactive?.primary || '#22B982', '--public-text': publicTheme.text || '#F4F6F5', '--public-muted': publicTheme.muted || '#B7C1BE' }}><PublicEventContacts contacts={publicPage.contacts || []} /></div>}
       </main>
       
       <footer className="py-12 mt-10 border-t border-[#30383A] bg-[#121416]">

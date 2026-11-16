@@ -41,11 +41,11 @@ const resolveTemplate = async (client, organizationId, templateId, versionId) =>
 const classify = async ({ client, organizationId, profileIds }) => {
   const result = await client.query(`SELECT p.id,p.full_name,c.id AS card_id,c.card_number,c.operational_status,
       pc.id AS active_credential_id,
-      EXISTS (SELECT 1 FROM card_print_job_items i JOIN card_print_jobs j ON j.id=i.job_id AND j.organization_id=i.organization_id
+      (SELECT j.id FROM card_print_job_items i JOIN card_print_jobs j ON j.id=i.job_id AND j.organization_id=i.organization_id
         WHERE i.organization_id=p.organization_id AND i.participant_profile_id=p.id
           AND i.status IN ('PENDING','ISSUED','REPLACED','READY','FAILED')
           AND ((j.status='DRAFT' AND j.created_at>NOW()-INTERVAL '1 hour') OR
-            (j.status IN ('PREPARING','READY','FAILED') AND j.expires_at>NOW()))) AS has_open_print_job
+            (j.status IN ('PREPARING','READY','FAILED') AND j.expires_at>NOW())) ORDER BY j.created_at DESC LIMIT 1) AS open_print_job_id
     FROM organization_participant_profiles p
     LEFT JOIN participant_cards c ON c.organization_id=p.organization_id AND c.participant_profile_id=p.id
     LEFT JOIN participant_credentials pc ON pc.organization_id=p.organization_id AND pc.participant_profile_id=p.id
@@ -55,11 +55,11 @@ const classify = async ({ client, organizationId, profileIds }) => {
   if (result.rows.length !== profileIds.length) throw new AppError('Uno o más perfiles no están disponibles.', 404, 'PARTICIPANT_PROFILE_NOT_FOUND');
   return result.rows.map((row) => {
     let classification; let operation = null;
-    if (row.has_open_print_job) classification = 'BLOCKED_INVALID';
+    if (row.open_print_job_id) classification = 'BLOCKED_INVALID';
     else if (row.operational_status === 'CANCELLED') classification = 'BLOCKED_CANCELLED';
     else if (row.card_id || row.active_credential_id) { classification = 'NEEDS_REPLACE'; operation = 'REPLACE'; }
     else { classification = 'NEEDS_ISSUE'; operation = 'ISSUE'; }
-    return { profileId: row.id, classification, operation };
+    return { profileId: row.id, fullName: row.full_name, classification, operation, openJobId: row.open_print_job_id || null };
   });
 };
 

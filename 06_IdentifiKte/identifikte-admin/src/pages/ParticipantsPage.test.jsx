@@ -138,4 +138,24 @@ describe('ParticipantsPage', () => {
     expect(api.post).not.toHaveBeenCalled();
   });
 
+it('explains an open print job and resumes it instead of creating a duplicate', async () => {
+    const original = api.get.getMockImplementation();
+    api.get.mockImplementation((url, config) => {
+      if (url === '/api/organization/card-templates') return Promise.resolve({ data: { data: { templates: [{ id: 'template', name: 'Publicada', status: 'ACTIVE', active_version_id: 'version', active_version_number: 1 }] } } });
+      if (url === '/api/organization/card-print-jobs/job-open') return Promise.resolve({ data: { data: { id: 'job-open', status: 'READY', items: [{ status: 'READY' }] } } });
+      return original(url, config);
+    });
+    api.post.mockReset().mockResolvedValue({ data: { data: { total: 1, counts: { BLOCKED_INVALID: 1 }, participants: [{ profileId: 'profile-1', fullName: 'Ada Participante', operation: null, classification: 'BLOCKED_INVALID', openJobId: 'job-open' }] } } });
+    render(<MemoryRouter><ParticipantsPage /></MemoryRouter>);
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Seleccionar Ada Participante' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Generar carnets' }));
+    await screen.findByRole('option', { name: 'Publicada · v1' });
+    fireEvent.click(screen.getByRole('button', { name: 'Analizar operaciones' }));
+    const resume = await screen.findByRole('button', { name: 'Abrir lote existente' });
+    expect(screen.getByRole('button', { name: 'Confirmar y preparar' })).toBeDisabled();
+    fireEvent.click(resume);
+    expect(await screen.findByRole('button', { name: 'Descargar PDF' })).toBeInTheDocument();
+    expect(api.post.mock.calls.every(([url]) => url.endsWith('/preflight'))).toBe(true);
+  });
+
 });

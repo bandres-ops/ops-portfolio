@@ -58,6 +58,8 @@ describe('tenant-scoped card print jobs and encrypted vault', () => {
     expect(a.status, JSON.stringify(a.body)).toBe(201); expect(b.status, JSON.stringify(b.body)).toBe(201); expect(a.body.data.id).toBe(b.body.data.id);
     expect(JSON.stringify(a.body)).not.toMatch(/idk:p1|token_hash|ciphertext|auth_tag/i);
     const jobId = a.body.data.id;
+    const blocked = await auth().post('/api/organization/card-print-jobs/preflight').send({ profileIds: [profileId], templateId, templateVersionId: versionId });
+    expect(blocked.body.data.participants[0]).toMatchObject({ classification: 'BLOCKED_INVALID', operation: null, openJobId: jobId });
     const beforePrepare = await auth().get(`/api/organization/card-print-jobs/${jobId}`);
     expect(beforePrepare.body.data.status).toBe('DRAFT');
     expect(JSON.stringify(beforePrepare.body)).not.toMatch(/idk:p1|token_hash|ciphertext|auth_tag/i);

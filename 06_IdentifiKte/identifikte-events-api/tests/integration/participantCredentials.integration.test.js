@@ -166,7 +166,7 @@ describe('Permanent participant credentials and dual scanner', () => {
     expect(updated.status, JSON.stringify(updated.body)).toBe(200);
     expect(updated.body.data.updated).toBe(1);
     const stableProfile = await testDb.pool.query(
-      `SELECT r.participant_profile_id, p.full_name, COUNT(i.id)::int AS identity_count
+      `SELECT r.participant_profile_id, p.full_name, MIN(i.id::text) AS identity_id, COUNT(i.id)::int AS identity_count
        FROM registrations_base r
        JOIN organization_participant_profiles p ON p.id = r.participant_profile_id
        JOIN participant_identities i ON i.id = p.participant_identity_id
@@ -177,7 +177,8 @@ describe('Permanent participant credentials and dual scanner', () => {
     expect(stableProfile.rows).toHaveLength(1);
     expect(stableProfile.rows[0]).toMatchObject({
       participant_profile_id: linked.rows[0].participant_profile_id,
-      full_name: 'Import Fase 2',
+      identity_id: linked.rows[0].identity_id,
+      full_name: 'Import Fase 2 Actualizado',
       identity_count: 1,
     });
 

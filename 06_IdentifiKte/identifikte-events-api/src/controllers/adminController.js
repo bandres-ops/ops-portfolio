@@ -5,13 +5,11 @@ const { AppError } = require('../middleware/errorHandler');
 const { registrationSortFields } = require('../validation/requestSchemas');
 const { ensureRegistrationQrCode } = require('../services/registrationQrCode');
 const { queueRegistrationQrEmail } = require('../services/registrationEmail');
-const { verifyQrPayload } = require('../services/qrCrypto');
 const { resolveActiveCredential } = require('../services/participantCredentialService');
 const { classifyScannerCode } = require('../services/scannerQrParser');
 const {
   toAdminRegistrationDTO,
   toStaffRegistrationDTO,
-  toScannerRegistrationDTO,
   toSensitiveMedicalDTO,
   toPrivilegedRegistrationDetailDTO,
 } = require('../dtos/registrationDto');
@@ -108,8 +106,10 @@ const scanPermanentParticipantCredential = async ({ eventId, eventRow, token, st
         `SELECT s.scanned_at, r.id, r.full_name, r.ticket_type, r.payment_status,
                 r.checked_in, r.checked_in_at
          FROM scans s INNER JOIN registrations_base r ON r.id = s.registration_id
-         WHERE s.event_id = $1 AND s.client_scan_id = $2 LIMIT 1`,
-        [eventId, clientScanId],
+          WHERE s.event_id = $1 AND s.client_scan_id = $2
+            AND r.participant_profile_id=$3 AND r.organization_id=$4
+            AND r.payment_status='paid' AND r.deleted_at IS NULL LIMIT 1`,
+        [eventId, clientScanId, credential.participant_profile_id, eventRow.event_org_id],
       );
       if (previousScan.rows[0]) {
         return {
@@ -556,6 +556,9 @@ const scanRegistration = async (req, res, next) => {
     if (scannerCode.type === 'unknown') {
       throw new AppError('Formato de QR no válido o obsoleto.', 400, 'INVALID_QR_FORMAT');
     }
+    if (scannerCode.type === 'registration') {
+      return res.json({ success: true, data: { status: 'kit_only', message: 'El QR del correo es para retirar el kit. Para ingresar presentá tu carnet vigente.' } });
+    }
     if (scannerCode.type === 'participant' && scannerCode.malformed) {
       return res.json({ success: true, data: { status: 'invalid', message: 'QR inválido o no reconocido' } });
     }
@@ -591,184 +594,7 @@ const scanRegistration = async (req, res, next) => {
       return res.json({ success: true, data });
     }
 
-    const secret = eventRow?.settings?.qr_secret;
-    
-    if (!secret) {
-      throw new AppError('Este evento no tiene QRs válidos generados (falta qr_secret).', 400, 'MISSING_QR_SECRET');
-    }
-    const payload = verifyQrPayload(normalizedCode, secret);
-    
-    // Check event mismatch first (even if signature is invalid, because different events have different secrets!)
-    if (payload && payload.eventId && payload.eventId !== eventId) {
-      throw new AppError(`Codigo QR invalido: Pertenece a otro evento (QR: ${payload.eventId}, Actual: ${eventId})`, 400, 'INVALID_QR_PAYLOAD');
-    }
-
-    if (!payload || !payload.valid) {
-      throw new AppError(`Codigo QR invalido o corrupto (Razón: ${payload ? payload.reason : 'Formato incorrecto'})`, 400, 'INVALID_QR_PAYLOAD');
-    }
-    
-    const targetRegistrationId = payload.registrationId;
-
-    if (clientScanId) {
-      const previousScan = await db.pool.query(
-        `SELECT s.scanned_at, r.id, r.full_name, r.email, r.ticket_type, r.payment_status,
-                r.checked_in, r.checked_in_at
-         FROM scans s INNER JOIN registrations r ON r.id = s.registration_id
-         WHERE s.event_id = $1 AND s.client_scan_id = $2 LIMIT 1`,
-        [eventId, clientScanId]
-      );
-      if (previousScan.rows[0]) {
-        const prior = previousScan.rows[0];
-        return res.json({ success: true, data: {
-          status: 'valid', message: 'Ingreso ya sincronizado correctamente', code: normalizedCode,
-          checkedInAt: prior.checked_in_at, idempotent: true, registration: toScannerRegistrationDTO(prior),
-        }});
-      }
-    }
-
-    // 1. Intentar actualizar de forma atómica (Happy path)
-    const updateQuery = `
-      UPDATE registrations
-      SET checked_in = TRUE,
-          checked_in_at = COALESCE($4::timestamptz, NOW()),
-          updated_at = NOW()
-      WHERE event_id = $1
-        AND id = $2
-        AND qr_code = $3
-        AND payment_status = 'paid'
-        AND checked_in = FALSE
-      RETURNING id, full_name, email, ticket_type, ticket_price, payment_status, checked_in, checked_in_at
-    `;
-
-    const registration = await db.withTransaction(async (client) => {
-      const updateResult = await client.query(
-        updateQuery,
-        [eventId, targetRegistrationId, normalizedCode, offlineScanTimestamp?.toISOString() || null]
-      );
-
-      if (updateResult.rows.length === 0) return null;
-
-      const updatedRegistration = updateResult.rows[0];
-
-      // El check-in y su scan log se confirman juntos; si falla el log, la transacción revierte ambos.
-      await client.query(
-        `
-          INSERT INTO scans (event_id, staff_id, registration_id, scanned_at, client_scan_id)
-          VALUES ($1, $2, $3, COALESCE($4::timestamptz, NOW()), $5)
-        `,
-        [eventId, staffId, updatedRegistration.id, offlineScanTimestamp?.toISOString() || null, clientScanId || null]
-      );
-
-      return updatedRegistration;
-    });
-
-    if (registration) {
-      req.auditEntityId = registration.id;
-      req.auditDetails = {
-        registration_name: registration.full_name,
-        ticket_type: registration.ticket_type,
-        checkin_method: 'QR',
-      };
-
-      return res.json({
-        success: true,
-        data: {
-          status: 'valid',
-          message: 'Ingreso validado correctamente',
-          code: normalizedCode,
-          checkedInAt: registration.checked_in_at,
-          registration: toScannerRegistrationDTO(registration),
-          event: {
-            id: eventRow.id,
-            name: eventRow.name,
-            branding: {
-              logoUrl: eventRow.settings?.logo_url,
-              imageUrl: eventRow.settings?.coverUrl
-            }
-          },
-          organization: {
-            id: eventRow.org_id,
-            name: eventRow.org_name,
-            logoUrl: eventRow.org_branding?.logo_url
-          }
-        },
-      });
-    }
-
-    // 2. Si no se actualizó, averiguamos por qué (Fallbacks lentos pero poco frecuentes)
-      const getQuery = `SELECT id, full_name, email, ticket_type, ticket_price, payment_status, checked_in, checked_in_at, qr_code FROM registrations WHERE event_id = $1 AND id = $2`;
-        
-      const checkResult = await db.pool.query(
-        getQuery,
-        [eventId, targetRegistrationId]
-      );
-
-    const existingRegistration = checkResult.rows[0];
-
-    if (!existingRegistration) {
-      return res.json({
-        success: true,
-        data: {
-          status: 'invalid',
-          message: 'QR invalido o no reconocido',
-          code: normalizedCode,
-        },
-      });
-    }
-
-    if (existingRegistration.qr_code !== normalizedCode) {
-      return res.json({
-        success: true,
-        data: { status: 'invalid', message: 'El QR ya no es válido; solicita el código vigente.', code: normalizedCode },
-      });
-    }
-
-    if (existingRegistration.payment_status !== 'paid') {
-      let statusMessage = 'La inscripcion aun no esta paga';
-      if (existingRegistration.payment_status === 'charged_back') {
-        statusMessage = 'El ticket fue anulado por un contracargo fraudulento (chargeback)';
-      } else if (['refunded', 'cancelled'].includes(existingRegistration.payment_status)) {
-        statusMessage = 'El ticket fue cancelado o reembolsado';
-      }
-
-      return res.json({
-        success: true,
-        data: {
-          status: 'unpaid',
-          message: statusMessage,
-          code: normalizedCode,
-          registration: toScannerRegistrationDTO(existingRegistration),
-          event: {
-            id: eventRow.id,
-            name: eventRow.name,
-            branding: {
-              logoUrl: eventRow.settings?.logo_url,
-              imageUrl: eventRow.settings?.coverUrl
-            }
-          },
-          organization: {
-            id: eventRow.org_id,
-            name: eventRow.org_name,
-            logoUrl: eventRow.org_branding?.logo_url
-          }
-        },
-      });
-    }
-
-    if (existingRegistration.checked_in) {
-      return res.json({
-        success: true,
-        data: {
-          status: 'already_used',
-          message: 'El QR ya fue utilizado',
-          code: normalizedCode,
-          registration: toScannerRegistrationDTO(existingRegistration),
-        },
-      });
-    }
-
-    // Esto nunca debería alcanzarse
-    throw new AppError('Error desconocido al validar QR', 500);
+    return res.json({ success: true, data: { status: 'invalid', message: 'Presentá tu carnet vigente.' } });
   } catch (err) {
     next(err);
   }
@@ -1645,3 +1471,4 @@ module.exports = {
   REGISTRATION_HISTORY_ACTION_LABELS,
   toRegistrationHistoryEvent,
 };
+

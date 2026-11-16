@@ -45,9 +45,10 @@ describe('Historical registration QR migration compatibility', () => {
     }
   });
 
-  it.each([[1, 0], [2, 1]])('preserves and scans a pre-0116 v%s ticket QR after migrations', async (_version, index) => {
+  it.each([[1, 0], [2, 1]])('preserves a pre-0116 v%s QR and requires kit pickup instead of entry', async (_version, index) => {
     const old = fixture.before[index];
     const code = fixture.fixtures.find((item) => item.id === old.id).qr;
+    const before = await testDb.pool.query('SELECT participant_profile_id, qr_code, checked_in FROM registrations_base WHERE id=$1', [old.id]);
     const res = {
       statusCode: 200,
       status(value) { this.statusCode = value; return this; },
@@ -63,13 +64,12 @@ describe('Historical registration QR migration compatibility', () => {
 
     expect(nextError).toBeUndefined();
     expect(res.statusCode).toBe(200);
-    // This dedicated fixture may have been scanned by an earlier run. Both
-    // statuses prove the legacy QR resolved to the unchanged historical row.
-    expect(['valid', 'already_used']).toContain(res.body.data.status);
+    expect(res.body.data.status).toBe('kit_only');
     const after = await testDb.pool.query(
       'SELECT participant_profile_id, qr_code, checked_in FROM registrations_base WHERE id = $1', [old.id],
     );
     expect(after.rows).toHaveLength(1);
-    expect(after.rows[0]).toMatchObject({ participant_profile_id: null, qr_code: code, checked_in: true });
+    expect(after.rows[0]).toEqual(before.rows[0]);
   });
 });
+

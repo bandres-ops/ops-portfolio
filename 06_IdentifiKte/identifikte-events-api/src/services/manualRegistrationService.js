@@ -3,7 +3,7 @@ const { ensureRegistrationQrCode } = require('./registrationQrCode');
 const { queueRegistrationQrEmail } = require('./registrationEmail');
 const { recordManualPaymentApproval } = require('./financialLedgerService');
 const { assertManualOperationsAllowed } = require('./emergencyControlService');
-const { createParticipantProfile } = require('./participantIdentityService');
+const { resolveRegistrationParticipant } = require('./registrationParticipantService');
 
 const normalizeManualRegistrationInput = (input = {}) => ({
   ...input,
@@ -38,12 +38,15 @@ const createManualRegistration = async ({ client, eventId, organizationId, actor
     const paymentProvider = 'manual';
     const source = isComplimentary ? 'complimentary' : 'manual';
     const paymentMethod = isComplimentary ? input.paymentMethod : input.paymentMethod;
-    const participantProfile = await createParticipantProfile({
+    const participantProfile = await resolveRegistrationParticipant({
       client,
       organizationId: lockedEvent.organization_id,
       fullName: input.fullName,
       email: input.email || null,
       phone: input.phone || null,
+      participantCredential: input.participantCredential,
+      participantProfileId: input.participantProfileId,
+      allowProfileSelection: true,
     });
     const insert = await client.query(
       `INSERT INTO registrations_base (
@@ -95,3 +98,4 @@ const createManualRegistration = async ({ client, eventId, organizationId, actor
 
 module.exports = { createManualRegistration };
 module.exports.normalizeManualRegistrationInput = normalizeManualRegistrationInput;
+

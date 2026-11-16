@@ -4,6 +4,8 @@ const { logger } = require('../config/logger');
 const { Readable } = require('stream');
 const { randomUUID } = require('node:crypto');
 const { MAX_ROWS, MAX_COLUMNS, MAX_CELL_CHARS } = require('../middleware/registrationImportUpload');
+const { normalizeCardNumber, resolveImportCardProfiles } = require('../services/importCardProfiles');
+const { AppError } = require('../middleware/errorHandler');
 
 async function importRegistrations(req, res, next) {
   try {
@@ -82,6 +84,7 @@ async function importRegistrations(req, res, next) {
     const ticketTypes = [];
     const ticketPrices = [];
     const paymentStatuses = [];
+    const cardNumbers = [];
 
     for (const row of data) {
       // Find email column
@@ -111,6 +114,7 @@ async function importRegistrations(req, res, next) {
       ticketTypes.push(ticketType);
       ticketPrices.push(parseFloat(ticketPrice));
       paymentStatuses.push(paymentStatus);
+      cardNumbers.push(normalizeCardNumber(row.card_number ?? row.numero_carnet ?? row.carnet));
     }
 
     if (emails.length > 0) {
@@ -130,6 +134,7 @@ async function importRegistrations(req, res, next) {
           [eventId, emails]
         );
         const existingProfiles = new Map(existingResult.rows.map((row) => [row.email, row.participant_profile_id]));
+        const cardProfiles = await resolveImportCardProfiles({ client, organizationId, cardNumbers });
         const existingEmails = new Set(existingResult.rows.map((row) => row.email));
         const identityIds = [];
         const profileIds = [];
@@ -137,7 +142,12 @@ async function importRegistrations(req, res, next) {
         const profileEmails = [];
         const profilePhones = [];
         const participantProfileIds = emails.map((email, index) => {
-          if (existingProfiles.has(email)) return existingProfiles.get(email) || null;
+          const selectedProfile = cardNumbers[index] ? cardProfiles.get(cardNumbers[index]) : null;
+          if (existingProfiles.has(email)) {
+            if (selectedProfile && selectedProfile !== existingProfiles.get(email)) throw new AppError('Una inscripción existente está vinculada a otro perfil. Corregí su vínculo explícitamente antes de importar.', 409, 'IMPORT_PROFILE_CONFLICT');
+            return existingProfiles.get(email) || null;
+          }
+          if (selectedProfile) return selectedProfile;
           const identityId = randomUUID();
           const profileId = randomUUID();
           identityIds.push(identityId);
@@ -226,3 +236,4 @@ async function importRegistrations(req, res, next) {
 module.exports = {
   importRegistrations
 };
+

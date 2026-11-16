@@ -95,8 +95,10 @@ describe('offline scanner owner isolation', () => {
       checkedIn: false,
     }]);
     const accepted = await store.validateOfflineScan(ownerA, 'idk:v2:ticket-a');
-    expect(accepted.status).toBe('valid');
-    expect(await store.getPendingOfflineScans(ownerA)).toHaveLength(1);
+    expect(accepted.status).toBe('connection_required');
+    expect(await store.getPendingOfflineScans(ownerA)).toHaveLength(0);
+    // A pending scan from an older app version still belongs only to its original owner.
+    sqlite.database(store.offlineScannerDatabaseName(ownerA)).state.queue.set('legacy-pending', { id: 'legacy-pending', event_id: ownerA.eventId, code: 'idk:v2:ticket-a', scanned_at: new Date().toISOString(), created_at: new Date().toISOString(), sync_status: 'pending' });
 
     // Logout removes downloaded attendee data but deliberately preserves the
     // pending operation in A's isolated database so it is not silently lost.
@@ -134,3 +136,4 @@ describe('offline scanner owner isolation', () => {
       .rejects.toThrow('identidad offline');
   });
 });
+

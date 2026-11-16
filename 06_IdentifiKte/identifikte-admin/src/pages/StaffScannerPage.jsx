@@ -107,6 +107,9 @@ const formatDateTime = (value) => {
 export default function StaffScannerPage() {
   const { logout, user } = useAuth();
   const { eventId } = useParams();
+  const [scannerMode, setScannerMode] = useState('entry');
+  const [kitEmailCode, setKitEmailCode] = useState('');
+  const [kitBusy, setKitBusy] = useState(false);
   const offlineScope = useMemo(() => ({ organizationId: user?.organizationId, userId: user?.id, eventId }), [user?.organizationId, user?.id, eventId]);
   const toast = useToast();
   const videoRef = useRef(null);
@@ -426,6 +429,30 @@ export default function StaffScannerPage() {
     processingRef.current = true;
 
     try {
+      if (scannerMode === 'kits') {
+        setKitBusy(true);
+        if (!kitEmailCode) {
+          if (!/^idk:v[12]:/.test(normalizedCode)) {
+            showOverlay('error', 'Presentá el QR del correo', 'Primero escaneá el QR de la inscripción.');
+            return;
+          }
+          const { data } = await api.post(`/api/events/${eventId}/kits/lookup`, { code: normalizedCode });
+          const kit = data?.data;
+          if (kit?.deliveredAt) { showOverlay('warning', 'Kit ya entregado', `Entregado el ${formatDateTime(kit.deliveredAt)}`, kit.registration?.full_name); return; }
+          if (!kit?.cardNumber) { showOverlay('error', 'Falta preparar el carnet', 'La organización debe emitir y preparar el carnet de este participante antes de entregar el kit.', kit?.registration?.full_name); return; }
+          setKitEmailCode(normalizedCode);
+          showOverlay('warning', 'Ahora escaneá el carnet', `Todavía no se registró la entrega. Buscá el carnet ${kit.cardNumber} y escanealo para confirmar.`, kit.registration?.full_name);
+          return;
+        }
+        const { data } = await api.post(`/api/events/${eventId}/kits/deliver`, { code: kitEmailCode, cardCode: normalizedCode });
+        setKitEmailCode('');
+        showOverlay('success', 'Kit entregado', 'La entrega quedó registrada. El ingreso al evento se registra por separado.', data?.data?.registration?.full_name);
+        return;
+      }
+      if (/^idk:v[12]:/.test(normalizedCode)) {
+        showOverlay('warning', 'QR para retiro de kit', 'Elegí Retiro de kits. Para ingresar al evento usá el carnet.');
+        return;
+      }
       const { data } = await api.post(`/api/events/${eventId}/scanner/scan`, { code: normalizedCode });
       const result = data?.data || {};
       const status = result.status || 'invalid';
@@ -465,6 +492,15 @@ export default function StaffScannerPage() {
         showOverlay('error', 'No pudimos reconocer este código QR', result.message || 'Verificá el código e intentá nuevamente.');
       }
     } catch (err) {
+      if (scannerMode === 'kits') {
+        if (err?.response?.data?.error?.code === 'KIT_ALREADY_DELIVERED') {
+          setKitEmailCode('');
+          showOverlay('warning', 'Kit ya entregado', 'La entrega ya está registrada. No entregues otro kit.');
+          return;
+        }
+        showOverlay('error', 'No pudimos confirmar la entrega', err?.response?.data?.error?.message || 'Se necesita conexión. Consultá el estado del retiro antes de entregar el kit.');
+        return;
+      }
       if (!normalizedCode.startsWith('idk:p1:')) console.error(err);
       if (normalizedCode.startsWith('idk:p1:') && (!navigator.onLine || !err?.response)) {
         showOverlay('error', 'No se pudo verificar el QR permanente', 'Este código requiere conexión al servidor. No se autorizó el ingreso.');
@@ -508,6 +544,7 @@ export default function StaffScannerPage() {
       showOverlay('error', 'Error de conexión', 'No pudimos validar el código. Revisá tu conexión e intentá nuevamente.');
     } finally {
       processingRef.current = false;
+      setKitBusy(false);
       setManualCode('');
       setSearchResults([]);
     }
@@ -548,14 +585,14 @@ export default function StaffScannerPage() {
   const toggleCheckIn = async (registration, newCheckedInState) => {
     try {
       if (newCheckedInState) {
-         await api.post(`/api/events/${eventId}/scanner/scan`, { code: registration.qrCodeValue || registration.qr_code });
+         setIsModalOpen(false);
+         await submitCode(registration.qrCodeValue || registration.qr_code, 'manual');
+         return;
       } else {
          toast.error("Revertir ingreso no está completamente implementado en el backend.");
          return;
       }
       
-      setIsModalOpen(false);
-      toast.success("Estado actualizado");
     } catch (err) {
       toast.error("Error al actualizar estado");
       console.error(err);
@@ -586,7 +623,7 @@ export default function StaffScannerPage() {
     return () => {
       if (scanTimerRef.current) window.clearInterval(scanTimerRef.current);
     };
-  }, [cameraStatus, eventId, overlayState]);
+  }, [cameraStatus, eventId, overlayState, scannerMode, kitEmailCode]);
 
   useEffect(() => {
     detectorRef.current = new BrowserQRCodeReader();
@@ -661,6 +698,17 @@ export default function StaffScannerPage() {
       {/* SCANNER CONTAINER */}
       <div className="flex-1 flex flex-col relative min-w-0 bg-[#121416]">
         
+        <div className="absolute left-4 right-4 top-24 z-40 flex flex-wrap items-center gap-2">
+            <label className="rounded-lg bg-[#1A1E1F] p-2 text-sm text-white">
+              Operación
+              <select aria-label="Operación del escáner" disabled={kitBusy} value={scannerMode} onChange={(event) => { setScannerMode(event.target.value); setKitEmailCode(''); lastCodeRef.current = ''; cooldownRef.current = 0; }} className="ml-2 bg-[#1A1E1F]">
+                <option value="entry">Ingreso con carnet</option>
+                <option value="kits">Retiro de kits</option>
+              </select>
+            </label>
+            {scannerMode === 'kits' && kitEmailCode && <button type="button" disabled={kitBusy} onClick={() => { setKitEmailCode(''); lastCodeRef.current = ''; cooldownRef.current = 0; }} className="rounded-lg bg-[#1A1E1F] p-2 text-sm text-white">Cancelar retiro</button>}
+        </div>
+
         {/* HEADER */}
         <div className="absolute top-0 left-0 right-0 z-40 flex items-center justify-between px-4 py-4 pointer-events-auto bg-gradient-to-b from-[#121416]/90 to-transparent">
             <div className="flex items-center bg-[#1A1E1F]/80 backdrop-blur-md py-2 px-4 rounded-full border border-[#30383A]">
@@ -676,13 +724,13 @@ export default function StaffScannerPage() {
                     ? 'border-[#22B982]/30 bg-[#22B982]/15 text-[#22B982]'
                     : 'border-[#F0A51B]/40 bg-[#F0A51B]/15 text-[#F0A51B]'
                 }`}
-                aria-label="Actualizar escaneos sin conexión"
+                aria-label="Comprobar conexión del escáner"
                 title={navigator.onLine
-                  ? `${offlineScannerStatus.recordsCount || 0} entradas descargadas${offlineScannerStatus.pending ? ` · ${offlineScannerStatus.pending} pendientes` : ''}`
-                  : `Sin conexión · ${offlineScannerStatus.pending || 0} ingresos pendientes de sincronización`}
+                  ? 'Los carnets y las entregas de kits requieren verificación con el servidor.'
+                  : 'Conectá el dispositivo para validar carnets o entregar kits.'}
               >
                 {offlineSyncing ? <RefreshCw size={15} className="animate-spin" /> : <WifiOff size={15} />}
-                <span className="hidden sm:inline">{navigator.onLine ? 'Sin conexión listo' : `Pendientes: ${offlineScannerStatus.pending || 0}`}</span>
+                <span className="hidden sm:inline">{navigator.onLine ? 'Verificación en línea' : 'Conexión requerida'}</span>
               </button>
             )}
             <button
@@ -1055,7 +1103,7 @@ export default function StaffScannerPage() {
                <div className="p-5 bg-[#121416] border-t border-[#30383A] flex gap-3 relative z-20">
                  {!selectedParticipant.checked_in ? (
                     <Button className="flex-1 min-h-[50px] text-base" variant="primary" onClick={() => submitCode(selectedParticipant.qrCodeValue || selectedParticipant.qr_code, 'manual').then(() => setIsModalOpen(false))}>
-                       Validar Ingreso
+                       {scannerMode === 'kits' ? 'Usar QR para retirar kit' : 'Validar Ingreso'}
                     </Button>
                  ) : (
                     <Button className="flex-1 min-h-[50px] text-base" variant="secondary" onClick={() => setUndoConfirmOpen(true)}>
@@ -1086,3 +1134,4 @@ export default function StaffScannerPage() {
     </div>
   );
 }
+

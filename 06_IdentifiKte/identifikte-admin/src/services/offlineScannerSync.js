@@ -1,7 +1,7 @@
 import api from './api';
 import { getPendingOfflineScans, settleOfflineScan } from './offlineScannerStore';
 
-const terminalResults = new Set(['invalid', 'already_used', 'unpaid', 'no_registration']);
+const terminalResults = new Set(['invalid', 'already_used', 'unpaid', 'no_registration', 'kit_only']);
 // Only explicit, understood scan rejections are terminal. Authentication,
 // authorization, rate limits, missing configuration and unknown errors may recover.
 const terminalRequestErrors = new Set(['INVALID_QR_FORMAT', 'INVALID_QR_PAYLOAD', 'INVALID_OFFLINE_SCAN_TIME']);

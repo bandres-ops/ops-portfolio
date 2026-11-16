@@ -87,29 +87,8 @@ export const replaceOfflineScannerCache = async (scope, registrations) => {
   return getOfflineScannerStatus(scope);
 };
 
-export const validateOfflineScan = async (scope, code) => {
-  const db = await getDatabase(scope);
-  if (!db) return { status: 'unavailable' };
-  const eventId = eventFrom(scope);
-  const status = await getOfflineScannerStatus(scope);
-  if (!status.ready) return { status: 'cache_expired', cachedAt: status.cachedAt };
-  const result = await db.query('SELECT registration_id, full_name, ticket_type, checked_in, checked_in_at FROM scanner_cache WHERE event_id = ? AND code = ?', [eventId, code]);
-  const registration = result.values?.[0];
-  if (!registration) return { status: 'invalid' };
-  if (Number(registration.checked_in)) return { status: 'already_used', registration };
-  const id = crypto.randomUUID();
-  const scannedAt = new Date().toISOString();
-  await db.beginTransaction();
-  try {
-    await db.run('INSERT INTO offline_scan_queue (id, event_id, code, scanned_at, created_at) VALUES (?, ?, ?, ?, ?)', [id, eventId, code, scannedAt, scannedAt], false);
-    await db.run('UPDATE scanner_cache SET checked_in = 1, checked_in_at = ? WHERE event_id = ? AND code = ?', [scannedAt, eventId, code], false);
-    await db.commitTransaction();
-  } catch (error) {
-    await db.rollbackTransaction().catch(() => {});
-    throw error;
-  }
-  return { status: 'valid', registration, id, scannedAt, pending: status.pending + 1 };
-};
+// Entry requires a current card and live payment/revocation checks.
+export const validateOfflineScan = async () => ({ status: 'connection_required' });
 
 export const markOfflineScannerCheckedIn = async (scope, code, checkedInAt = new Date().toISOString()) => {
   const db = await getDatabase(scope);
@@ -145,3 +124,4 @@ export const isolateOfflineScannerOwner = async (owner) => {
   }
 };
 export const resetOfflineScannerConnectionsForTests = () => { connection = undefined; databases.clear(); };
+

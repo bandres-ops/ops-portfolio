@@ -9,6 +9,7 @@ import { captureCurrentLocation } from '../services/incidentLocation';
 import { hasEffectivePermission } from '../services/permissions';
 
 const RESULT_META = {
+  kit_only: { label: 'QR para retiro de kit; ingresá con tu carnet', icon: TriangleAlert, className: 'warning' },
   valid: { label: 'Valido', icon: CheckCircle2, className: 'success' },
   already_used: { label: 'Ya utilizado', icon: Clock3, className: 'warning' },
   invalid: { label: 'Invalido', icon: XCircle, className: 'danger' },
@@ -368,3 +369,4 @@ export default function ScannerPage() {
     </MobileShell>
   );
 }
+

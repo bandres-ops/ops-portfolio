@@ -1,6 +1,5 @@
 const db = require('../config/database');
 const { AppError } = require('../middleware/errorHandler');
-const { verifyQrPayload } = require('../services/qrCrypto');
 const { resolveActiveCredential } = require('../services/participantCredentialService');
 const { normalizeScannerCode, classifyScannerCode } = require('../services/scannerQrParser');
 
@@ -433,6 +432,9 @@ const scanControl = async (req, res, next) => {
   try {
     const code = normalizeScannerCode(req.body.code);
     const parsed = classifyScannerCode(code);
+    if (parsed.type === 'registration') {
+      return res.json({ success: true, data: { status: 'kit_only', message: 'El QR del correo es para retirar el kit. Presentá el carnet para este control.' } });
+    }
     if (!code || !['registration', 'participant'].includes(parsed.type) || parsed.malformed) {
       return res.json({ success: true, data: { status: 'invalid', message: 'QR inválido o no reconocido' } });
     }
@@ -451,15 +453,6 @@ const scanControl = async (req, res, next) => {
         if (matches.rowCount !== 1) return { status: matches.rowCount ? 'ambiguous_registration' : 'no_registration', message: matches.rowCount ? 'No se pudo resolver una inscripción única' : 'Participante reconocido, pero sin inscripción para este evento' };
         registrationId = matches.rows[0].id;
         source = 'QR_P1';
-      } else {
-        const event = await client.query(`SELECT settings FROM events WHERE id=$1 AND organization_id=$2`, [eventId(req), orgId(req)]);
-        const secret = event.rows[0]?.settings?.qr_secret;
-        const payload = secret ? verifyQrPayload(code, secret) : null;
-        if (!payload?.valid || payload.eventId !== eventId(req)) return { status: 'invalid', message: 'QR inválido o no reconocido' };
-        registrationId = payload.registrationId;
-        source = code.startsWith('idk:v2:') ? 'QR_V2' : 'QR_V1';
-        const matches = await client.query(`SELECT id FROM registrations_base WHERE id=$1 AND event_id=$2 AND organization_id=$3 AND qr_code=$4 AND deleted_at IS NULL`, [registrationId, eventId(req), orgId(req), code]);
-        if (!matches.rowCount) return { status: 'invalid', message: 'QR inválido o no reconocido' };
       }
       const eligible = await client.query(`SELECT id,full_name,ticket_type FROM registrations_base r WHERE r.id=$3 AND ${eligibleSql} FOR SHARE OF r`, [eventId(req), orgId(req), registrationId]);
       if (!eligible.rowCount) return { status: 'unpaid', message: 'La inscripción no está habilitada para este evento' };
@@ -503,3 +496,4 @@ const scanControl = async (req, res, next) => {
 };
 
 module.exports = { listControls, createControl, updateControl, archiveControl, openControl, closeControl, getSummary, listRoster, getRegistrationAttendance, listAttendanceIncidents, createAttendanceIncident, updateAttendanceIncident, listRosterCandidates, addRoster, excludeRoster, markPresence, scanControl };
+

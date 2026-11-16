@@ -83,6 +83,7 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
   const [profileSearchLoading, setProfileSearchLoading] = useState(false);
   const [profileLinkSaving, setProfileLinkSaving] = useState(false);
   const [profileLinkError, setProfileLinkError] = useState('');
+  const [profileLinkReason, setProfileLinkReason] = useState('');
   const { user } = useAuth();
 
   const isHighLevelAdmin = canUseEventSection(user, 'staff.read');
@@ -134,6 +135,7 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
       setProfileCandidates([]);
       setSelectedProfile(null);
       setProfileLinkError('');
+      setProfileLinkReason('');
     }
     return () => {
       document.body.style.overflow = '';
@@ -170,7 +172,7 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
 
   useEffect(() => {
     const query = profileSearch.trim();
-    const canLink = isOpen && registrationDetails && !registrationDetails.participant_profile_id
+    const canLink = isOpen && registrationDetails && !registrationDetails.checked_in
       && ['admin', 'owner'].includes(user?.role);
     if (!canLink || query.length < 2) {
       setProfileCandidates([]);
@@ -202,6 +204,7 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
     try {
       const response = await api.patch(`/api/events/${event.id}/registrations/${registration.id}/profile-link`, {
         participantProfileId: selectedProfile.id,
+        ...(registrationDetails.participant_profile_id ? { previousProfileId: registrationDetails.participant_profile_id, reason: profileLinkReason } : {}),
       });
       const linked = response.data?.data;
       setRegistrationDetails((current) => ({
@@ -591,11 +594,11 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
           
           {activeTab === 'perfil' && (
             <div className="space-y-8">
-              {registrationDetails && !registrationDetails.participant_profile_id && ['admin', 'owner'].includes(user?.role) && (
+              {registrationDetails && !registrationDetails.checked_in && ['admin', 'owner'].includes(user?.role) && (
                 <section className="space-y-3 rounded-xl border border-amber-500/30 bg-amber-500/[.05] p-4">
                   <div>
                     <h3 className="text-xs font-bold uppercase tracking-wider text-text-primary">Vincular perfil del participante</h3>
-                    <p className="mt-1 text-xs text-text-secondary">Esta inscripción todavía no está asociada a un perfil. Busca y elige manualmente un perfil de esta organización; la coincidencia de correo no realiza la vinculación.</p>
+                    <p className="mt-1 text-xs text-text-secondary">Si esta persona ya tiene carnet, seleccioná su perfil existente antes del retiro del kit. Una corrección no borra perfiles ni historiales y se bloquea si ya hubo actividad.</p>
                   </div>
                   <label className="block text-xs font-semibold text-text-secondary" htmlFor="registration-profile-search">Buscar perfiles</label>
                   <input
@@ -627,7 +630,8 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
                     <div className="space-y-3 rounded-lg border border-border-default bg-background p-3">
                       <p className="text-sm text-text-primary"><strong>Inscripción:</strong> {event?.name} · {registrationDetails.full_name || registration.id}</p>
                       <p className="text-sm text-text-primary"><strong>Perfil elegido:</strong> {selectedProfile.full_name}</p>
-                      <p className="text-xs text-amber-200">Esta acción hará que la inscripción quede asociada a este participante.</p>
+                      <p className="text-xs text-amber-200">Confirmá que el carnet y la inscripción pertenecen a la misma persona. Esta inscripción quedará asociada al perfil seleccionado.</p>
+                      {registrationDetails.participant_profile_id && <label className="block text-xs text-text-secondary">Motivo de la corrección<input value={profileLinkReason} onChange={(event) => setProfileLinkReason(event.target.value)} minLength={5} maxLength={500} className="mt-1 w-full rounded border border-border bg-background p-2" /></label>}
                       <button type="button" onClick={handleLinkRegistrationProfile} disabled={profileLinkSaving} className="rounded-lg bg-brand-primary px-4 py-2 text-sm font-bold text-black disabled:opacity-50">
                         {profileLinkSaving ? 'Vinculando…' : 'Confirmar vínculo'}
                       </button>
@@ -906,3 +910,4 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
 });
 
 export default RegistrationDetailsModal;
+

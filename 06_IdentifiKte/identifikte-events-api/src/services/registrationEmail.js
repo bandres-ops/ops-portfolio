@@ -87,7 +87,8 @@ const buildRegistrationQrEmailText = (payload) => {
   return [
     `Hola ${fullName},`,
     '',
-    `Tu pago fue confirmado y ya tenes tu QR para ${eventName}.`,
+    `Tu pago fue confirmado y ya tenes tu QR para retirar el kit de ${eventName}.`,
+    'Para ingresar al evento usá tu carnet vigente; verificaremos tu inscripción y pago.',
     'En las próximas horas te agregaremos al grupo oficial de WhatsApp de La Lujaneta para ir juntos en la pere 🤗',
     `Fecha: ${eventDates}.`,
     `Ubicacion: ${eventLocation}.`,
@@ -157,7 +158,7 @@ const buildRegistrationQrEmailHtml = (payload) => {
         <img src="cid:${QR_EMAIL_CID}" alt="Código QR de acceso para ${fullName}" width="280" height="280" style="display:block; width:280px; height:280px; border-radius:12px;" />
       </div>
       <p style="margin:16px 0 0 0; font-size:13px; color:#747D79;">
-        Presentá este código QR en la entrada del evento.
+        Presentá este código QR para retirar tu kit. Para ingresar al evento usá tu carnet vigente; verificaremos tu inscripción y pago.
       </p>
     </div>
 
@@ -306,3 +307,4 @@ module.exports = {
   buildRegistrationQrEmailHtml,
   buildRegistrationQrEmailText,
 };
+

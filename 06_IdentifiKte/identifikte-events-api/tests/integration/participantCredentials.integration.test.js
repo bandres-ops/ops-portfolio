@@ -328,7 +328,7 @@ describe('Permanent participant credentials and dual scanner', () => {
     expect(new Set([revoked.body.data.message, unknown.body.data.message, manipulated.body.data.message]).size).toBe(1);
   });
 
-  it('continues to accept v1/v2 registration QRs and a historical unlinked registration', async () => {
+  it('routes historical v1/v2 emailed QRs to kit pickup without changing identity or check-in', async () => {
     await testDb.pool.query(
       `UPDATE events_base SET settings = settings || $1::jsonb WHERE id = $2`,
       [JSON.stringify({ qr_secret: 'permanent-qr-legacy-test-secret' }), eventId],
@@ -341,8 +341,8 @@ describe('Permanent participant credentials and dual scanner', () => {
     await testDb.pool.query(`UPDATE registrations_base SET qr_code = $1, qr_generation = 2 WHERE id = $2`, [qrV2, legacyV2.id]);
     const resultV1 = await scan(eventId, `identifikte:${qrV1}`);
     const resultV2 = await scan(eventId, `identifikte:${qrV2}`);
-    expect(resultV1.body.data.status).toBe('valid');
-    expect(resultV2.body.data.status).toBe('valid');
+    expect(resultV1.body.data.status).toBe('kit_only');
+    expect(resultV2.body.data.status).toBe('kit_only');
     const profileNull = await testDb.pool.query(`SELECT participant_profile_id FROM registrations_base WHERE id = $1`, [legacyV1.id]);
     expect(profileNull.rows[0].participant_profile_id).toBeNull();
   });
@@ -378,3 +378,4 @@ describe('Permanent participant credentials and dual scanner', () => {
     expect(denied.status).toBe(403);
   });
 });
+

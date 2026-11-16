@@ -41,6 +41,9 @@ const logger = pino({
       'req.body.phone',
       'req.body.newPassword',
       'req.body.code',
+      'req.body.cardCode',
+      'req.body.participantCredential',
+      'req.body.participant_credential',
       'req.body.setupToken',
       'req.body.challengeToken',
       'req.body.recoveryCode',
@@ -69,3 +72,4 @@ const logger = pino({
 });
 
 module.exports = { logger, serializeError };
+

@@ -235,6 +235,8 @@ router.post('/:eventId/registrations/:regId/mark-paid', requirePermission(PERMIS
 router.post('/:eventId/registrations/:regId/resend-qr', requirePermission(PERMISSIONS.REGISTRATIONS_MARK_PAID), validateRequest(resendRegistrationQrValidation), resendRegistrationQr);
 router.post('/:eventId/scanner/:regId/audit-medical', requirePermission(PERMISSIONS.MEDICAL_DATA_READ), auditAction({ action: 'reveal_medical_info', entity: 'registration', getEntityId: (req) => req.params.regId }), auditMedicalReveal);
 router.get('/:eventId/scanner/offline-cache', requireStaffAccess, requirePermission(PERMISSIONS.REGISTRATIONS_READ), getOfflineScannerCache);
+router.post('/:eventId/kits/lookup', requireStaffAccess, requirePermission(PERMISSIONS.REGISTRATIONS_READ), validateRequest(require('../validation/kitPickupSchemas').lookupValidation), require('../controllers/kitPickupController').lookupKit);
+router.post('/:eventId/kits/deliver', requireStaffAccess, requirePermission(PERMISSIONS.REGISTRATIONS_READ), validateRequest(require('../validation/kitPickupSchemas').deliverValidation), auditAction({ action: 'kit.delivered', entity: 'registration' }), require('../controllers/kitPickupController').deliverKit);
 router.post('/:eventId/scanner/scan', requireStaffAccess, requirePermission(PERMISSIONS.REGISTRATIONS_READ), validateRequest(scanRegistrationValidation), auditAction({ action: 'checkin_qr', entity: 'registration' }), scanRegistration);
 
 // Participant attendance controls are independent from general event check-in.
@@ -354,3 +356,4 @@ router.post('/:eventId/coupons', requirePermission(PERMISSIONS.EVENT_FORM_MANAGE
 router.delete('/:eventId/coupons/:couponId', requirePermission(PERMISSIONS.EVENT_FORM_MANAGE), deleteCoupon);
 
 module.exports = router;
+

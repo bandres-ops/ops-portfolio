@@ -1,6 +1,7 @@
 // Real SQLite on disk behind the Capacitor bridge: restarting closes the handle,
 // resets application modules and reopens the same database file.
 import { createRequire } from 'node:module';
+import { randomUUID } from 'node:crypto';
 const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite');
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -45,7 +46,11 @@ async function restart() {
 }
 async function enqueue(code = 'idk:v1:test') {
   await store.replaceOfflineScannerCache(scope, [{ code, registrationId: 'registration-1', fullName: 'Synthetic Participant', checkedIn: false }]);
-  return store.validateOfflineScan(scope, code);
+  expect((await store.validateOfflineScan(scope, code)).status).toBe('connection_required');
+  // Recreate a pending receipt left by an earlier client; new offline entries are disabled.
+  const id = randomUUID(); const scannedAt = new Date().toISOString();
+  state.db.prepare('INSERT INTO offline_scan_queue(id,event_id,code,scanned_at,created_at) VALUES(?,?,?,?,?)').run(id, scope.eventId, code, scannedAt, scannedAt);
+  return { id, scannedAt };
 }
 beforeEach(async () => {
   directory = mkdtempSync(join(tmpdir(), 'identifikte-f04-'));
@@ -78,7 +83,7 @@ describe('durable offline scan retries', () => {
     await restart();
     expect(await store.getPendingOfflineScans(scope)).toHaveLength(2);
   });
-  it.each(['invalid', 'unpaid', 'already_used', 'no_registration'])('stores the explicit terminal outcome %s across restart', async (status) => {
+  it.each(['invalid', 'unpaid', 'already_used', 'no_registration', 'kit_only'])('stores the explicit terminal outcome %s across restart', async (status) => {
     await enqueue();
     state.post.mockResolvedValue({ status: 200, data: { success: true, data: { status } } });
     await worker.syncPendingOfflineScans(scope); await restart();
@@ -126,7 +131,7 @@ describe('durable offline scan retries', () => {
     expect(second).toBe(first);
     await vi.waitFor(() => expect(state.post).toHaveBeenCalledTimes(1));
     resolve(success); await first;
-    expect((await store.validateOfflineScan(scope, 'idk:v1:test')).status).toBe('already_used');
+    expect((await store.validateOfflineScan(scope, 'idk:v1:test')).status).toBe('connection_required');
     expect(state.db.prepare('SELECT COUNT(*) AS count FROM offline_scan_queue').get().count).toBe(1);
   });
   it('rejects unsupported local terminal states', async () => {

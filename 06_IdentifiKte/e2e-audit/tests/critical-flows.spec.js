@@ -141,7 +141,7 @@ test.describe.serial('IdentifiKTe critical E2E flows', () => {
     registration = registrationResult.rows[0];
   });
 
-  test('aprueba pago con webhook controlado, genera QR y permite check-in', async () => {
+  test('aprueba pago, entrega el kit con el QR del correo y registra ingreso con el carnet', async () => {
     const expectedAmount = Number(registration.buyer_total ?? registration.ticket_price);
     expect(expectedAmount).toBeGreaterThan(0);
     const paymentId = `e2e-payment-${registration.id}-${expectedAmount}`;
@@ -169,13 +169,31 @@ test.describe.serial('IdentifiKTe critical E2E flows', () => {
     expect((await statusResponse.json()).data.payment_status).toBe('paid');
 
     const db = require('../../identifikte-events-api/tests/integration/testDatabase');
-    const qrResult = await db.query('SELECT qr_code FROM registrations WHERE id = $1', [registration.id]);
+    const qrResult = await db.query('SELECT qr_code,participant_profile_id,checked_in FROM registrations WHERE id = $1', [registration.id]);
     registration.qr_code = qrResult.rows[0].qr_code;
     expect(registration.qr_code).toMatch(/^idk:v1:/);
 
-    const scan = await api.post(`/api/events/${event.id}/scanner/scan`, {
+    const emailEntry = await api.post(`/api/events/${event.id}/scanner/scan`, {
       headers: auth(staffToken),
       data: { code: registration.qr_code },
+    });
+    expect((await emailEntry.json()).data.status).toBe('kit_only');
+    const profileId = qrResult.rows[0].participant_profile_id;
+    expect(profileId).toBeTruthy();
+    const issued = await api.post(`/api/organization/participants/${profileId}/card/issue`, { headers: auth(organizerToken), data: {} });
+    expect(issued.status()).toBe(201);
+    const card = (await issued.json()).data;
+    const lookup = await api.post(`/api/events/${event.id}/kits/lookup`, { headers: auth(staffToken), data: { code: registration.qr_code } });
+    expect(lookup.status()).toBe(200);
+    expect((await lookup.json()).data.cardNumber).toBe(card.card.card_number);
+    const handover = { code: registration.qr_code, cardCode: card.qrPayload };
+    const pickup = await api.post(`/api/events/${event.id}/kits/deliver`, { headers: auth(staffToken), data: handover });
+    expect(pickup.status()).toBe(200);
+    expect((await db.query('SELECT checked_in FROM registrations WHERE id=$1', [registration.id])).rows[0].checked_in).toBe(false);
+    const duplicate = await api.post(`/api/events/${event.id}/kits/deliver`, { headers: auth(staffToken), data: handover });
+    expect(duplicate.status()).toBe(409);
+    const scan = await api.post(`/api/events/${event.id}/scanner/scan`, {
+      headers: auth(staffToken), data: { code: card.qrPayload },
     });
     expect(scan.status()).toBe(200);
     expect((await scan.json()).data.status).toBe('valid');

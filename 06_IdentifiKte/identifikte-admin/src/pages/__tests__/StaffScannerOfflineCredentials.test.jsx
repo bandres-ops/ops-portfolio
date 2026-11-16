@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import StaffScannerPage from '../StaffScannerPage';
 import api from '../../services/api';
@@ -55,14 +55,12 @@ describe('StaffScannerPage offline credential handling', () => {
     expect(markOfflineScannerCheckedIn).not.toHaveBeenCalled();
   });
 
-  it.each(['identifikte:idk:v1:legacy-ticket', 'identifikte:idk:v2:legacy-ticket'])('keeps %s on the existing offline validation path', async (qrCodeValue) => {
+  it.each(['identifikte:idk:v1:legacy-ticket', 'identifikte:idk:v2:legacy-ticket'])('routes %s to kit pickup without authorizing cached entry', async (qrCodeValue) => {
     await selectParticipant(qrCodeValue);
 
-    await waitFor(() => expect(validateOfflineScan).toHaveBeenCalledWith(
-      { organizationId: 'org-a', userId: 'user-a', eventId: 'event-1' },
-      qrCodeValue.slice('identifikte:'.length)
-    ));
-    expect(await screen.findByText('Acceso validado sin conexión')).toBeInTheDocument();
+    expect(await screen.findByText('QR para retiro de kit')).toBeInTheDocument();
+    expect(validateOfflineScan).not.toHaveBeenCalled();
     expect(markOfflineScannerCheckedIn).not.toHaveBeenCalled();
   });
 });
+

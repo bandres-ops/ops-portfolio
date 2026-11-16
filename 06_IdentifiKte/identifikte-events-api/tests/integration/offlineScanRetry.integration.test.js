@@ -7,7 +7,6 @@ import helpers from './helpers.js';
 const jwt = require('jsonwebtoken');
 const crypto = require('node:crypto');
 const { JWT_SECRET } = require('../../src/config/env');
-const { generateQrPayload } = require('../../src/services/qrCrypto');
 let fixtures, payload;
 const scan = () => request(app).post(`/api/events/${fixtures.paidEvent.id}/scanner/scan`).set({ Authorization: `Bearer ${jwt.sign({
   id: fixtures.staffUser.id, role: fixtures.staffUser.role, email: fixtures.staffUser.email,
@@ -22,8 +21,13 @@ beforeEach(async () => {
   await clearFault(); await helpers.resetDatabase(); fixtures = await helpers.seedBaseFixtures();
   const secret = 'f04-synthetic-qr-key';
   await database.query("UPDATE events_base SET settings = settings || $2::jsonb WHERE id = $1", [fixtures.paidEvent.id, JSON.stringify({ qr_secret: secret })]);
-  const code = generateQrPayload(fixtures.paidEvent.id, fixtures.pendingRegistration.id, secret);
-  await database.query("UPDATE registrations_base SET qr_code = $2, payment_status = 'paid' WHERE id = $1", [fixtures.pendingRegistration.id, code]);
+  const organizationId = fixtures.admin.organization_id;
+  const identity = await database.query('INSERT INTO participant_identities(created_in_organization_id) VALUES($1) RETURNING id', [organizationId]);
+  const profile = await database.query('INSERT INTO organization_participant_profiles(organization_id,participant_identity_id,full_name) VALUES($1,$2,$3) RETURNING id', [organizationId, identity.rows[0].id, 'Retry participant']);
+  const token = crypto.randomBytes(32).toString('hex');
+  const code = 'idk:p1:' + token;
+  await database.query('INSERT INTO participant_credentials(organization_id,participant_profile_id,token_hash,issued_by) VALUES($1,$2,$3,$4)', [organizationId, profile.rows[0].id, crypto.createHash('sha256').update(token).digest('hex'), fixtures.admin.id]);
+  await database.query("UPDATE registrations_base SET participant_profile_id = $2, payment_status = 'paid' WHERE id = $1", [fixtures.pendingRegistration.id, profile.rows[0].id]);
   payload = { code, clientScanId: crypto.randomUUID(), offlineScannedAt: new Date().toISOString() };
 });
 afterAll(async () => { await clearFault(); await helpers.resetDatabase(); await database.pool.end(); });
@@ -56,3 +60,4 @@ describe('offline scan idempotent retries', () => {
     await expectOneScan();
   });
 });
+

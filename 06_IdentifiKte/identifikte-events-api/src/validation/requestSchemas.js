@@ -108,6 +108,7 @@ const publicEventParamsSchema = z
   .strict();
 const publicRegistrationBodySchema = z
   .object({
+    participant_credential: z.string().trim().max(255).optional(),
     full_name: z.string().trim().min(1, 'Nombre completo requerido'),
     email: z.string().trim().min(1, 'Email requerido').email('Email inválido'),
     phone: z.string().trim().min(1, 'Teléfono requerido').max(30, 'Teléfono demasiado largo'),
@@ -128,7 +129,13 @@ const registrationParamsSchema = z
     regId: uuidSchema,
   })
   .strict();
-const registrationProfileLinkBodySchema = z.object({ participantProfileId: uuidSchema }).strict();
+const registrationProfileLinkBodySchema = z.object({
+  participantProfileId: uuidSchema,
+  previousProfileId: uuidSchema.optional(),
+  reason: z.string().trim().min(5).max(500).optional(),
+}).strict().superRefine((value, ctx) => {
+  if (value.previousProfileId && !value.reason) ctx.addIssue({ code: 'custom', path: ['reason'], message: 'Indicá el motivo de la corrección de identidad.' });
+});
 const paginationQuerySchema = (defaultLimit, maxLimit) =>
   z
     .object({
@@ -458,6 +465,8 @@ const emergencyRevokeBodySchema = z.object({
 }).strict();
 
 const manualRegistrationBodySchema = z.object({
+  participantCredential: z.string().trim().max(255).optional(),
+  participantProfileId: uuidSchema.optional(),
   fullName: z.string().trim().min(1).max(255),
   email: z.string().trim().email().max(255),
   phone: z.string().trim().max(50).optional().nullable(),
@@ -789,3 +798,4 @@ module.exports = {
   auditActionFields,
   auditEntityFields,
 };
+

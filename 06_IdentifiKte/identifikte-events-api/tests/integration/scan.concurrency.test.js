@@ -8,7 +8,6 @@ import { createRequire } from 'node:module';
 
 const { prepareDatabase, resetDatabase } = helpers;
 const require = createRequire(import.meta.url);
-const { generateQrPayload } = require('../../src/services/qrCrypto.js');
 const { logger } = require('../../src/config/logger.js');
 
 describe('Scanner Concurrency and Double-Scan Prevention (Financial Grade)', () => {
@@ -115,8 +114,12 @@ describe('Scanner Concurrency and Double-Scan Prevention (Financial Grade)', () 
       [eventId, organizationId]
     );
     const regId = regResult.rows[0].id;
-    const qrCode = generateQrPayload(eventId, regId, qrSecret);
-    await db.pool.query('UPDATE registrations SET qr_code = $1 WHERE id = $2', [qrCode, regId]);
+    const identity = await db.pool.query('INSERT INTO participant_identities(created_in_organization_id) VALUES($1) RETURNING id', [organizationId]);
+    const profile = await db.pool.query('INSERT INTO organization_participant_profiles(organization_id,participant_identity_id,full_name) VALUES($1,$2,$3) RETURNING id', [organizationId, identity.rows[0].id, 'John Doe']);
+    await db.pool.query('UPDATE registrations_base SET participant_profile_id=$1 WHERE id=$2', [profile.rows[0].id, regId]);
+    const token = crypto.randomBytes(32).toString('hex');
+    const qrCode = 'idk:p1:' + token;
+    await db.pool.query("INSERT INTO participant_credentials(organization_id,participant_profile_id,token_hash,issued_by) VALUES($1,$2,$3,$4)", [organizationId, profile.rows[0].id, crypto.createHash('sha256').update(token).digest('hex'), adminId]);
 
     // 2. Simulate 10 simultaneous scan requests for the SAME QR CODE
     const auditWriteError = vi.spyOn(logger, 'error').mockImplementation(() => logger);
@@ -179,3 +182,4 @@ describe('Scanner Concurrency and Double-Scan Prevention (Financial Grade)', () 
     }
   });
 });
+

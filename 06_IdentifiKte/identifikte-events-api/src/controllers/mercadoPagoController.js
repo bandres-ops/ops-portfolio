@@ -6,7 +6,7 @@ const { queueRegistrationQrEmail } = require('../services/registrationEmail');
 const { queuePendingPaymentEmail } = require('../services/pendingPaymentEmail');
 const { ensureGuestAccount, loadEventForCheckout, getConsumedOptions } = require('../services/registrationCore');
 const { assertEventRegistrationsOpen } = require('../services/eventCompletion');
-const { createParticipantProfile } = require('../services/participantIdentityService');
+const { resolveRegistrationParticipant } = require('../services/registrationParticipantService');
 const { checkOrgLimit } = require('../middleware/checkLimits');
 const mercadoPagoService = require('../services/mercadoPagoService');
 const { resolveEventBillingContext } = require('../services/billing/planResolutionService');
@@ -286,17 +286,19 @@ const createRegistrationCheckout = async (req, res, next) => {
 
     // Always remove password from additional_data before saving to registrations table
     delete additionalData.password;
+    delete additionalData.participant_credential;
 
-    // Only reuse the profile already attached to this exact idempotent
-    // registration. A contact detail alone never locates/reuses a person.
-    const participantProfile = existing?.participant_profile_id
+    // A current card proves continuity across events. Otherwise preserve only
+    // this exact retry's profile; contact details alone never identify a person.
+    const participantProfile = existing?.participant_profile_id && !req.body.participant_credential
       ? { id: existing.participant_profile_id }
-      : await createParticipantProfile({
+      : await resolveRegistrationParticipant({
         client,
         organizationId: event.organization_id,
         fullName: coreValues.full_name,
         email: coreValues.email,
         phone: coreValues.phone,
+        participantCredential: req.body.participant_credential,
       });
 
     const registrationResult = await client.query(
@@ -339,7 +341,7 @@ const createRegistrationCheckout = async (req, res, next) => {
             identifikte_fee_amount = EXCLUDED.identifikte_fee_amount,
             buyer_total = EXCLUDED.buyer_total,
             payment_provider = EXCLUDED.payment_provider,
-            participant_profile_id = COALESCE(registrations_base.participant_profile_id, EXCLUDED.participant_profile_id),
+            participant_profile_id = EXCLUDED.participant_profile_id,
             updated_at = NOW()
         WHERE registrations_base.payment_status IN ('pending', 'failed')
         RETURNING *
@@ -1044,3 +1046,4 @@ module.exports = {
   createRegistrationCheckout,
   mercadoPagoWebhook,
 };
+

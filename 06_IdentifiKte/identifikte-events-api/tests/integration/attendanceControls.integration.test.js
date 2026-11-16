@@ -1,4 +1,5 @@
 import request from 'supertest';
+import crypto from 'node:crypto';
 import { beforeAll, beforeEach, afterAll, describe, expect, it } from 'vitest';
 import { createRequire } from 'node:module';
 import app from '../../src/app.js';
@@ -28,7 +29,12 @@ describe('event attendance controls', () => {
     const registration = await createRegistration({ eventId, fullName: name, email: `${name.toLowerCase().replaceAll(' ', '.')}@example.test`, paymentStatus: status });
     const qr = generateQrPayload(eventId, registration.id, qrSecret, 1);
     await testDb.pool.query(`UPDATE registrations_base SET qr_code=$1 WHERE id=$2`, [qr, registration.id]);
-    return { ...registration, qr_code: qr };
+    const identity = await testDb.pool.query('INSERT INTO participant_identities(created_in_organization_id) VALUES($1) RETURNING id', [organizationId]);
+    const profile = await testDb.pool.query('INSERT INTO organization_participant_profiles(organization_id,participant_identity_id,full_name) VALUES($1,$2,$3) RETURNING id', [organizationId, identity.rows[0].id, name]);
+    await testDb.pool.query('UPDATE registrations_base SET participant_profile_id=$1 WHERE id=$2', [profile.rows[0].id, registration.id]);
+    const token = crypto.randomBytes(32).toString('hex');
+    await testDb.pool.query('INSERT INTO participant_credentials(organization_id,participant_profile_id,token_hash,issued_by) VALUES($1,$2,$3,$4)', [organizationId, profile.rows[0].id, crypto.createHash('sha256').update(token).digest('hex'), fixtures.admin.id]);
+    return { ...registration, qr_code: 'idk:p1:' + token };
   };
   const scan = (controlId, code, token = staffToken) => request(app)
     .post(endpoint(controlId, '/scan')).set(auth(token)).send({ code });
@@ -87,14 +93,14 @@ describe('event attendance controls', () => {
     expect(await summary(second.id)).toMatchObject({ expected: 1, present: 0, pending: 1 });
   });
 
-  it('accepts v2 and rejects pending, unknown cashless, and out-of-roster registrations', async () => {
+  it('routes emailed v2 to kit pickup and rejects unpaid, unknown cashless, and out-of-roster cards', async () => {
     const v2registration = await makeRegistration('Version Two');
     const v2 = generateQrPayload(eventId, v2registration.id, qrSecret, 2);
     await testDb.pool.query(`UPDATE registrations_base SET qr_code=$1 WHERE id=$2`, [v2, v2registration.id]);
     const pending = await makeRegistration('Unpaid', 'pending');
     const control = (await create('QR checks', 1)).body.data.control;
     await open(control.id);
-    expect((await scan(control.id, v2)).body.data.status).toBe('valid');
+    expect((await scan(control.id, v2)).body.data.status).toBe('kit_only');
     expect((await scan(control.id, pending.qr_code)).body.data.status).toBe('unpaid');
     expect((await scan(control.id, '00000000-0000-0000-0000-000000000001')).body.data.status).toBe('invalid');
     const late = await makeRegistration('Late Participant');
@@ -383,3 +389,4 @@ describe('event attendance controls', () => {
     } finally { client.release(); }
   });
 });
+

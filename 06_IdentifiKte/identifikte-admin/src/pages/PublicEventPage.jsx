@@ -1,3 +1,4 @@
+import ExistingCardInput from '../components/registration/ExistingCardInput';
 import  { Fragment, useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import 'react-quill-new/dist/quill.snow.css';
@@ -123,6 +124,8 @@ export default function PublicEventPage() {
   useEffect(() => setEventForcedClosed(false), [slug]);
 
   const [submitting, setSubmitting] = useState(false);
+  const [participantCredential, setParticipantCredential] = useState('');
+  const [readingParticipantCard, setReadingParticipantCard] = useState(false);
   const [formError, setFormError] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
   
@@ -336,6 +339,7 @@ export default function PublicEventPage() {
   };
 
   const submitFinal = async (validatedData) => {
+    if (readingParticipantCard) { setFormError('Esperá a que termine la lectura del carnet.'); return; }
     setSubmitting(true);
     setFormError('');
     try {
@@ -375,7 +379,7 @@ export default function PublicEventPage() {
       }
 
       await acceptRegistrationAndContinue({
-        acceptRegistration: () => api.post(`/api/public/events/${event.slug}/registrations`, payload),
+        acceptRegistration: () => api.post(`/api/public/events/${event.slug}/registrations`, { ...payload, ...(participantCredential.trim() ? { participant_credential: participantCredential.trim() } : {}) }),
         getCheckoutUrl: (response) => response?.data?.data?.checkout_url || response?.data?.data?.checkout?.checkoutUrl,
         clearDraft: () => clearPublicRegistrationDraft(slug),
         redirect: (checkoutUrl) => { window.location.href = checkoutUrl; },
@@ -934,6 +938,7 @@ export default function PublicEventPage() {
                   </div>
                 )}
 
+                <ExistingCardInput value={participantCredential} onChange={setParticipantCredential} onBusyChange={setReadingParticipantCard} />
                 <div className="grid grid-cols-1 items-center gap-3 pt-8 sm:grid-cols-[1fr_auto_1fr] sm:gap-4">
                   {sectionHistory.length > 0 ? (
                     <button
@@ -949,7 +954,7 @@ export default function PublicEventPage() {
                   
                   <button
                     type="submit"
-                    disabled={submitting || isDraft}
+                    disabled={submitting || isDraft || readingParticipantCard}
                     className="w-full max-w-[320px] sm:col-start-2 sm:row-start-1 sm:w-auto flex items-center justify-center gap-3 rounded-2xl border border-[#55D7A5]/40 bg-gradient-to-r from-[#22B982] to-[#31C996] px-10 py-4 text-sm font-black uppercase tracking-[0.12em] text-[#07110D] shadow-[0_8px_24px_rgba(34,185,130,0.24)] transition-all duration-200 hover:-translate-y-0.5 hover:from-[#31C996] hover:to-[#22B982] hover:shadow-[0_12px_30px_rgba(34,185,130,0.34)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#55D7A5] focus-visible:ring-offset-2 focus-visible:ring-offset-[#121416] disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {submitting ? (
@@ -1002,3 +1007,4 @@ export default function PublicEventPage() {
     </div>
   );
 }
+

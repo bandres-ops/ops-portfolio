@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { ArrowRight, Banknote, CheckCircle, CheckCircle2, CircleDollarSign, FileText, Gift, Landmark, QrCode, ShieldCheck, Ticket, UserRound } from 'lucide-react';
 import { Dialog } from '../ui/Dialog';
 import { Button } from '../ui/Button';
@@ -28,12 +28,25 @@ export default function ManualRegistrationModal({ eventId, registrationFormSchem
   const [error, setError] = useState('');
   const [created, setCreated] = useState(null);
   const [stage, setStage] = useState(1);
+  const [participantSearch, setParticipantSearch] = useState('');
+  const [participants, setParticipants] = useState([]);
+  const searchRequest = useRef(0);
+  const searchParticipants = async (value) => {
+    setParticipantSearch(value);
+    update('participantProfileId', undefined);
+    const request = ++searchRequest.current;
+    if (value.trim().length < 2) { setParticipants([]); return; }
+    try {
+      const { data } = await api.get('/api/organization/participants', { params: { search: value.trim(), limit: 10 } });
+      if (request === searchRequest.current) setParticipants(data?.data?.participants || []);
+    } catch { if (request === searchRequest.current) { setParticipants([]); setError('No se pudieron buscar participantes. Reintentá antes de crear una identidad nueva.'); } }
+  };
   const isComplimentary = form.classification === 'COMPLIMENTARY';
   const amount = Number(form.amount || 0);
   const formFields = useMemo(() => getAllInputFields(registrationFormSchema).filter((field) => !CORE_FIELD_KEYS.has(field.key) && MANUAL_FIELD_TYPES.has(field.type)), [registrationFormSchema]);
   const update = (key, value) => setForm((current) => ({ ...current, [key]: value }));
   const updateAdditionalData = (key, value) => setForm((current) => ({ ...current, additionalData: { ...current.additionalData, [key]: value } }));
-  const close = () => { if (saving) return; setForm(initialForm); setCreated(null); setError(''); setStage(1); onClose(); };
+  const close = () => { if (saving) return; setForm(initialForm); setParticipantSearch(''); setParticipants([]); searchRequest.current++; setCreated(null); setError(''); setStage(1); onClose(); };
   const continueToDetails = () => {
     if (!form.fullName.trim() || !form.email.trim() || !String(form.additionalData.document_number || '').trim()) { setError('Completá nombre, correo y documento para continuar.'); return; }
     if (!isComplimentary && amount <= 0) { setError('Indicá un importe válido para el pago manual.'); return; }
@@ -51,6 +64,12 @@ export default function ManualRegistrationModal({ eventId, registrationFormSchem
 
   return <Dialog isOpen={isOpen} onClose={close} title={created ? 'Asistente registrado' : 'Registrar asistente'} description={created ? 'La inscripción quedó creada y su QR oficial está disponible.' : 'Creá una inscripción manual para este evento.'} size="full" className="max-w-5xl">
     {created ? <div className="space-y-5"><div className="flex items-center gap-3 rounded-xl border border-semantic-success/30 bg-semantic-success/10 p-4 text-success"><CheckCircle size={22} /><div><p className="font-semibold">{created.full_name}</p><p className="text-sm">La lista y las métricas se actualizaron.</p></div></div>{created.qr_image_url ? <img src={created.qr_image_url} alt="QR oficial de la inscripción" className="mx-auto h-56 w-56 rounded-lg bg-white p-3" /> : <div className="flex items-center justify-center gap-2 rounded-lg border border-border p-8 text-text-secondary"><QrCode size={20} /> QR generado correctamente</div>}<Button type="button" variant="primary" className="w-full" onClick={close}>Cerrar</Button></div> : <form onSubmit={submit}>
+      {stage === 1 && <section className="mb-5 rounded-xl border border-border p-4">
+        <Input label="Buscar participante existente" value={participantSearch} onChange={(event) => searchParticipants(event.target.value)} placeholder="Nombre o correo" />
+        <p className="mt-2 text-xs text-text-secondary">Si ya tiene carnet, seleccioná su perfil para usarlo también en este evento.</p>
+        {participants.map((participant) => <button key={participant.id} type="button" onClick={() => { update('participantProfileId', participant.id); update('fullName', participant.full_name); update('email', participant.email || ''); update('phone', participant.phone || ''); setParticipantSearch(participant.full_name); setParticipants([]); searchRequest.current++; }} className="mt-2 block w-full rounded border border-border p-2 text-left text-text-primary">{participant.full_name} · {participant.email} {participant.card_number ? '· Carnet ' + participant.card_number : ''}</button>)}
+        {form.participantProfileId && <p className="mt-2 text-sm text-brand-primary">Participante existente seleccionado. Se conserva su identidad y carnet.</p>}
+      </section>}
       <div className="mb-6 grid grid-cols-[auto_1fr_auto_1fr_auto] items-center gap-3 px-1"><Step number="1" label="Persona" active={stage === 1} complete={stage === 3} /><span className="h-px bg-border" /><Step number="2" label="Entrada y cobro" complete={stage === 3} /><span className="h-px bg-border" /><Step number="3" label="Datos del formulario" active={stage === 3} /></div>
       {error && <div role="alert" className="mb-4 rounded-lg border border-semantic-error/30 bg-semantic-error/10 p-3 text-sm text-danger">{error}</div>}
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(280px,.9fr)]">
@@ -63,3 +82,4 @@ export default function ManualRegistrationModal({ eventId, registrationFormSchem
     </form>}
   </Dialog>;
 }
+

@@ -77,7 +77,7 @@ const premiumBack = (colors, light) => ({
   ],
 });
 
-const premiumLayout = (variant = 'dark') => {
+const premiumLayout = (variant = 'dark', orientation = 'LANDSCAPE') => {
   const light = variant === 'light';
   const colors = light
     ? { background: '#f4f0e6', ink: '#153d32', muted: '#66766e', label: '#75684e', watermark: '#e8e0d0', accent: '#0c4939', accentBright: '#b58d43', ring: '#b58d43', wave: '#0c4939', waveTop: '#153d32', qrBorder: '#173f34', panel: '#eee8d9', linework: '#d8cdb4', dots: '#b58d43', diagonal: '#9c783c' }
@@ -109,13 +109,42 @@ const premiumLayout = (variant = 'dark') => {
     // A quiet lower engraving repeats the linework while keeping the copy clear.
     shape(61, 37.3, 23, 4.4, 'CONTOUR_LINES', null, colors.linework, 0.14, 0, 8),
   ];
-  return {
+  const layout = {
     width_mm: 85.6, height_mm: 53.98, orientation: 'LANDSCAPE', bleed_mm: 0, safe_margin_mm: 3,
     front: { background: { color: colors.background }, elements }, back: premiumBack(colors, light),
   };
+  if (orientation === 'PORTRAIT') {
+    layout.width_mm = 53.98; layout.height_mm = 85.6; layout.orientation = orientation;
+    const frontBoxes = [
+      [0, 0, 18, 85.6], [0, 0, 17, 85.6], [3, 0, 13, 85.6],
+      [34, 1, 19, 16], [37, 4, 15, 10], [0, 74, 53.98, 11.6], [0, 80, 53.98, 5.6],
+      [18.99, 5, 16, 16], [19.99, 6, 14, 14], [22.69, 1.7, 8.6, 2.2],
+      [5, 24, 43.98, 4], [5, 28.5, 43.98, 1], [5, 32, 43.98, 7],
+      [13.99, 42, 26, 5.2], [14.99, 43.2, 24, 3], [16, 50.5, 10, 3.4], [29, 50.5, 19.98, 1],
+      [16.39, 55, 21.2, 21.2], [18.99, 57.6, 16, 16],
+      [4, 80.7, 15, 3.1], [35, 79.5, 2.8, 3.2], [39, 80.7, 12.7, 3.1], [33, 70, 20, 4],
+    ];
+    const backBoxes = [
+      [0, 0, 30, 10], [37, 1, 15, 9], [0, 74, 53.98, 11.6], [0, 80, 53.98, 5.6],
+      [35, 53, 14, 18], [33, 71, 18, 3.1],
+      [5, 12, 43.98, 3], [5, 16, 43.98, 4], [5, 23, 43.98, 1],
+      [5, 29, 43.98, 3], [5, 33, 43.98, 4], [5, 40, 43.98, 1],
+      [5, 46, 43.98, 3], [5, 50, 43.98, 4],
+    ];
+    for (const [face, boxes] of [[layout.front, frontBoxes], [layout.back, backBoxes]]) {
+      face.elements = face.elements.map((element, index) => {
+        const [x_mm, y_mm, width_mm, height_mm] = boxes[index];
+        return { ...element, x_mm, y_mm, width_mm, height_mm };
+      });
+    }
+    for (const index of [10, 12]) layout.front.elements[index].style.align = 'middle';
+    layout.front.elements[12].style.font_size_mm = 3.4;
+    layout.front.elements[14].style.letter_spacing_mm = 0.12;
+  }
+  return layout;
 };
-export const premiumLightCardLayout = () => premiumLayout('light');
-export const premiumDarkCardLayout = () => premiumLayout('dark');
+export const premiumLightCardLayout = (orientation) => premiumLayout('light', orientation);
+export const premiumDarkCardLayout = (orientation) => premiumLayout('dark', orientation);
 export const basicCardLayout = premiumDarkCardLayout;
 
 export const resolveDynamicField = (field, data) => ({

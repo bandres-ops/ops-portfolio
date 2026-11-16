@@ -72,13 +72,19 @@ export default function CardLayoutRenderer({ layout, sideName = 'front', data = 
   const { width, height, bleed, totalWidth, totalHeight, viewBox } = getCardFrame(layout);
   const margin = Number(layout.safe_margin_mm || 0);
   const elements = getVisibleElements(side);
-  return <svg xmlns="http://www.w3.org/2000/svg" viewBox={viewBox} width={`${totalWidth}mm`} height={`${totalHeight}mm`} role="img" aria-label="Carnet de participante" className={className} style={{ display: 'block', maxWidth: '100%', height: 'auto', overflow: 'visible' }}>
+  const selected = elements.find((element) => element.id === selectedId);
+  return <svg xmlns="http://www.w3.org/2000/svg" viewBox={viewBox} width={`${totalWidth}mm`} height={`${totalHeight}mm`} role="img" aria-label="Carnet de participante" className={className} style={{ display: 'block', maxWidth: '100%', width: editor ? '100%' : undefined, height: 'auto', touchAction: editor ? 'none' : undefined, overflow: 'visible' }}>
     <defs><clipPath id={cardClipId}><rect x={-bleed} y={-bleed} width={totalWidth} height={totalHeight} rx="2.4" /></clipPath></defs>
     <g clipPath={`url(#${cardClipId})`}><rect x={-bleed} y={-bleed} width={totalWidth} height={totalHeight} fill={side.background.color} />
     {elements.map((element) => <g key={element.id} data-card-element={element.id} onPointerDown={editor ? (event) => { event.stopPropagation(); onSelect?.(element.id); onPointerDown?.(event, element); } : undefined} style={editor ? { cursor: 'move', touchAction: 'none' } : undefined}>
       <ElementVisual element={element} data={data} editor={editor} />
-      {editor && selectedId === element.id && <g pointerEvents="none"><rect x={element.x_mm} y={element.y_mm} width={element.width_mm} height={element.height_mm} fill="none" stroke="#2563eb" strokeWidth="0.35" strokeDasharray="1 0.7" /><rect x={element.x_mm + element.width_mm - 1.8} y={element.y_mm + element.height_mm - 1.8} width="3.6" height="3.6" fill="#2563eb" pointerEvents="all" onPointerDown={(event) => { event.stopPropagation(); onResizeStart?.(event, element); }} /></g>}
+
     </g>)}
     {editor && guides && <g pointerEvents="none"><rect x="0" y="0" width={width} height={height} fill="none" stroke="#ef4444" strokeWidth="0.3" strokeDasharray="2 1" /><rect x={margin} y={margin} width={width - margin * 2} height={height - margin * 2} fill="none" stroke="#2563eb" strokeWidth="0.3" strokeDasharray="1 1" /><rect x={-bleed} y={-bleed} width={width + bleed * 2} height={height + bleed * 2} fill="none" stroke="#a855f7" strokeWidth="0.3" strokeDasharray="3 1" /><text x="1" y="2.5" fontSize="1.8" fill="#dc2626">TRIM</text></g>}</g>
+    {editor && selected && <g data-card-selection={selected.id} pointerEvents="none">
+      <rect x={selected.x_mm} y={selected.y_mm} width={selected.width_mm} height={selected.height_mm} fill="none" stroke="#2563eb" strokeWidth="0.35" strokeDasharray="1 0.7" />
+      <rect data-card-resize={selected.id} aria-label="Cambiar tamaño del elemento" x={selected.x_mm + selected.width_mm - 2.5} y={selected.y_mm + selected.height_mm - 2.5} width="5" height="5" fill="transparent" pointerEvents="all" style={{ cursor: 'nwse-resize', touchAction: 'none' }} onPointerDown={(event) => { event.stopPropagation(); onResizeStart?.(event, selected); }} />
+      <rect x={selected.x_mm + selected.width_mm - 1} y={selected.y_mm + selected.height_mm - 1} width="2" height="2" fill="#2563eb" />
+    </g>}
   </svg>;
 }

@@ -14,7 +14,7 @@ const renderPage = () => render(<MemoryRouter><CardTemplatesPage /></MemoryRoute
 describe('CardTemplatesPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    api.get.mockImplementation(async (url) => url.endsWith('/branding')
+    api.get.mockImplementation(async (url) => url.endsWith('/capabilities') ? { data: { data: { artworkVersion: 2 } } } : url.endsWith('/branding')
       ? { data: { data: { branding: null } } }
       : { data: { data: { templates: [] } } });
   });
@@ -33,6 +33,7 @@ describe('CardTemplatesPage', () => {
     const template = { id: 'template-1', name: 'Carnet 1', status: 'DRAFT', draft_layout: { width_mm: 85.6, height_mm: 53.98, orientation: 'LANDSCAPE', bleed_mm: 0, safe_margin_mm: 3, front: { background: { color: '#ffffff' }, elements: [] }, back: null }, versions: [] };
     api.post.mockResolvedValue({ data: { data: { id: template.id } } });
     api.get.mockImplementation(async (url) => {
+      if (url.endsWith('/capabilities')) return { data: { data: { artworkVersion: 2 } } };
       if (url.endsWith('/branding')) return { data: { data: { branding: null } } };
       if (url.endsWith('/card-templates/template-1')) return { data: { data: template } };
       const listCalls = api.get.mock.calls.filter(([calledUrl]) => calledUrl === '/api/organization/card-templates').length;
@@ -55,6 +56,7 @@ describe('CardTemplatesPage', () => {
     const template = { id: 'template-1', name: 'Carnet 1', status: 'DRAFT', draft_layout: { width_mm: 85.6, height_mm: 53.98, orientation: 'LANDSCAPE', bleed_mm: 0, safe_margin_mm: 3, front: { background: { color: '#ffffff' }, elements: [] }, back: null }, versions: [] };
     api.post.mockResolvedValue({ data: { data: { id: template.id } } });
     api.get.mockImplementation(async (url) => {
+      if (url.endsWith('/capabilities')) return { data: { data: { artworkVersion: 2 } } };
       if (url.endsWith('/branding')) return { data: { data: { branding: null } } };
       if (url.endsWith('/card-templates/template-1')) return { data: { data: template } };
       const listCalls = api.get.mock.calls.filter(([calledUrl]) => calledUrl === '/api/organization/card-templates').length;
@@ -76,6 +78,7 @@ describe('CardTemplatesPage', () => {
   it('applies a premium base to an existing draft and saves it without publishing', async () => {
     const template = { id: 'template-2', name: 'Noche esmeralda 2', status: 'DRAFT', draft_layout: { width_mm: 85.6, height_mm: 53.98, orientation: 'LANDSCAPE', bleed_mm: 0, safe_margin_mm: 3, front: { background: { color: '#ffffff' }, elements: [] }, back: null }, versions: [] };
     api.get.mockImplementation(async (url) => {
+      if (url.endsWith('/capabilities')) return { data: { data: { artworkVersion: 2 } } };
       if (url.endsWith('/branding')) return { data: { data: { branding: null } } };
       if (url.endsWith('/card-templates/template-2')) return { data: { data: template } };
       return { data: { data: { templates: [template] } } };
@@ -92,10 +95,10 @@ describe('CardTemplatesPage', () => {
     await waitFor(() => expect(api.patch).toHaveBeenCalledOnce());
     const [, savedDraft] = api.patch.mock.calls[0];
     const shapes = savedDraft.layout.front.elements.filter((element) => element.type === 'SHAPE').map((element) => element.data.shape);
-    expect(shapes).toContain('DOT_GRID');
-    expect(shapes).toContain('CONTOUR_LINES');
-    expect(shapes).toContain('CONCENTRIC_ARCS');
-    expect(shapes.filter((shape) => shape === 'WAVE')).toHaveLength(2);
+    expect(shapes).toContain('TOP_SWEEP');
+    expect(shapes).toContain('FOOTER_SWEEP');
+    expect(shapes).toContain('ICON_PHONE');
+    expect(shapes.filter((shape) => shape === 'FOOTER_SWEEP')).toHaveLength(1);
     expect(savedDraft.layout.front.elements.filter((element) => element.type === 'QR')).toHaveLength(1);
     expect(savedDraft.layout.back.elements.some((element) => element.type === 'QR')).toBe(false);
     expect(savedDraft.layout.back.elements.some((element) => element.data.content === 'Teléfonos útiles')).toBe(true);

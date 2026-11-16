@@ -22,7 +22,7 @@ describe('card designer interactions', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     template = { id: 'template', name: 'Prueba', status: 'DRAFT', draft_layout: premiumLightCardLayout(), versions: [] };
-    api.get.mockImplementation(async (url) => ({ data: { data: url.endsWith('/branding') ? { branding: null } : url.endsWith('/template') ? template : { templates: [template] } } }));
+    api.get.mockImplementation(async (url) => ({ data: { data: url.endsWith('/capabilities') ? { artworkVersion: 2 } : url.endsWith('/branding') ? { branding: null } : url.endsWith('/template') ? template : { templates: [template] } } }));
     api.patch.mockResolvedValue({ data: { data: {} } });
   });
   it('saves a portrait design with both faces and restores landscape without shrinking text or logos', async () => {
@@ -79,4 +79,35 @@ describe('card designer interactions', () => {
     const saved = await save();
     expect(saved.front.elements.find(e => e.id === original.id).width_mm).toBeGreaterThan(original.width_mm);
   });
+  it('edits the role label directly and keeps its white text when changing to a light background', async () => {
+    await open();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Texto de la etiqueta del rol' }), { target: { value: 'VOLUNTARIO' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Usar fondo Marfil' }));
+    expect(document.querySelector('svg[aria-label="Carnet de participante"]')).toHaveTextContent('VOLUNTARIO');
+    const saved = await save();
+    const role = saved.front.elements.find(e => e.data.field === 'participant.credential_role');
+    expect(role.data.role_label).toBe('VOLUNTARIO');
+    expect(role.style.color).toBe('#ffffff');
+  });
+  it('restores the reference reverse and previews email, phone, icons and ruled useful phone rows', async () => {
+    template.draft_layout.back.elements = [];
+    await open();
+    fireEvent.click(screen.getByRole('button', { name: 'Aplicar diseño de referencia' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ver reverso' }));
+    const preview = document.querySelector('svg[aria-label="Carnet de participante"]');
+    expect(preview).toHaveTextContent('correo@organizacion.org');
+    expect(preview).toHaveTextContent('+54 9 11 1234-5678');
+    for (const icon of ['ICON_MAIL', 'ICON_PHONE', 'ICON_POLICE', 'ICON_MEDICAL', 'ICON_FIRE']) expect(preview.querySelector('[data-card-icon="' + icon + '"]')).not.toBeNull();
+    expect(preview.querySelector('[data-card-artwork="USEFUL_PHONE_TABLE"] rect')).not.toBeNull();
+    expect(preview.querySelectorAll('[data-card-artwork="USEFUL_PHONE_TABLE"] line')).toHaveLength(2);
+  });
+  it('shows a clear retry message instead of submitting new artwork to an older API', async () => {
+    const original = api.get.getMockImplementation();
+    api.get.mockImplementation((url, ...args) => url.endsWith('/capabilities') ? Promise.reject({ response: { status: 404 } }) : original(url, ...args));
+    await open();
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar borrador' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('se está actualizando');
+    expect(api.patch).not.toHaveBeenCalled();
+  });
+
 });

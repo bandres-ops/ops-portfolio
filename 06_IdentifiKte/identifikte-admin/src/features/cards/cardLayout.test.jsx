@@ -18,9 +18,9 @@ describe('card layout schema and SVG renderer', () => {
   it('creates an organization logo as a circular framed mark and exposes crop styling', () => {
     const layout = basicCardLayout();
     const logo = layout.front.elements.find((element) => element.type === 'IMAGE');
-    expect(logo.width_mm).toBe(13);
+    expect(logo.width_mm).toBe(14);
     expect(logo.width_mm).toBe(logo.height_mm);
-    expect(logo.style).toMatchObject({ fit: 'contain', frame_color: '#c5a365', frame_background_color: '#101b20', frame_width_mm: 0.4 });
+    expect(logo.style).toMatchObject({ fit: 'contain', frame_color: '#c5a365', frame_background_color: '#101b20', frame_width_mm: 0.35 });
     expect(cardLayoutSchema.safeParse(layout).success).toBe(true);
 
     const svg = renderToStaticMarkup(<CardLayoutRenderer layout={layout} data={{ organization: { name: 'Org', logo: 'data:image/png;base64,AAAA' } }} />);
@@ -34,21 +34,23 @@ describe('card layout schema and SVG renderer', () => {
     for (const layout of [premiumLightCardLayout(), premiumDarkCardLayout(), premiumLightCardLayout('PORTRAIT'), premiumDarkCardLayout('PORTRAIT')]) {
       expect(cardLayoutSchema.safeParse(layout).success).toBe(true);
       expect(layout.front.elements.some((element) => element.type === 'IMAGE' && element.width_mm === element.height_mm)).toBe(true);
-      expect(layout.front.elements.find((element) => element.type === 'QR').width_mm).toBe(18);
-      for (const field of ['organization.name', 'participant.full_name', 'participant.document_number', 'participant.emergency_contact_name', 'participant.emergency_contact_phone', 'participant.credential_role']) expect(layout.front.elements.some(element => element.data.field === field)).toBe(true);
+      expect(layout.front.elements.find((element) => element.type === 'QR').width_mm).toBe(16);
+      for (const field of ['organization.name', 'participant.full_name', 'participant.document_number', 'participant.emergency_contact', 'participant.credential_role']) expect(layout.front.elements.some(element => element.data.field === field)).toBe(true);
       expect(layout.front.elements.some((element) => element.type === 'TEXT' && element.data.content === 'Identifikte')).toBe(true);
       expect(layout.front.elements.some((element) => element.type === 'SHAPE' && element.data.shape === 'IDENTIFIKTE_MARK')).toBe(true);
-      for (const shape of ['DIAGONAL_LINE', 'DOT_GRID', 'CONTOUR_LINES', 'CONCENTRIC_ARCS']) {
+      for (const shape of ['TOP_SWEEP', 'FOOTER_SWEEP', 'ICON_PHONE', 'VERTICAL_LINE']) {
         expect(layout.front.elements.some((element) => element.type === 'SHAPE' && element.data.shape === shape)).toBe(true);
       }
-      expect(layout.front.elements.filter((element) => element.type === 'SHAPE' && element.data.shape === 'WAVE')).toHaveLength(2);
-      expect(layout.front.elements.filter((element) => element.type === 'SHAPE' && element.data.shape === 'WAVE').length).toBeGreaterThan(0);
+      expect(layout.front.elements.filter((element) => element.type === 'SHAPE' && element.data.shape === 'FOOTER_SWEEP')).toHaveLength(1);
+      expect(layout.front.elements.filter((element) => element.type === 'SHAPE' && element.data.shape === 'LINE').length).toBeGreaterThanOrEqual(4);
       expect(layout.front.elements.some((element) => element.type === 'SHAPE' && element.style.corner_radius_mm > 0)).toBe(true);
       expect(layout.front.elements.filter((element) => element.type === 'QR')).toHaveLength(1);
       expect(layout.back.elements.some((element) => element.type === 'QR')).toBe(false);
       expect(layout.back.elements.some((element) => element.type === 'IMAGE')).toBe(true);
-      for (const field of ['organization.email', 'organization.phone', 'organization.useful_phones']) expect(layout.back.elements.some(element => element.data.field === field)).toBe(true);
+      for (const field of ['organization.email', 'organization.phone']) expect(layout.back.elements.some(element => element.data.field === field)).toBe(true);
       expect(layout.back.elements.some((element) => element.type === 'SHAPE' && element.data.shape === 'IDENTIFIKTE_MARK')).toBe(true);
+      expect(layout.back.elements.some(element => element.data.shape === 'USEFUL_PHONE_TABLE')).toBe(true);
+      expect(layout.back.elements.some(element => element.data.shape === 'ICON_MAIL')).toBe(true);
       expect(layout.back.elements.map((element) => element.data.content).filter(Boolean)).toEqual(expect.arrayContaining(['Teléfonos útiles']));
       const backSvg = renderToStaticMarkup(<CardLayoutRenderer layout={layout} sideName="back" data={{ organization: { name: 'Org', logo: null } }} />);
       expect(backSvg).toContain('Teléfonos útiles');

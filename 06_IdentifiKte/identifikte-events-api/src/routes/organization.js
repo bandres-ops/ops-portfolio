@@ -60,6 +60,7 @@ router.post('/participants/:profileId/card/printed', requireRole('owner', 'admin
 router.post('/participants/:profileId/card/deliver', requireRole('owner', 'admin'), validateRequest(require('../validation/requestSchemas').participantCardActionValidation), participantCards.deliverCard);
 router.post('/participants/:profileId/card/cancel', requireRole('owner', 'admin'), validateRequest(require('../validation/requestSchemas').participantCardActionValidation), participantCards.cancelCard);
 router.post('/participants/:profileId/card/credential/revoke', requireRole('owner', 'admin'), validateRequest(require('../validation/requestSchemas').participantCardActionValidation), participantCards.revokeCredential);
+router.get('/card-templates/capabilities', requireRole('owner', 'admin'), (_req, res) => res.json({ success: true, data: { artworkVersion: 2, shapes: require('../validation/cardTemplateSchemas').cardDecorationShapes } }));
 router.get('/card-templates/active', requireRole('owner', 'admin'), cardTemplates.getActive);
 router.get('/card-templates', requireRole('owner', 'admin'), cardTemplates.list);
 router.post('/card-templates', requireRole('owner', 'admin'), validateRequest({ body: cardTemplateValidation.cardTemplateCreateSchema }), cardTemplates.create);

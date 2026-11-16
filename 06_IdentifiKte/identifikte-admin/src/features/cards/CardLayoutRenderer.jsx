@@ -1,12 +1,12 @@
-import { useId } from 'react';
+import cardArtwork from '../../../../shared/cardArtwork.cjs';
+import { createElement, useId } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import cardLayoutGeometry from '../../../../shared/cardLayoutGeometry.cjs';
 
-const { getVisibleElements, getCardFrame, getElementGeometry, getTextLayout, resolveDynamicField } = cardLayoutGeometry;
+const { getVisibleElements, getCardFrame, getElementGeometry, getTextLayout, resolveElementValue } = cardLayoutGeometry;
 
 const FONT = { INTER: 'Manrope, sans-serif', ARIAL: 'Manrope, sans-serif', SANS: 'Manrope, sans-serif', SERIF: 'Georgia, Times New Roman, serif' };
-const valueFor = (element, data) => element.type === 'TEXT' ? element.data.content
-  : element.type === 'DYNAMIC_TEXT' ? resolveDynamicField(element.data.field, data) : '';
+const renderArtwork = nodes => nodes.map((node, index) => createElement(node.tag, { ...node.attrs, key: index }, node.children ? renderArtwork(node.children) : node.text));
 
 function ElementVisual({ element, data, editor }) {
   const geometry = getElementGeometry(element);
@@ -36,12 +36,14 @@ function ElementVisual({ element, data, editor }) {
   }
   if (element.type === 'TEXT' || element.type === 'DYNAMIC_TEXT') {
     const style = element.style;
-    const text = getTextLayout(element, valueFor(element, data));
+    const text = getTextLayout(element, resolveElementValue(element, data));
     return <text x={text.textX} y={text.textY} textAnchor={text.anchor} dominantBaseline="alphabetic" fontFamily={FONT[style.font_family] || FONT.INTER} fontSize={text.fontSize} fontWeight={style.font_weight} letterSpacing={text.letterSpacing} fill={style.color} transform={transform}>
       {text.lines.map((line, index) => <tspan key={index} x={text.textX} y={text.textY + index * text.lineStep}>{line}</tspan>)}
     </text>;
   }
   if (element.type === 'SHAPE') {
+    const artwork = cardArtwork.getCardArtwork(element, data);
+    if (artwork) return <g data-card-artwork={element.data.shape} transform={transform}>{renderArtwork(artwork)}</g>;
     const common = { fill: element.style.fill || 'none', stroke: element.style.stroke || 'none', strokeWidth: element.style.stroke_width_mm, transform };
     if (element.data.shape === 'LINE') return <line x1={x} y1={y + height / 2} x2={x + width} y2={y + height / 2} {...common} />;
     if (element.data.shape === 'CIRCLE') return <ellipse cx={centerX} cy={centerY} rx={width / 2} ry={height / 2} {...common} />;

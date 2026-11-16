@@ -6,6 +6,7 @@ const cardFieldLabels = Object.freeze({
   'organization.useful_phones': 'Teléfonos útiles',
   'participant.full_name': 'Nombre y apellido',
   'participant.document_number': 'Documento / DNI',
+  'participant.emergency_contact': 'Nombre y teléfono de emergencia',
   'participant.emergency_contact_name': 'Nombre del contacto de emergencia',
   'participant.emergency_contact_phone': 'Teléfono del contacto de emergencia',
   'participant.credential_role': 'Rol de la credencial',

@@ -1,9 +1,10 @@
+const { getCardArtwork, artworkToSvg } = require('../../../shared/cardArtwork.cjs');
 const QRCode = require('qrcode');
 const PDFDocument = require('pdfkit');
 const SVGtoPDF = require('svg-to-pdfkit');
 const { PassThrough } = require('stream');
 const { cardTemplateLayoutSchema } = require('../validation/cardTemplateSchemas');
-const { getVisibleElements, getCardFrame, getTextLayout, getElementGeometry, resolveDynamicField } = require('../../../shared/cardLayoutGeometry.cjs');
+const { getVisibleElements, getCardFrame, getTextLayout, getElementGeometry, resolveElementValue } = require('../../../shared/cardLayoutGeometry.cjs');
 
 const FONT_FAMILY = Object.freeze({ INTER: 'Manrope', ARIAL: 'Manrope', SANS: 'Manrope', SERIF: 'serif' });
 const xml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[char]);
@@ -30,7 +31,7 @@ const renderCardSvg = async ({ layout, sideName = 'front', data }) => {
     const { x, y, width: w, height: h } = geometry;
     const rotate = transform(geometry);
     if (element.type === 'TEXT' || element.type === 'DYNAMIC_TEXT') {
-      const value = element.type === 'TEXT' ? element.data.content : resolveDynamicField(element.data.field, data);
+      const value = resolveElementValue(element, data);
       const style = element.style; const text = getTextLayout(element, value);
       rendered.push(`<text x="${text.textX}" y="${text.textY}" text-anchor="${text.anchor}" dominant-baseline="alphabetic" font-family="${FONT_FAMILY[style.font_family]}" font-size="${text.fontSize}" font-weight="${Number(style.font_weight) >= 600 ? 'bold' : 'normal'}" letter-spacing="${text.letterSpacing}" fill="${style.color}"${rotate}>${text.lines.map((line, index) => `<tspan x="${text.textX}" y="${text.textY + index * text.lineStep}">${xml(line)}</tspan>`).join('')}</text>`);
     } else if (element.type === 'IMAGE') {
@@ -48,6 +49,8 @@ const renderCardSvg = async ({ layout, sideName = 'front', data }) => {
       const qr = (await qrInner(data.credential.qr)).replace('x="0" y="0"', `x="${x}" y="${y}"`);
       rendered.push(`<g${rotate}><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#fff"/>${qr.replace('width="100%" height="100%"', `width="${w}" height="${h}"`)}</g>`);
     } else if (element.type === 'SHAPE') {
+      const artwork = getCardArtwork(element, data);
+      if (artwork) { rendered.push(`<g data-card-artwork="${element.data.shape}"${rotate}>${artworkToSvg(artwork)}</g>`); continue; }
       const fill = element.style.fill || 'none'; const stroke = element.style.stroke || 'none'; const sw = element.style.stroke_width_mm;
       if (element.data.shape === 'LINE') rendered.push(`<line x1="${x}" y1="${y + h / 2}" x2="${x + w}" y2="${y + h / 2}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"${rotate}/>`);
       else if (element.data.shape === 'CIRCLE') rendered.push(`<ellipse cx="${x + w / 2}" cy="${y + h / 2}" rx="${w / 2}" ry="${h / 2}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"${rotate}/>`);

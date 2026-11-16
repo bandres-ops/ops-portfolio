@@ -88,4 +88,15 @@ describe('server card SVG/PDF renderer', () => {
     expect(pdf.byteLength).toBeLessThan(5 * 1024 * 1024);
     console.info(`PDF benchmark: 25 cards, 50 pages, ${elapsedMs}ms, ${pdf.byteLength} bytes`);
   }, 60000);
+  it('prints the same vector contact icons, ruled useful-phone table and editable role as the preview', async () => {
+    const table = { id: '00000000-0000-4000-8000-000000000091', type: 'SHAPE', x_mm: 5, y_mm: 20, width_mm: 45, height_mm: 20, rotation_deg: 0, z_index: 1, visible: true, data: { shape: 'USEFUL_PHONE_TABLE' }, style: { fill: null, stroke: '#d8c8a8', stroke_width_mm: .13, corner_radius_mm: 1.8, text_color: '#073f35', font_size_mm: 2.5 } };
+    const role = { ...layout.front.elements[0], data: { field: 'participant.credential_role', role_label: 'VOLUNTARIO' } };
+    const svg = await renderCardSvg({ layout: { ...layout, front: { background: { color: '#f4f0e6' }, elements: [table, role] } }, data: { organization: {}, participant: {}, card: {}, credential: {} } });
+    for (const icon of ['ICON_POLICE', 'ICON_MEDICAL', 'ICON_FIRE']) expect(svg).toContain('data-card-icon="' + icon + '"');
+    expect(svg).toContain('Policía'); expect(svg).toContain('911'); expect(svg).toContain('VOLUNTARIO');
+    expect((svg.match(/<line /g) || [])).toHaveLength(2);
+    const pdf = await pdfFromSvgs([svg], { widthMm: 85.6, heightMm: 53.98 });
+    expect(pdf.toString('latin1')).toContain('%PDF-');
+  });
+
 });

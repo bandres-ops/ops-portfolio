@@ -55,12 +55,15 @@ const resolveDynamicField = (field, data = {}) => {
     'organization.useful_phones': (settings.useful_phones || []).map(item => item.label + ' — ' + item.number).join('\n'),
     'participant.full_name': data.participant?.fullName || data.participant?.full_name || '',
     'participant.document_number': settings.show_document && data.participant?.document_number ? 'DNI: ' + data.participant.document_number : '',
+    'participant.emergency_contact': settings.show_emergency ? [data.participant?.emergency_contact_name, data.participant?.emergency_contact_phone].filter(Boolean).join(' · ') : '',
     'participant.emergency_contact_name': settings.show_emergency ? data.participant?.emergency_contact_name || '' : '',
     'participant.emergency_contact_phone': settings.show_emergency ? data.participant?.emergency_contact_phone || '' : '',
     'participant.credential_role': data.participant?.credential_role || settings.default_role,
     'card.card_number': data.card?.cardNumber || '',
   })[field] ?? '';
 };
+
+const resolveElementValue = (element, data = {}) => element.type === 'TEXT' ? element.data.content : element.data.field === 'participant.credential_role' ? data.participant?.credential_role || element.data.role_label || resolveDynamicField(element.data.field, data) : resolveDynamicField(element.data.field, data);
 
 // The same wrapping and font fitting is used by the browser and the PDF artwork.
 const getTextLayout = (element, value) => {
@@ -98,4 +101,4 @@ const getTextLayout = (element, value) => {
   return { ...getTextGeometry({ ...element, style: { ...style, font_size_mm: fontSize } }), lines: result.lines, fontSize, letterSpacing: result.spacing, lineStep: fontSize * lineHeight };
 };
 
-module.exports = { getVisibleElements, getCardFrame, getElementGeometry, getTextGeometry, getTextLayout, resolveDynamicField };
+module.exports = { getVisibleElements, getCardFrame, getElementGeometry, getTextGeometry, getTextLayout, resolveDynamicField, resolveElementValue };

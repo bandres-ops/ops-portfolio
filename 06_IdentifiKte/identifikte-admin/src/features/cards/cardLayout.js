@@ -1,3 +1,4 @@
+import cardArtwork from '../../../../shared/cardArtwork.cjs';
 import cardGeometry from '../../../../shared/cardLayoutGeometry.cjs';
 import cardData from '../../../../shared/cardData.cjs';
 import { z } from 'zod';
@@ -15,7 +16,7 @@ const styled = (type, data, style) => z.object({ ...base, type: z.literal(type),
 const textStyle = z.object({ font_family: z.enum(['INTER', 'ARIAL', 'SANS', 'SERIF']), font_size_mm: z.number().min(1).max(20), font_weight: z.enum(['400', '500', '600', '700']), align: z.enum(['start', 'middle', 'end']), color, line_height: z.number().min(0.8).max(2), letter_spacing_mm: z.number().min(0).max(2).default(0) }).strict();
 export const cardElementSchema = z.discriminatedUnion('type', [
   styled('TEXT', z.object({ content: z.string().max(200).refine((text) => !/(?:identifikte:)?idk:p1:[a-f0-9]{64}/i.test(text), 'No se permite guardar un payload p1') }).strict(), textStyle),
-  styled('DYNAMIC_TEXT', z.object({ field: z.enum(Object.keys(cardFieldLabels)) }).strict(), textStyle),
+  styled('DYNAMIC_TEXT', z.object({ field: z.enum(Object.keys(cardFieldLabels)), role_label: z.string().max(40).optional() }).strict(), textStyle),
   styled('IMAGE', z.object({ source: z.literal('organization.logo') }).strict(), z.object({
     fit: z.enum(['contain', 'cover']).default('cover'),
     frame_color: color.default('#00a86b'),
@@ -23,7 +24,7 @@ export const cardElementSchema = z.discriminatedUnion('type', [
     frame_width_mm: z.number().min(0).max(3).default(0.8),
   }).strict()),
   styled('QR', z.object({ field: z.literal('credential.qr') }).strict(), z.object({}).strict()).refine((e) => e.width_mm === e.height_mm && e.width_mm >= 16 && e.rotation_deg === 0, 'QR requiere 16 mm mínimo, proporción 1:1 y rotación 0'),
-  styled('SHAPE', z.object({ shape: z.enum(['RECTANGLE', 'LINE', 'CIRCLE', 'WAVE', 'RINGS', 'IDENTIFIKTE_MARK', 'DIAGONAL_PANEL', 'DIAGONAL_LINE', 'DOT_GRID', 'CONTOUR_LINES', 'CONCENTRIC_ARCS']) }).strict(), z.object({ fill: color.nullable(), stroke: color.nullable(), stroke_width_mm: z.number().min(0).max(5), corner_radius_mm: z.number().min(0).max(20).default(0) }).strict()),
+  styled('SHAPE', z.object({ shape: z.enum(['RECTANGLE', 'LINE', 'CIRCLE', 'WAVE', 'RINGS', 'IDENTIFIKTE_MARK', 'DIAGONAL_PANEL', 'DIAGONAL_LINE', 'DOT_GRID', 'CONTOUR_LINES', 'CONCENTRIC_ARCS', ...cardArtwork.artworkShapes]) }).strict(), z.object({ fill: color.nullable(), stroke: color.nullable(), font_size_mm: z.number().min(1).max(8).optional(), text_color: color.optional(), stroke_width_mm: z.number().min(0).max(5), corner_radius_mm: z.number().min(0).max(20).default(0) }).strict()),
 ]);
 const side = z.object({ background: z.object({ color }).strict(), elements: z.array(cardElementSchema).max(100) }).strict();
 export const cardLayoutSchema = z.object({
@@ -62,53 +63,59 @@ const dynamic = (x, y, width, height, field, color, size, weight = '500', align 
 });
 
 const premiumLayout = (variant = 'dark', orientation = 'LANDSCAPE') => {
-  const light = variant === 'light';
-  const portrait = orientation === 'PORTRAIT';
+  const light = variant === 'light'; const portrait = orientation === 'PORTRAIT';
   const width = portrait ? 53.98 : 85.6; const height = portrait ? 85.6 : 53.98;
-  const colors = light
-    ? { background: '#f4f0e6', ink: '#123e34', muted: '#59635d', accent: '#b58d43', green: '#07513f', line: '#d9ccb2', watermark: '#eae4d6' }
-    : { background: '#101b20', ink: '#f5f1e7', muted: '#b9cbc2', accent: '#c5a365', green: '#087257', line: '#294138', watermark: '#1b2b2b' };
-  const sensitive = (element, rule) => ({ ...element, visibility_rule: rule });
-  const ornament = () => [
-    shape(0, 0, portrait ? 20 : 26, 10, 'DIAGONAL_PANEL', colors.green, null, 0, 0, 1),
-    shape(0, 0, portrait ? 20 : 26, 9, 'DIAGONAL_LINE', null, colors.accent, 0.18, 0, 2),
-    shape(width - 17, 1, 15, 5, 'DOT_GRID', colors.line, null, 0, 0, 2),
-    shape(0, height - 6, width, 6, 'WAVE', colors.green, null, 0, 0, 3),
-    shape(0, height - 3.6, width, 3.6, 'WAVE', light ? '#083c30' : '#064638', null, 0, 0, 4),
-    shape(0, height - 3.3, width, 3.3, 'RECTANGLE', colors.green, null, 0, 0, 4),
-    shape(1, 2, 7, 5, 'CONTOUR_LINES', null, colors.line, 0.1, 0, 1),
-    shape(width - 12, height - 5, 11, 4, 'CONCENTRIC_ARCS', null, colors.line, 0.08, 0, 2),
-  ];
-  const logo = (x, y, size) => ({ ...newElement('IMAGE', x, y), width_mm: size, height_mm: size, z_index: 15,
-    style: { fit: 'contain', frame_color: colors.accent, frame_background_color: colors.background, frame_width_mm: 0.4 } });
-  const dyn = (box, field, size, weight = '500', align = 'start', color = colors.ink) => dynamic(...box, field, color, size, weight, align);
+  const c = light ? { background: '#f4f0e6', ink: '#073f35', muted: '#59635d', gold: '#bd994d', line: '#d8c8a8', green: '#07513f', watermark: '#eae4d6' }
+    : { background: '#101b20', ink: '#f5f1e7', muted: '#bccdc4', gold: '#c5a365', line: '#675c40', green: '#087257', watermark: '#1b2b2b' };
+  const sensitive = element => ({ ...element, visibility_rule: 'EMERGENCY' });
+  const line = (x, y, w) => shape(x, y, w, 1, 'LINE', null, c.gold, .13, 0, 10);
+  const icon = (kind, x, y, size, color = c.ink) => shape(x, y, size, size, kind, null, color, .25, 0, 25);
+  const logo = (x, y, size) => ({ ...newElement('IMAGE', x, y), width_mm: size, height_mm: size, z_index: 20,
+    style: { fit: 'contain', frame_color: c.gold, frame_background_color: c.background, frame_width_mm: .35 } });
+  const dyn = (box, field, size, weight = '500', align = 'start', color = c.ink) => dynamic(...box, field, color, size, weight, align, 30);
+  const ornament = () => [shape(0, 0, portrait ? 24 : 31, portrait ? 11 : 9, 'TOP_SWEEP', c.green, c.gold, .13, 0, 1),
+    shape(0, height - (portrait ? 7.3 : 4), width, portrait ? 7.3 : 4, 'FOOTER_SWEEP', c.green, c.gold, .13, 0, 2)];
   const front = ornament();
-  front.push(logo(portrait ? 19.99 : 6, portrait ? 6 : 5, portrait ? 14 : 13));
-  front.push(dyn(portrait ? [4, 22, 45.98, 5] : [22, 5.5, 57.6, 5], 'organization.name', 3.3, '700', portrait ? 'middle' : 'start'));
-  const roleBox = portrait ? [12.99, 28.5, 28, 5.2] : [22, 12.5, 28, 4.8];
-  front.push(shape(...roleBox, 'RECTANGLE', colors.green, colors.accent, 0.15, 2.4, 15));
-  front.push(dyn([roleBox[0] + 1, roleBox[1] + 0.6, roleBox[2] - 2, roleBox[3] - 1], 'participant.credential_role', 2.25, '700', 'middle', '#ffffff'));
-  front.push(dyn(portrait ? [4, 35.5, 45.98, 7] : [5, 22.5, 53.5, 6.2], 'participant.full_name', 3.8, '700', portrait ? 'middle' : 'start'));
-  front.push(sensitive(dyn(portrait ? [5, 43.2, 43.98, 4] : [5, 29.5, 53.5, 4], 'participant.document_number', 2.5, '500', portrait ? 'middle' : 'start', colors.muted), 'DOCUMENT'));
-  front.push(sensitive(text(5, portrait ? 49.4 : 35.5, portrait ? 43.98 : 53.5, 3, 'Contacto de emergencia', colors.ink, 2.1, '700'), 'EMERGENCY'));
-  front.push(sensitive(dyn([5, portrait ? 53 : 39, portrait ? 43.98 : 53.5, 3.6], 'participant.emergency_contact_name', 2.4), 'EMERGENCY'));
-  front.push(sensitive(dyn([5, portrait ? 56.8 : 43, portrait ? 43.98 : 53.5, 3.4], 'participant.emergency_contact_phone', 2.4), 'EMERGENCY'));
-  const qrX = portrait ? 17.99 : 63.6; const qrY = portrait ? 62 : 24;
-  front.push(shape(qrX - 1.3, qrY - 1.3, 20.6, 20.6, 'RECTANGLE', '#ffffff', colors.green, 0.35, 1.2, 40));
-  front.push({ ...newElement('QR', qrX, qrY), width_mm: 18, height_mm: 18, z_index: 50 });
-  front.push(shape(portrait ? 17.5 : 62, height - 2.9, 2.5, 2.8, 'IDENTIFIKTE_MARK', null, '#ffffff', 0, 0, 60));
-  front.push(text(portrait ? 21 : 66, height - 2.8, 18, 2.7, 'Identifikte', '#ffffff', 1.8, '600', 'start', 60));
+  front.push(logo(portrait ? 16.99 : 5, portrait ? 7.8 : 4, portrait ? 20 : 14));
+  front.push(dyn(portrait ? [4, 28.3, 45.98, 4.5] : [22, 5, 57.6, 5], 'organization.name', 3.3, '700', portrait ? 'middle' : 'start'));
+  const role = portrait ? [13.2, 33.6, 27.58, 4.4] : [23, 12.6, 27.58, 4.4];
+  front.push(shape(...role, 'RECTANGLE', c.green, null, 0, 2.2, 20));
+  front.push(line(portrait ? 6 : 16, role[1] + 1.7, 5.2), line(role[0] + role[2] + 2, role[1] + 1.7, 5.2));
+  front.push(dyn([role[0] + 1, role[1] + .6, role[2] - 2, role[3] - 1], 'participant.credential_role', 2.3, '700', 'middle', '#ffffff'));
+  front.push(dyn(portrait ? [4, 39.2, 45.98, 5.5] : [5, 22, 52, 6], 'participant.full_name', portrait ? 3.9 : 3.7, '700', portrait ? 'middle' : 'start'));
+  front.push({ ...dyn(portrait ? [5, 45, 43.98, 3.6] : [5, 29, 52, 4], 'participant.document_number', 2.4, '500', portrait ? 'middle' : 'start', c.muted), visibility_rule: 'DOCUMENT' });
+  const rowY = portrait ? 50.8 : 35.5;
+  const ruleWidth = portrait ? 43.98 : 51;
+  front.push(sensitive(line(5, rowY - 2, ruleWidth)), sensitive(line(5, rowY + 7.2, ruleWidth)));
+  front.push(sensitive(shape(5.5, rowY + 1, 4.5, 4.5, 'CIRCLE', c.green, null, 0, 0, 20)), sensitive(icon('ICON_PHONE', 6.25, rowY + 1.75, 3, '#ffffff')));
+  front.push(sensitive(shape(11.6, rowY, 1, 6.2, 'VERTICAL_LINE', null, c.gold, .16, 0, 20)));
+  front.push(sensitive(text(14, rowY, portrait ? 34.98 : 41.5, 2.8, 'Contacto de emergencia', c.ink, 2.15, '700', 'start', 30)));
+  front.push(sensitive(dyn([14, rowY + 3, portrait ? 34.98 : 41.5, 3.8], 'participant.emergency_contact', 2.05)));
+  const qrX = portrait ? 18.99 : 63.6; const qrY = portrait ? 61.6 : 24;
+  front.push(shape(qrX - 1.2, qrY - 1.2, 18.4, 18.4, 'RECTANGLE', '#ffffff', c.green, .3, 1.2, 40));
+  front.push({ ...newElement('QR', qrX, qrY), width_mm: 16, height_mm: 16, z_index: 50 });
+  const brandY = portrait ? 79.4 : 46.7;
+  front.push(shape(portrait ? 18 : 63, brandY, 2.6, 3, 'IDENTIFIKTE_MARK', null, c.ink, 0, 0, 60));
+  front.push(text(portrait ? 21.6 : 66.6, brandY + .2, 18, 2.8, 'Identifikte', c.ink, 1.9, '600', 'start', 60));
   const back = ornament();
-  back.push(shape(portrait ? 34 : 62, portrait ? 12 : 19, portrait ? 18 : 19, 23, 'IDENTIFIKTE_MARK', null, colors.watermark, 0, 0, 5));
-  back.push(logo(portrait ? 19.99 : 5, portrait ? 6 : 4, portrait ? 14 : 12));
-  back.push(dyn(portrait ? [4, 22.7, 45.98, 5] : [20, 6.5, 60.6, 5], 'organization.name', 3.2, '700', portrait ? 'middle' : 'start'));
-  back.push(dyn([5, portrait ? 33 : 20.5, portrait ? 43.98 : 52, 5], 'organization.email', 2.6));
-  back.push(dyn([5, portrait ? 40 : 26.5, portrait ? 43.98 : 52, 4], 'organization.phone', 2.7));
-  back.push(shape(5, portrait ? 47 : 32, portrait ? 43.98 : 52, 1, 'LINE', null, colors.line, 0.15, 0, 10));
-  back.push(text(5, portrait ? 51 : 34.5, portrait ? 43.98 : 52, 4, 'Teléfonos útiles', colors.ink, 2.8, '700', portrait ? 'middle' : 'start'));
-  back.push(dyn([5, portrait ? 58 : 39.5, portrait ? 43.98 : 52, portrait ? 18 : 10], 'organization.useful_phones', portrait ? 3 : 2.2));
+  back.push(shape(portrait ? 35 : 62, portrait ? 5.5 : 17, portrait ? 18 : 19, 23, 'IDENTIFIKTE_MARK', null, c.watermark, 0, 0, 5));
+  back.push(logo(portrait ? 7 : 5, portrait ? 9.5 : 4, portrait ? 18 : 13));
+  back.push(dyn(portrait ? [5, 28, 43.98, 4.5] : [21, 6, 59.6, 5], 'organization.name', 3.3, '700'));
+  const emailY = portrait ? 35 : 19; const phoneY = portrait ? 40.3 : 24;
+  for (const [y, field, kind] of [[emailY, 'organization.email', 'ICON_MAIL'], [phoneY, 'organization.phone', 'ICON_PHONE']]) {
+    back.push(icon(kind, 7, y, 3.3));
+    back.push(shape(13.2, y - .2, 1, 3.7, 'VERTICAL_LINE', null, c.gold, .14, 0, 20));
+    back.push(dyn([16, y - .2, portrait ? 32.98 : 42, 4.2], field, 2.55));
+  }
+  back.push(line(5, portrait ? 46.7 : 28.7, portrait ? 43.98 : 51));
+  const titleY = portrait ? 50.5 : 30.5;
+  back.push(text(portrait ? 12 : 14, titleY, portrait ? 29.98 : 34, 4, 'Teléfonos útiles', c.ink, 2.8, '700', 'middle'));
+  back.push(line(5.7, titleY + 1.5, portrait ? 4.5 : 6), line(portrait ? 44 : 50.5, titleY + 1.5, portrait ? 4.3 : 5.5));
+  const table = shape(portrait ? 4.5 : 5, portrait ? 56.3 : 35.2, portrait ? 44.98 : 51, portrait ? 20 : 14.3, 'USEFUL_PHONE_TABLE', null, c.line, .13, 1.8, 25);
+  table.style.text_color = c.ink; table.style.font_size_mm = portrait ? 2.55 : 2.25;
+  back.push(table);
   return { width_mm: width, height_mm: height, orientation, bleed_mm: 0, safe_margin_mm: 3,
-    front: { background: { color: colors.background }, elements: front }, back: { background: { color: colors.background }, elements: back } };
+    front: { background: { color: c.background }, elements: front }, back: { background: { color: c.background }, elements: back } };
 };
 export const premiumLightCardLayout = (orientation) => premiumLayout('light', orientation);
 export const premiumDarkCardLayout = (orientation) => premiumLayout('dark', orientation);

@@ -1,3 +1,4 @@
+import CardSettingsForm from '../../features/cards/CardSettingsForm';
 import { useEffect, useState } from 'react';
 import { CheckCircle2, Globe, Lock, Mail, Palette, Save, Upload } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
@@ -36,6 +37,7 @@ export default function OrgIdentityPage() {
       ]);
       const savedBranding = brandingResponse.data?.data?.branding || {};
       setBranding({
+        ...savedBranding,
         logo_url: savedBranding.logo_url || '',
         brand_color: savedBranding.brand_color || '#000000',
         social_links: savedBranding.social_links || {},
@@ -153,6 +155,7 @@ export default function OrgIdentityPage() {
         <div className="flex items-center gap-2 border-t border-border-subtle px-5 py-5 text-sm text-text-secondary md:px-7"><Lock size={16} /><span>Los cambios se aplican a los eventos nuevos y a las comunicaciones futuras.</span></div>
       </section>
 
+      <div className="mt-5"><CardSettingsForm onSaved={settings => setBranding(current => ({ ...current, card_settings: settings }))} /></div>
       <Dialog isOpen={identityOpen} onClose={() => !saving && setIdentityOpen(false)} title="Editar identidad visual" description="Actualizá el logo y el color que se comparten en todos tus eventos." size="wide">
         <div className="grid gap-5 sm:grid-cols-[140px_minmax(0,1fr)]">
           <div className="flex h-32 items-center justify-center overflow-hidden rounded-2xl border border-border bg-white p-4">{branding.logo_url ? <img src={branding.logo_url} alt="Vista previa del logotipo" className="h-full w-full object-contain" /> : <Palette className="text-text-muted" size={30} />}</div>

@@ -62,6 +62,22 @@ describe('Permanent participant cards', () => {
     expect(JSON.stringify(history.rows)).not.toContain(tokenValue);
   });
 
+  it('allows tenant-scoped card data corrections without changing the credential and rejects system field edits', async () => {
+    const id = await profile('Corrección de carnet');
+    const issued = await api().post(`/api/organization/participants/${id}/card/issue`).send({});
+    const patch = (body) => request(app).patch(`/api/organization/participants/${id}/card-data`).set('Authorization', `Bearer ${token}`).send(body);
+    expect((await patch({ document_number: '12345678', emergency_contact_name: 'Ana', emergency_contact_phone: '555' })).status).toBe(200);
+    const detail = await api().get(`/api/organization/participants/${id}`);
+    expect(detail.body.data.participant).toMatchObject({ document_number: '12345678', emergency_contact_name: 'Ana', emergency_contact_phone: '555' });
+    expect(detail.body.data.activeCredential.id).toBe(issued.body.data.credential.id);
+    expect((await patch({ qr: 'fake' })).status).toBe(400);
+    const settings = await api().get('/api/organization/card-settings');
+    expect(settings.status).toBe(200);
+    const updated = await request(app).put('/api/organization/card-settings').set('Authorization', `Bearer ${token}`).send({ ...settings.body.data, contact_email: 'institution@example.test' });
+    expect(updated.status).toBe(200);
+    expect((await api().get('/api/organization/card-settings')).body.data.contact_email).toBe('institution@example.test');
+  });
+
   it('serializes concurrent issues and allocates distinct numbers', async () => {
     const first = await profile('Concurrent One');
     const second = await profile('Concurrent Two');

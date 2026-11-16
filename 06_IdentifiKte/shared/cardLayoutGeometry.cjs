@@ -1,8 +1,16 @@
 'use strict';
 
 // Pure layout interpretation shared by the admin SVG editor and server PDF renderer.
-const getVisibleElements = (side) => [...(side?.elements || [])]
-  .filter((element) => element.visible)
+const { resolveCardSettings } = require('./cardData.cjs');
+const getVisibleElements = (side, data) => [...(side?.elements || [])]
+  .filter((element) => {
+    if (!element.visible) return false;
+    if (!data || !element.visibility_rule) return true;
+    const settings = resolveCardSettings(data.organization?.branding || {});
+    if (element.visibility_rule === 'DOCUMENT') return settings.show_document && Boolean(data.participant?.document_number);
+    if (element.visibility_rule === 'EMERGENCY') return settings.show_emergency && Boolean(data.participant?.emergency_contact_name || data.participant?.emergency_contact_phone);
+    return true;
+  })
   .sort((left, right) => left.z_index - right.z_index);
 
 const getCardFrame = (layout) => {
@@ -38,10 +46,56 @@ const getTextGeometry = (element) => {
   };
 };
 
-const resolveDynamicField = (field, data = {}) => ({
-  'organization.name': data.organization?.name || '',
-  'participant.full_name': data.participant?.fullName || '',
-  'card.card_number': data.card?.cardNumber || '',
-})[field] ?? '';
+const resolveDynamicField = (field, data = {}) => {
+  const settings = resolveCardSettings(data.organization?.branding || {});
+  return ({
+    'organization.name': settings.display_name || data.organization?.name || '',
+    'organization.email': settings.contact_email,
+    'organization.phone': settings.contact_phone,
+    'organization.useful_phones': (settings.useful_phones || []).map(item => item.label + ' — ' + item.number).join('\n'),
+    'participant.full_name': data.participant?.fullName || data.participant?.full_name || '',
+    'participant.document_number': settings.show_document && data.participant?.document_number ? 'DNI: ' + data.participant.document_number : '',
+    'participant.emergency_contact_name': settings.show_emergency ? data.participant?.emergency_contact_name || '' : '',
+    'participant.emergency_contact_phone': settings.show_emergency ? data.participant?.emergency_contact_phone || '' : '',
+    'participant.credential_role': data.participant?.credential_role || settings.default_role,
+    'card.card_number': data.card?.cardNumber || '',
+  })[field] ?? '';
+};
 
-module.exports = { getVisibleElements, getCardFrame, getElementGeometry, getTextGeometry, resolveDynamicField };
+// The same wrapping and font fitting is used by the browser and the PDF artwork.
+const getTextLayout = (element, value) => {
+  const style = element.style;
+  const desired = Number(style.font_size_mm);
+  const width = Number(element.width_mm);
+  const height = Number(element.height_mm);
+  const lineHeight = Number(style.line_height || 1.2);
+  const content = String(value || '').slice(0, element.data?.field === 'organization.useful_phones' ? 1200 : 200);
+  const measure = (text, size, spacing) => Array.from(text).reduce((total, char) => total + size * (/[MW@%]/.test(char) ? 0.9 : /[il., :;!|]/.test(char) ? 0.3 : 0.6) + spacing, 0);
+  const wrap = (size) => {
+    const spacing = Number(style.letter_spacing_mm || 0) * size / desired;
+    const lines = [];
+    for (const paragraph of content.split('\n')) {
+      let line = '';
+      for (const word of paragraph.split(/\s+/).filter(Boolean)) {
+        if (line && measure(line + ' ' + word, size, spacing) > width) { lines.push(line); line = ''; }
+        for (const char of (line ? ' ' : '') + word) {
+          if (line && measure(line + char, size, spacing) > width) { lines.push(line); line = ''; }
+          line += char;
+        }
+      }
+      lines.push(line);
+    }
+    return { lines, spacing };
+  };
+  let low = 0.8; let high = desired;
+  for (let attempt = 0; attempt < 10; attempt += 1) {
+    const candidate = (low + high) / 2;
+    if (wrap(candidate).lines.length * candidate * lineHeight <= height) low = candidate; else high = candidate;
+  }
+  const desiredLines = wrap(desired);
+  const fontSize = desiredLines.lines.length * desired * lineHeight <= height ? desired : low;
+  const result = wrap(fontSize);
+  return { ...getTextGeometry({ ...element, style: { ...style, font_size_mm: fontSize } }), lines: result.lines, fontSize, letterSpacing: result.spacing, lineStep: fontSize * lineHeight };
+};
+
+module.exports = { getVisibleElements, getCardFrame, getElementGeometry, getTextGeometry, getTextLayout, resolveDynamicField };

@@ -20,12 +20,13 @@ const db = {
   withTransaction: (fn) => pg.transaction((tx) => fn(adapt(tx))),
   withTenantTransaction: (_org, fn) => pg.transaction((tx) => fn(adapt(tx))),
 };
-const realModules = new Set(['kitPickupService', 'importCardProfiles', 'registrationParticipantService', 'participantIdentityService', 'participantCredentialService', 'participantCardService', 'qrCrypto', 'scannerQrParser', 'adminController', 'registrationProfileLinkController', 'attendanceControlController', 'kitPickupController']);
+const realModules = new Set(['kitPickupService', 'importCardProfiles', 'registrationParticipantService', 'participantIdentityService', 'participantCredentialService', 'participantCardService', 'cardDataService', 'qrCrypto', 'scannerQrParser', 'adminController', 'registrationProfileLinkController', 'attendanceControlController', 'kitPickupController']);
 function load(file) {
   const filename = path.resolve(root, 'src', file);
   if (cache.has(filename)) return cache.get(filename).exports;
   const module = { exports: {} }; cache.set(filename, module);
   const localRequire = (name) => {
+    if (name.includes('/shared/') && name.endsWith('.cjs')) return require(path.resolve(path.dirname(filename), name));
     if (name === 'crypto') return crypto;
     if (name.endsWith('/errorHandler')) return { AppError };
     if (name.endsWith('/database')) return db;
@@ -53,17 +54,17 @@ const imports = load('services/importCardProfiles.js');
 before(async () => {
   pg = new PGlite(); client = adapt(pg);
   await pg.exec(`
-    CREATE TABLE organizations(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),name text DEFAULT 'Organization',branding jsonb DEFAULT '{}');
+    CREATE TABLE organizations(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),name text DEFAULT 'Organization',branding jsonb DEFAULT '{}',updated_at timestamptz DEFAULT NOW());
     CREATE TABLE users(id uuid PRIMARY KEY DEFAULT gen_random_uuid());
     CREATE TABLE participant_identities(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),created_in_organization_id uuid,attendee_id uuid);
     CREATE TABLE organization_participant_profiles(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),organization_id uuid NOT NULL REFERENCES organizations(id),participant_identity_id uuid NOT NULL REFERENCES participant_identities(id),full_name text,email text,phone text,created_at timestamptz DEFAULT NOW(),updated_at timestamptz DEFAULT NOW(),UNIQUE(id,organization_id),UNIQUE(organization_id,participant_identity_id));
     CREATE TABLE events_base(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),organization_id uuid NOT NULL REFERENCES organizations(id),name text DEFAULT 'Event',settings jsonb DEFAULT '{}');
     CREATE VIEW events AS SELECT * FROM events_base;
-    CREATE TABLE registrations_base(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),organization_id uuid NOT NULL,event_id uuid NOT NULL REFERENCES events_base(id),participant_profile_id uuid,full_name text DEFAULT 'Participant',payment_status text DEFAULT 'paid',ticket_type text DEFAULT 'General',qr_code text,checked_in boolean DEFAULT false,checked_in_at timestamptz,deleted_at timestamptz,created_at timestamptz DEFAULT NOW(),updated_at timestamptz DEFAULT NOW());
+    CREATE TABLE registrations_base(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),organization_id uuid NOT NULL,event_id uuid NOT NULL REFERENCES events_base(id),participant_profile_id uuid,full_name text DEFAULT 'Participant',additional_data jsonb DEFAULT '{}',payment_status text DEFAULT 'paid',ticket_type text DEFAULT 'General',qr_code text,checked_in boolean DEFAULT false,checked_in_at timestamptz,deleted_at timestamptz,created_at timestamptz DEFAULT NOW(),updated_at timestamptz DEFAULT NOW());
     CREATE VIEW registrations AS SELECT * FROM registrations_base;
     CREATE TABLE scans(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),event_id uuid,staff_id uuid,registration_id uuid,scanned_at timestamptz,client_scan_id uuid);
   `);
-  for (const migration of ['0117_participant_credentials', '0118_event_attendance_controls', '0120_participant_cards_v1', '0132_registration_kit_pickups']) {
+  for (const migration of ['0117_participant_credentials', '0118_event_attendance_controls', '0120_participant_cards_v1', '0132_registration_kit_pickups', '0133_card_personal_data']) {
     await pg.exec(fs.readFileSync(path.join(root, 'db/migrations', migration, 'up.sql'), 'utf8'));
   }
 });
@@ -292,4 +293,29 @@ test('PDF download and confirmed physical print persist separately and reset for
   const renewed = (await list()).participants[0];
   assert.equal(renewed.pdf_downloaded_at, null);
   assert.equal(renewed.physically_printed_at, null);
+});
+
+test('card data comes from linked forms, admin corrections win, and QR identity is unchanged', async () => {
+  const f = await fixture();
+  await client.query('UPDATE registrations_base SET additional_data=$1 WHERE id=$2', [JSON.stringify({ document_number: '12345678', emergency_contact_name: 'Contacto real', emergency_contact_phone: '555-0123', medical_condition: 'must not reach card' }), f.registrationId]);
+  const cardData = load('services/cardDataService.js');
+  let detail = await transaction(c => cards.getParticipant({ client: c, organizationId: f.organizationId, profileId: f.profile.id }));
+  assert.equal(detail.participant.document_number, '12345678');
+  assert.equal(detail.participant.emergency_contact_name, 'Contacto real');
+  assert.equal(detail.participant.medical_condition, undefined);
+  await transaction(c => cards.recordPrinted({ client: c, organizationId: f.organizationId, profileId: f.profile.id, actor: f.actor }));
+  await transaction(c => cardData.updatePersonalData({ client: c, organizationId: f.organizationId, profileId: f.profile.id, actor: f.actor, input: { document_number: '87654321', credential_role: 'VOLUNTARIO' } }));
+  detail = await transaction(c => cards.getParticipant({ client: c, organizationId: f.organizationId, profileId: f.profile.id }));
+  assert.equal(detail.participant.document_number, '87654321');
+  assert.equal(detail.participant.emergency_contact_name, 'Contacto real');
+  assert.equal(detail.participant.credential_role, 'VOLUNTARIO');
+  assert.equal(detail.card.physically_printed_at, null); // prior print used old personal data
+  assert.equal(detail.card.id, f.card.card.id);
+  assert.equal(detail.activeCredential.id, f.card.credential.id);
+  const foreign = await fixture();
+  await assert.rejects(transaction(c => cardData.updatePersonalData({ client: c, organizationId: foreign.organizationId, profileId: f.profile.id, actor: foreign.actor, input: { document_number: 'wrong' } })), error => error.code === 'PARTICIPANT_PROFILE_NOT_FOUND');
+  await client.query(`UPDATE organizations SET branding='{"logo_url":"keep-logo"}'::jsonb WHERE id=$1`, [f.organizationId]);
+  await transaction(c => cardData.updateSettings({ client: c, organizationId: f.organizationId, actor: f.actor, input: { contact_email: 'org@example.test', contact_phone: '555', default_role: 'PARTICIPANTE', show_document: true, show_emergency: true, useful_phones: [{ label: 'Ayuda', number: '123' }] } }));
+  assert.equal((await client.query('SELECT branding FROM organizations WHERE id=$1', [f.organizationId])).rows[0].branding.logo_url, 'keep-logo');
+  assert.equal((await transaction(c => cardData.getSettings({ client: c, organizationId: f.organizationId }))).contact_email, 'org@example.test');
 });

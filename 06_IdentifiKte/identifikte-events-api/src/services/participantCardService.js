@@ -1,9 +1,10 @@
+const { loadPersonalData } = require('./cardDataService');
 const { AppError } = require('../middleware/errorHandler');
 const { issuePhysicalCredential, reissuePhysicalCredential, revokeCredential, listProfileCredentials } = require('./participantCredentialService');
 
 const lockProfile = async (client, organizationId, profileId) => {
   const result = await client.query(
-    `SELECT id, full_name, email, phone FROM organization_participant_profiles
+    `SELECT id, full_name, email, phone, card_data FROM organization_participant_profiles
      WHERE id = $1 AND organization_id = $2 FOR UPDATE`, [profileId, organizationId],
   );
   if (!result.rows[0]) throw new AppError('Participante no encontrado', 404, 'PARTICIPANT_PROFILE_NOT_FOUND');
@@ -43,10 +44,13 @@ const getParticipants = async ({ client, organizationId, search = '', page = 1, 
      LEFT JOIN LATERAL (
        SELECT MAX(h.occurred_at) FILTER (WHERE h.metadata->>'stage'='PDF_DOWNLOADED') AS pdf_downloaded_at,
               MAX(h.occurred_at) FILTER (WHERE h.metadata->>'stage'='PHYSICALLY_PRINTED') AS physically_printed_at
-       FROM participant_card_history h JOIN participant_credentials pc
+       FROM participant_card_history h JOIN organization_participant_profiles printing_profile
+         ON printing_profile.id=c.participant_profile_id AND printing_profile.organization_id=c.organization_id
+       JOIN participant_credentials pc
          ON pc.id::text=h.metadata->>'credential_id' AND pc.organization_id=h.organization_id
          AND pc.credential_type='physical' AND pc.status='active'
        WHERE h.card_id=c.id AND h.organization_id=c.organization_id
+         AND COALESCE(h.metadata->>'data_revision','')=COALESCE(printing_profile.card_data->>'_revision','')
      ) print_tracking ON TRUE
      WHERE p.organization_id = $1 AND ($2 = '' OR p.full_name ILIKE '%' || $2 || '%'
        OR COALESCE(p.email, '') ILIKE '%' || $2 || '%' OR COALESCE(p.phone, '') ILIKE '%' || $2 || '%')
@@ -69,10 +73,13 @@ const getParticipant = async ({ client, organizationId, profileId }) => {
      FROM participant_cards c LEFT JOIN LATERAL (
        SELECT MAX(h.occurred_at) FILTER (WHERE h.metadata->>'stage'='PDF_DOWNLOADED') AS pdf_downloaded_at,
               MAX(h.occurred_at) FILTER (WHERE h.metadata->>'stage'='PHYSICALLY_PRINTED') AS physically_printed_at
-       FROM participant_card_history h JOIN participant_credentials pc
+       FROM participant_card_history h JOIN organization_participant_profiles printing_profile
+         ON printing_profile.id=c.participant_profile_id AND printing_profile.organization_id=c.organization_id
+       JOIN participant_credentials pc
          ON pc.id::text=h.metadata->>'credential_id' AND pc.organization_id=h.organization_id
          AND pc.credential_type='physical' AND pc.status='active'
        WHERE h.card_id=c.id AND h.organization_id=c.organization_id
+         AND COALESCE(h.metadata->>'data_revision','')=COALESCE(printing_profile.card_data->>'_revision','')
      ) print_tracking ON TRUE WHERE c.organization_id = $1 AND c.participant_profile_id = $2`, [organizationId, profileId],
   );
   const credentials = await listProfileCredentials({ client, organizationId, profileId });
@@ -89,7 +96,7 @@ const getParticipant = async ({ client, organizationId, profileId }) => {
   );
   const activeCredential = credentials.find((item) => item.credential_type === 'physical' && item.status === 'active') || null;
   return {
-    participant: profile,
+    participant: { ...profile, ...(await loadPersonalData({ client, organizationId, profiles: [profile] })).get(profileId) },
     card: cardResult.rows[0] ? publicCard(cardResult.rows[0]) : null,
     credentials,
     activeCredential,
@@ -134,7 +141,7 @@ const replaceCard = async ({ client, organizationId, profileId, actor, req, reas
 };
 
 const recordPrinted = async ({ client, organizationId, profileId, actor }) => {
-  await lockProfile(client, organizationId, profileId);
+  const profile = await lockProfile(client, organizationId, profileId);
   const result = await client.query(
     `SELECT c.id,pc.id AS credential_id FROM participant_cards c
      JOIN participant_credentials pc ON pc.organization_id=c.organization_id AND pc.participant_profile_id=c.participant_profile_id
@@ -145,8 +152,9 @@ const recordPrinted = async ({ client, organizationId, profileId, actor }) => {
   await client.query(`INSERT INTO participant_card_history(card_id,organization_id,action,actor_id,metadata)
     SELECT $1,$2,'PRINTED',$3,$4::jsonb WHERE NOT EXISTS (
       SELECT 1 FROM participant_card_history WHERE card_id=$1 AND organization_id=$2
-        AND metadata->>'stage'='PHYSICALLY_PRINTED' AND metadata->>'credential_id'=$5)`,
-  [card.id, organizationId, actor.id, JSON.stringify({ stage: 'PHYSICALLY_PRINTED', credential_id: card.credential_id }), card.credential_id]);
+        AND metadata->>'stage'='PHYSICALLY_PRINTED' AND metadata->>'credential_id'=$5
+        AND COALESCE(metadata->>'data_revision','')=$6)`,
+  [card.id, organizationId, actor.id, JSON.stringify({ stage: 'PHYSICALLY_PRINTED', credential_id: card.credential_id, data_revision: profile.card_data?._revision || '' }), card.credential_id, profile.card_data?._revision || '']);
   return { recorded: true };
 };
 

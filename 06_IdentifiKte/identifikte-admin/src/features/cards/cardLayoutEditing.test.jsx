@@ -62,7 +62,7 @@ describe('card editor sizing', () => {
     const layout = JSON.parse(JSON.stringify(premiumLightCardLayout(), (_key, value) => value && typeof value === 'object' && !Array.isArray(value) ? Object.fromEntries(Object.entries(value).reverse()) : value));
     const portrait = resizeCardCanvas(layout, 53.98, 85.6);
     const name = portrait.front.elements.find(e => e.data.field === 'participant.full_name');
-    expect(name.width_mm).toBe(43.98);
+    expect(name.width_mm).toBe(45.98);
     expect(name.style.align).toBe('middle');
   });
   it('puts the resize hit target above every artwork layer and outside the print clip', () => {

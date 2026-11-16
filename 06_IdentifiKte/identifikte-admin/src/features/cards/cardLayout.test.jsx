@@ -18,25 +18,25 @@ describe('card layout schema and SVG renderer', () => {
   it('creates an organization logo as a circular framed mark and exposes crop styling', () => {
     const layout = basicCardLayout();
     const logo = layout.front.elements.find((element) => element.type === 'IMAGE');
-    expect(logo.width_mm).toBe(15);
+    expect(logo.width_mm).toBe(13);
     expect(logo.width_mm).toBe(logo.height_mm);
-    expect(logo.style).toMatchObject({ fit: 'cover', frame_color: '#13c981', frame_background_color: '#151e27', frame_width_mm: 0.7 });
+    expect(logo.style).toMatchObject({ fit: 'contain', frame_color: '#c5a365', frame_background_color: '#101b20', frame_width_mm: 0.4 });
     expect(cardLayoutSchema.safeParse(layout).success).toBe(true);
 
     const svg = renderToStaticMarkup(<CardLayoutRenderer layout={layout} data={{ organization: { name: 'Org', logo: 'data:image/png;base64,AAAA' } }} />);
     expect(svg).toContain('<clipPath');
     expect(svg).toContain('<circle');
     expect(svg).toContain('clip-path="url(#organization-logo-');
-    expect(svg).toContain('fill="#151e27"');
+    expect(svg).toContain('fill="#101b20"');
   });
 
-  it('provides distinct reference-led templates with medallions, serif names, Identifikte lockup and editable vector details', () => {
-    for (const layout of [premiumLightCardLayout(), premiumDarkCardLayout()]) {
+  it('provides distinct reference-led templates with medallions, participant data, Identifikte lockup and editable vector details', () => {
+    for (const layout of [premiumLightCardLayout(), premiumDarkCardLayout(), premiumLightCardLayout('PORTRAIT'), premiumDarkCardLayout('PORTRAIT')]) {
       expect(cardLayoutSchema.safeParse(layout).success).toBe(true);
       expect(layout.front.elements.some((element) => element.type === 'IMAGE' && element.width_mm === element.height_mm)).toBe(true);
-      expect(layout.front.elements.find((element) => element.type === 'QR').width_mm).toBe(16);
-      expect(layout.front.elements.some((element) => element.type === 'DYNAMIC_TEXT' && element.style.font_family === 'SERIF')).toBe(true);
-      expect(layout.front.elements.some((element) => element.type === 'TEXT' && element.data.content === 'identifikte')).toBe(true);
+      expect(layout.front.elements.find((element) => element.type === 'QR').width_mm).toBe(18);
+      for (const field of ['organization.name', 'participant.full_name', 'participant.document_number', 'participant.emergency_contact_name', 'participant.emergency_contact_phone', 'participant.credential_role']) expect(layout.front.elements.some(element => element.data.field === field)).toBe(true);
+      expect(layout.front.elements.some((element) => element.type === 'TEXT' && element.data.content === 'Identifikte')).toBe(true);
       expect(layout.front.elements.some((element) => element.type === 'SHAPE' && element.data.shape === 'IDENTIFIKTE_MARK')).toBe(true);
       for (const shape of ['DIAGONAL_LINE', 'DOT_GRID', 'CONTOUR_LINES', 'CONCENTRIC_ARCS']) {
         expect(layout.front.elements.some((element) => element.type === 'SHAPE' && element.data.shape === shape)).toBe(true);
@@ -46,11 +46,12 @@ describe('card layout schema and SVG renderer', () => {
       expect(layout.front.elements.some((element) => element.type === 'SHAPE' && element.style.corner_radius_mm > 0)).toBe(true);
       expect(layout.front.elements.filter((element) => element.type === 'QR')).toHaveLength(1);
       expect(layout.back.elements.some((element) => element.type === 'QR')).toBe(false);
-      expect(layout.back.elements.some((element) => element.type === 'TEXT' && element.data.content === 'identifikte')).toBe(true);
+      expect(layout.back.elements.some((element) => element.type === 'IMAGE')).toBe(true);
+      for (const field of ['organization.email', 'organization.phone', 'organization.useful_phones']) expect(layout.back.elements.some(element => element.data.field === field)).toBe(true);
       expect(layout.back.elements.some((element) => element.type === 'SHAPE' && element.data.shape === 'IDENTIFIKTE_MARK')).toBe(true);
-      expect(layout.back.elements.map((element) => element.data.content).filter(Boolean)).toEqual(expect.arrayContaining(['CONTACTO', 'EMERGENCIAS', 'PUNTO DE ENCUENTRO']));
+      expect(layout.back.elements.map((element) => element.data.content).filter(Boolean)).toEqual(expect.arrayContaining(['Teléfonos útiles']));
       const backSvg = renderToStaticMarkup(<CardLayoutRenderer layout={layout} sideName="back" data={{ organization: { name: 'Org', logo: null } }} />);
-      expect(backSvg).toContain('PUNTO DE ENCUENTRO');
+      expect(backSvg).toContain('Teléfonos útiles');
       expect(backSvg).not.toContain('QR de muestra');
     }
     expect(premiumLightCardLayout().front.background.color).not.toBe(premiumDarkCardLayout().front.background.color);

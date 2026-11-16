@@ -98,7 +98,7 @@ describe('CardTemplatesPage', () => {
     expect(shapes.filter((shape) => shape === 'WAVE')).toHaveLength(2);
     expect(savedDraft.layout.front.elements.filter((element) => element.type === 'QR')).toHaveLength(1);
     expect(savedDraft.layout.back.elements.some((element) => element.type === 'QR')).toBe(false);
-    expect(savedDraft.layout.back.elements.some((element) => element.data.content === 'EMERGENCIAS')).toBe(true);
+    expect(savedDraft.layout.back.elements.some((element) => element.data.content === 'Teléfonos útiles')).toBe(true);
     expect(savedDraft.layout.back.elements.some((element) => element.data.shape === 'IDENTIFIKTE_MARK')).toBe(true);
     expect(api.post).not.toHaveBeenCalled();
   });

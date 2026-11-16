@@ -3,7 +3,7 @@ const PDFDocument = require('pdfkit');
 const SVGtoPDF = require('svg-to-pdfkit');
 const { PassThrough } = require('stream');
 const { cardTemplateLayoutSchema } = require('../validation/cardTemplateSchemas');
-const { getVisibleElements, getCardFrame, getTextGeometry, getElementGeometry, resolveDynamicField } = require('../../../shared/cardLayoutGeometry.cjs');
+const { getVisibleElements, getCardFrame, getTextLayout, getElementGeometry, resolveDynamicField } = require('../../../shared/cardLayoutGeometry.cjs');
 
 const FONT_FAMILY = Object.freeze({ INTER: 'Manrope', ARIAL: 'Manrope', SANS: 'Manrope', SERIF: 'serif' });
 const xml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[char]);
@@ -25,14 +25,14 @@ const renderCardSvg = async ({ layout, sideName = 'front', data }) => {
   if (!side) throw new Error('Requested card side is unavailable');
   const { bleed, totalWidth, totalHeight, viewBox } = getCardFrame(parsed);
   const rendered = [];
-  for (const element of getVisibleElements(side)) {
+  for (const element of getVisibleElements(side, data)) {
     const geometry = getElementGeometry(element);
     const { x, y, width: w, height: h } = geometry;
     const rotate = transform(geometry);
     if (element.type === 'TEXT' || element.type === 'DYNAMIC_TEXT') {
       const value = element.type === 'TEXT' ? element.data.content : resolveDynamicField(element.data.field, data);
-      const style = element.style; const text = getTextGeometry(element);
-      rendered.push(`<text x="${text.textX}" y="${text.textY}" text-anchor="${text.anchor}" dominant-baseline="alphabetic" font-family="${FONT_FAMILY[style.font_family]}" font-size="${style.font_size_mm}" font-weight="${Number(style.font_weight) >= 600 ? 'bold' : 'normal'}" letter-spacing="${Number(style.letter_spacing_mm || 0)}" fill="${style.color}"${rotate}>${xml(value).slice(0, 200)}</text>`);
+      const style = element.style; const text = getTextLayout(element, value);
+      rendered.push(`<text x="${text.textX}" y="${text.textY}" text-anchor="${text.anchor}" dominant-baseline="alphabetic" font-family="${FONT_FAMILY[style.font_family]}" font-size="${text.fontSize}" font-weight="${Number(style.font_weight) >= 600 ? 'bold' : 'normal'}" letter-spacing="${text.letterSpacing}" fill="${style.color}"${rotate}>${text.lines.map((line, index) => `<tspan x="${text.textX}" y="${text.textY + index * text.lineStep}">${xml(line)}</tspan>`).join('')}</text>`);
     } else if (element.type === 'IMAGE') {
       // Only a server-provided data URI is embedded. Remote URLs are deliberately never fetched by Chromium.
       const logo = typeof data.organization.logo === 'string' && /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(data.organization.logo) ? data.organization.logo : null;

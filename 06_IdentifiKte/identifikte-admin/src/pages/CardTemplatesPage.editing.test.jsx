@@ -47,7 +47,7 @@ describe('card designer interactions', () => {
     await open();
     fireEvent.click(screen.getByRole('button', { name: 'Diseñar el reverso' }));
     expect(screen.getByText('Vista previa · Reverso')).toBeInTheDocument();
-    expect(document.querySelector('svg[aria-label="Carnet de participante"]')).toHaveTextContent('EMERGENCIAS');
+    expect(document.querySelector('svg[aria-label="Carnet de participante"]')).toHaveTextContent('Teléfonos útiles');
     fireEvent.click(screen.getByRole('button', { name: 'Deshacer' }));
     expect(screen.getByText('Vista previa · Frente')).toBeInTheDocument();
     expect((await save()).back).toBeNull();
@@ -59,11 +59,11 @@ describe('card designer interactions', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Agregar diseño al reverso' }));
     const saved = await save();
     expect(saved.front).toEqual(template.draft_layout.front);
-    expect(saved.back.elements.some(e => e.data.content === 'EMERGENCIAS')).toBe(true);
+    expect(saved.back.elements.some(e => e.data.content === 'Teléfonos útiles')).toBe(true);
   });
   it('drags the actual SVG resize handle and saves a larger text with undo/redo', async () => {
     await open();
-    const original = template.draft_layout.front.elements.find(e => e.type === 'DYNAMIC_TEXT');
+    const original = template.draft_layout.front.elements.find(e => e.data.field === 'participant.full_name');
     fireEvent.click(screen.getByRole('button', { name: 'Dato del participante · Nombre' }));
     const handle = document.querySelector('[data-card-resize]');
     const stage = document.querySelector('svg[aria-label="Carnet de participante"]').parentElement;

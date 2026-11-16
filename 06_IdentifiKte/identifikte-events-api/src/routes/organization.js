@@ -49,6 +49,9 @@ router.get('/participant-profiles/:profileId/credentials', requireRole('owner', 
 router.post('/participant-profiles/:profileId/credentials', requireRole('owner', 'admin'), validateRequest(issueParticipantCredentialValidation), issueCredential);
 router.post('/participant-profiles/:profileId/credentials/reissue', requireRole('owner', 'admin'), validateRequest(reissueParticipantCredentialValidation), reissueCredential);
 router.post('/participant-credentials/:credentialId/revoke', requireRole('owner', 'admin'), validateRequest(revokeParticipantCredentialValidation), revokeProfileCredential);
+router.get('/card-settings', requireRole('owner', 'admin'), require('../controllers/cardDataController').getSettings);
+router.put('/card-settings', requireRole('owner', 'admin'), validateRequest({ body: require('../validation/cardDataSchemas').cardSettingsSchema }), require('../controllers/cardDataController').updateSettings);
+router.patch('/participants/:profileId/card-data', requireRole('owner', 'admin'), validateRequest({ params: require('../validation/requestSchemas').participantProfileValidation.params, body: require('../validation/cardDataSchemas').participantCardDataSchema }), require('../controllers/cardDataController').updateParticipant);
 router.get('/participants', requireRole('owner', 'admin'), validateRequest(require('../validation/requestSchemas').participantListValidation), participantCards.listParticipants);
 router.get('/participants/:profileId', requireRole('owner', 'admin'), validateRequest(require('../validation/requestSchemas').participantProfileValidation), participantCards.getParticipant);
 router.post('/participants/:profileId/card/issue', requireRole('owner', 'admin'), validateRequest(require('../validation/requestSchemas').participantCardActionValidation), participantCards.issueCard);

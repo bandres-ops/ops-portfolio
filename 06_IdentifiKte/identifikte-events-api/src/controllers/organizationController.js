@@ -131,6 +131,11 @@ const updateBranding = async (req, res, next) => {
   try {
     const organizationId = resolveOrganizationIdForSettings(req);
     const { name, slug, branding, currency } = req.body;
+    if (branding?.card_settings !== undefined) {
+      const cardSettings = require('../validation/cardDataSchemas').cardSettingsSchema.safeParse(branding.card_settings);
+      if (!cardSettings.success) throw new AppError('Configuración de carnets no válida.', 400, 'VALIDATION_ERROR');
+      branding.card_settings = cardSettings.data;
+    }
     const premiumDomainChanges = resolvePremiumDomainChanges(req.body);
 
     if (branding?.theme !== undefined) {

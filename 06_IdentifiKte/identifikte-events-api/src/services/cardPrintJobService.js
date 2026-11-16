@@ -1,3 +1,4 @@
+const { loadPersonalData } = require('./cardDataService');
 const crypto = require('crypto');
 const db = require('../config/database');
 const { AppError } = require('../middleware/errorHandler');
@@ -255,13 +256,15 @@ const downloadPdf = async ({ organizationId, actor, jobId }) => {
       if (!job || !['READY','COMPLETED'].includes(job.status)) throw new AppError('El trabajo aún no está listo para descargar.', 409, 'CARD_PRINT_JOB_NOT_READY');
       const expected = await client.query(`SELECT COUNT(*)::int AS count FROM card_print_job_items
         WHERE job_id=$1 AND organization_id=$2 AND status IN ('READY','COMPLETED')`, [jobId, organizationId]);
-      const items = await client.query(`SELECT i.id,i.participant_profile_id,i.participant_card_id,i.credential_id,p.full_name,c.card_number,s.key_version,s.nonce,s.ciphertext,s.auth_tag,s.expires_at
+      const items = await client.query(`SELECT i.id,i.participant_profile_id,i.participant_card_id,i.credential_id,p.full_name,p.card_data,c.card_number,s.key_version,s.nonce,s.ciphertext,s.auth_tag,s.expires_at
         FROM card_print_job_items i JOIN organization_participant_profiles p ON p.id=i.participant_profile_id AND p.organization_id=i.organization_id
         JOIN participant_cards c ON c.id=i.participant_card_id AND c.organization_id=i.organization_id
         JOIN participant_credentials pc ON pc.id=i.credential_id AND pc.organization_id=i.organization_id AND pc.status='active'
         JOIN card_print_job_vault s ON s.item_id=i.id AND s.organization_id=i.organization_id AND s.job_id=i.job_id AND s.credential_id=i.credential_id
         WHERE i.job_id=$1 AND i.organization_id=$2 AND i.status IN ('READY','COMPLETED') ORDER BY i.created_at,i.id`, [jobId, organizationId]);
       if (!Number(expected.rows[0].count) || Number(expected.rows[0].count) > MAX_CARDS_PER_JOB) throw safeError('CARD_PRINT_ITEMS_INVALID');
+      const personalData = await loadPersonalData({ client, organizationId, profiles: items.rows.map(item => ({ id: item.participant_profile_id, card_data: item.card_data })) });
+      for (const item of items.rows) item.personal_data = personalData.get(item.participant_profile_id);
       return { job, items: items.rows, expectedCount: Number(expected.rows[0].count) };
     });
     if (material.expired) throw new AppError('El material temporal venció.', 410, 'CARD_PRINT_JOB_EXPIRED');
@@ -284,7 +287,7 @@ const downloadPdf = async ({ organizationId, actor, jobId }) => {
     for (const item of material.items) {
       if (new Date(item.expires_at).getTime() <= Date.now()) throw new AppError('El material temporal venció.', 410, 'CARD_PRINT_JOB_EXPIRED');
       const qr = decryptPayload({ envelope: item, organizationId, jobId, itemId: item.id, credentialId: item.credential_id });
-      const data = { organization: { name: material.job.organization_name, logo: organizationLogo }, participant: { fullName: item.full_name }, card: { cardNumber: String(item.card_number).padStart(6, '0') }, credential: { qr } };
+      const data = { organization: { name: material.job.organization_name, logo: organizationLogo, branding }, participant: { fullName: item.full_name, ...item.personal_data }, card: { cardNumber: String(item.card_number).padStart(6, '0') }, credential: { qr } };
       renderStage = 'svg_front';
       svgs.push(await cardPrintRenderer.renderCardSvg({ layout, sideName: 'front', data }));
       if (layout.back) {
@@ -309,8 +312,9 @@ const downloadPdf = async ({ organizationId, actor, jobId }) => {
             AND pc.participant_profile_id=c.participant_profile_id AND pc.status='active'
           WHERE c.id=$1 AND c.organization_id=$2 AND NOT EXISTS (
             SELECT 1 FROM participant_card_history h WHERE h.card_id=c.id AND h.organization_id=c.organization_id
-              AND h.metadata->>'stage'='PDF_DOWNLOADED' AND h.metadata->>'credential_id'=$5::text)`,
-        [item.participant_card_id, organizationId, actor.id, JSON.stringify({ stage: 'PDF_DOWNLOADED', credential_id: item.credential_id, job_id: jobId }), item.credential_id]);
+              AND h.metadata->>'stage'='PDF_DOWNLOADED' AND h.metadata->>'credential_id'=$5::text
+              AND COALESCE(h.metadata->>'data_revision','')=COALESCE($4::jsonb->>'data_revision',''))`,
+        [item.participant_card_id, organizationId, actor.id, JSON.stringify({ stage: 'PDF_DOWNLOADED', credential_id: item.credential_id, job_id: jobId, data_revision: item.card_data?._revision || '' }), item.credential_id]);
       }
     });
     return pdf;

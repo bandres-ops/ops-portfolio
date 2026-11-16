@@ -1,3 +1,4 @@
+const { cardFieldLabels } = require('../../../shared/cardData.cjs');
 const { z } = require('zod');
 
 const color = z.string().regex(/^#[0-9a-fA-F]{6}$/);
@@ -7,6 +8,7 @@ const cardDecorationShapes = Object.freeze([
   'DIAGONAL_LINE', 'DOT_GRID', 'CONTOUR_LINES', 'CONCENTRIC_ARCS',
 ]);
 const base = {
+  visibility_rule: z.enum(['DOCUMENT', 'EMERGENCY']).optional(),
   id: z.string().uuid(), type: z.string(),
   x_mm: z.number().min(0).max(300), y_mm: z.number().min(0).max(300),
   width_mm: z.number().min(1).max(300), height_mm: z.number().min(1).max(300),
@@ -22,7 +24,7 @@ const textStyle = z.object({
 }).strict();
 const cardElementSchema = z.discriminatedUnion('type', [
   element('TEXT', z.object({ content: z.string().max(200).default('Texto').refine((text) => !/(?:identifikte:)?idk:p1:[a-f0-9]{64}/i.test(text), 'No se permite guardar un payload p1 en una plantilla') }).strict()).extend({ style: textStyle }),
-  element('DYNAMIC_TEXT', z.object({ field: z.enum(['organization.name', 'participant.full_name', 'card.card_number']) }).strict()).extend({ style: textStyle }),
+  element('DYNAMIC_TEXT', z.object({ field: z.enum(Object.keys(cardFieldLabels)) }).strict()).extend({ style: textStyle }),
   element('IMAGE', z.object({ source: z.literal('organization.logo') }).strict()).extend({ style: z.object({
     fit: z.enum(['contain', 'cover']).default('cover'),
     frame_color: color.default('#00a86b'),

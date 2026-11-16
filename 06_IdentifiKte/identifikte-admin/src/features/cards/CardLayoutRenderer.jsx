@@ -2,7 +2,7 @@ import { useId } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import cardLayoutGeometry from '../../../../shared/cardLayoutGeometry.cjs';
 
-const { getVisibleElements, getCardFrame, getElementGeometry, getTextGeometry, resolveDynamicField } = cardLayoutGeometry;
+const { getVisibleElements, getCardFrame, getElementGeometry, getTextLayout, resolveDynamicField } = cardLayoutGeometry;
 
 const FONT = { INTER: 'Manrope, sans-serif', ARIAL: 'Manrope, sans-serif', SANS: 'Manrope, sans-serif', SERIF: 'Georgia, Times New Roman, serif' };
 const valueFor = (element, data) => element.type === 'TEXT' ? element.data.content
@@ -36,9 +36,9 @@ function ElementVisual({ element, data, editor }) {
   }
   if (element.type === 'TEXT' || element.type === 'DYNAMIC_TEXT') {
     const style = element.style;
-    const text = getTextGeometry(element);
-    return <text x={text.textX} y={text.textY} textAnchor={text.anchor} dominantBaseline="alphabetic" fontFamily={FONT[style.font_family] || FONT.INTER} fontSize={style.font_size_mm} fontWeight={style.font_weight} letterSpacing={style.letter_spacing_mm || 0} fill={style.color} transform={transform}>
-      {String(valueFor(element, data)).slice(0, 200)}
+    const text = getTextLayout(element, valueFor(element, data));
+    return <text x={text.textX} y={text.textY} textAnchor={text.anchor} dominantBaseline="alphabetic" fontFamily={FONT[style.font_family] || FONT.INTER} fontSize={text.fontSize} fontWeight={style.font_weight} letterSpacing={text.letterSpacing} fill={style.color} transform={transform}>
+      {text.lines.map((line, index) => <tspan key={index} x={text.textX} y={text.textY + index * text.lineStep}>{line}</tspan>)}
     </text>;
   }
   if (element.type === 'SHAPE') {
@@ -71,7 +71,7 @@ export default function CardLayoutRenderer({ layout, sideName = 'front', data = 
   if (!side) return null;
   const { width, height, bleed, totalWidth, totalHeight, viewBox } = getCardFrame(layout);
   const margin = Number(layout.safe_margin_mm || 0);
-  const elements = getVisibleElements(side);
+  const elements = getVisibleElements(side, data);
   const selected = elements.find((element) => element.id === selectedId);
   return <svg xmlns="http://www.w3.org/2000/svg" viewBox={viewBox} width={`${totalWidth}mm`} height={`${totalHeight}mm`} role="img" aria-label="Carnet de participante" className={className} style={{ display: 'block', maxWidth: '100%', width: editor ? '100%' : undefined, height: 'auto', touchAction: editor ? 'none' : undefined, overflow: 'visible' }}>
     <defs><clipPath id={cardClipId}><rect x={-bleed} y={-bleed} width={totalWidth} height={totalHeight} rx="2.4" /></clipPath></defs>

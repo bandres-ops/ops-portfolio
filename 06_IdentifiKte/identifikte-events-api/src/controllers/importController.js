@@ -1,3 +1,4 @@
+const { syncRegistrationProfileNames } = require('../services/participantProfileNameService');
 const ExcelJS = require('exceljs');
 const db = require('../config/database');
 const { logger } = require('../config/logger');
@@ -200,6 +201,7 @@ async function importRegistrations(req, res, next) {
            RETURNING email`,
           [eventId, fullNames, emails, phones, ticketTypes, ticketPrices, paymentStatuses, participantProfileIds]
         );
+        await syncRegistrationProfileNames({ client, organizationId, profileIds: participantProfileIds.filter(Boolean) });
         for (const row of result.rows) {
           if (existingEmails.has(row.email)) updated++;
           else imported++;

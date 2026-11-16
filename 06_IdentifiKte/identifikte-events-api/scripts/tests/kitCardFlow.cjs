@@ -20,7 +20,7 @@ const db = {
   withTransaction: (fn) => pg.transaction((tx) => fn(adapt(tx))),
   withTenantTransaction: (_org, fn) => pg.transaction((tx) => fn(adapt(tx))),
 };
-const realModules = new Set(['kitPickupService', 'importCardProfiles', 'registrationParticipantService', 'participantIdentityService', 'participantCredentialService', 'participantCardService', 'cardDataService', 'qrCrypto', 'scannerQrParser', 'adminController', 'registrationProfileLinkController', 'attendanceControlController', 'kitPickupController']);
+const realModules = new Set(['participantProfileNameService', 'kitPickupService', 'importCardProfiles', 'registrationParticipantService', 'participantIdentityService', 'participantCredentialService', 'participantCardService', 'cardDataService', 'qrCrypto', 'scannerQrParser', 'adminController', 'registrationProfileLinkController', 'attendanceControlController', 'kitPickupController']);
 function load(file) {
   const filename = path.resolve(root, 'src', file);
   if (cache.has(filename)) return cache.get(filename).exports;
@@ -334,4 +334,27 @@ test('participant event filtering is tenant-scoped, excludes deleted registratio
   await client.query('UPDATE registrations_base SET deleted_at=NOW() WHERE id=$1', [f.registrationId]);
   const empty = await transaction(c => cards.getParticipants({ client: c, organizationId: f.organizationId, eventId: f.eventId }));
   assert.equal(empty.total, 0); assert.equal(empty.participants.length, 0);
+});
+
+
+test('registration name corrections stay on their own profile and preserve credentials', async () => {
+  const f = await fixture(); const other = await fixture();
+  const names = load('services/participantProfileNameService.js');
+  const data = load('services/cardDataService.js');
+  await client.query("UPDATE registrations_base SET full_name='Maria Lourdes Baldo' WHERE id=$1", [f.registrationId]);
+  await assert.rejects(transaction(c => data.loadPersonalData({ client:c, organizationId:f.organizationId, profiles:[f.profile], requireConsistentName:true })), e => e.code === 'CARD_PRINT_PARTICIPANT_NAME_MISMATCH');
+  await transaction(c => names.syncRegistrationProfileNames({ client:c, organizationId:f.organizationId, profileIds:[f.profile.id,other.profile.id] }));
+  let detail = await transaction(c => cards.getParticipant({ client:c, organizationId:f.organizationId, profileId:f.profile.id }));
+  assert.equal(detail.participant.full_name, 'Maria Lourdes Baldo');
+  assert.equal(detail.activeCredential.id, f.card.credential.id);
+  assert.equal((await client.query('SELECT participant_identity_id FROM organization_participant_profiles WHERE id=$1',[f.profile.id])).rows[0].participant_identity_id, f.profile.participant_identity_id);
+  assert.equal((await client.query('SELECT full_name FROM organization_participant_profiles WHERE id=$1',[other.profile.id])).rows[0].full_name,'Participant');
+  await transaction(c => data.updatePersonalData({ client:c, organizationId:f.organizationId, profileId:f.profile.id, actor:f.actor, input:{full_name:'María Lourdes Baldo'} }));
+  await transaction(c => names.syncRegistrationProfileNames({ client:c, organizationId:f.organizationId, profileIds:[f.profile.id] }));
+  detail = await transaction(c => cards.getParticipant({ client:c, organizationId:f.organizationId, profileId:f.profile.id }));
+  assert.equal(detail.participant.full_name, 'María Lourdes Baldo');
+  await transaction(c => data.loadPersonalData({client:c,organizationId:f.organizationId,profiles:[detail.participant],requireConsistentName:true}));
+  await client.query("INSERT INTO registrations_base(organization_id,event_id,participant_profile_id,full_name) VALUES($1,$2,$3,'Otra persona')",[other.organizationId,other.eventId,other.profile.id]);
+  await transaction(c => names.syncRegistrationProfileNames({client:c,organizationId:other.organizationId,profileIds:[other.profile.id]}));
+  assert.equal((await client.query('SELECT full_name FROM organization_participant_profiles WHERE id=$1',[other.profile.id])).rows[0].full_name,'Participant');
 });

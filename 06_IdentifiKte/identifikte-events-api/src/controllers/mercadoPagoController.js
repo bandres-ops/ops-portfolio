@@ -1,3 +1,4 @@
+const { syncRegistrationProfileNames } = require('../services/participantProfileNameService');
 const db = require('../config/database');
 const { AppError } = require('../middleware/errorHandler');
 const { normalizeRegistrationFormSchema, validateRegistrationSubmission, makePublicRegistrationAccountNeutral, projectSchemaByMode } = require('../services/registrationFormSchema');
@@ -371,6 +372,8 @@ const createRegistrationCheckout = async (req, res, next) => {
       assertEventRegistrationsOpen(event);
       throw new AppError('Ya tienes una inscripción procesada para este evento.', 409, 'ALREADY_PAID');
     }
+
+    await syncRegistrationProfileNames({ client, organizationId: event.organization_id, profileIds: [registration.participant_profile_id] });
 
     let checkout = null;
     let qrResult = null;

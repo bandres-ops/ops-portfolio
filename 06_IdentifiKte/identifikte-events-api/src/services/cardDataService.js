@@ -1,15 +1,23 @@
 const { AppError } = require('../middleware/errorHandler');
 const { recordAuditLog } = require('./auditLogger');
 const { resolveCardPersonalData, resolveCardSettings } = require('../../../shared/cardData.cjs');
-const loadPersonalData = async ({ client, organizationId, profiles }) => {
+const loadPersonalData = async ({ client, organizationId, profiles, requireConsistentName = false }) => {
   if (!profiles.length) return new Map();
-  const registrations = await client.query(`SELECT participant_profile_id,additional_data FROM registrations
+  const registrations = await client.query(`SELECT participant_profile_id,full_name,additional_data FROM registrations
     WHERE organization_id=$1 AND participant_profile_id=ANY($2::uuid[]) AND deleted_at IS NULL
     ORDER BY updated_at DESC,created_at DESC,id DESC`, [organizationId, profiles.map(p => p.id)]);
-  return new Map(profiles.map(profile => [profile.id, resolveCardPersonalData(profile, registrations.rows.filter(row => row.participant_profile_id === profile.id))]));
+  return new Map(profiles.map(profile => {
+    const linked = registrations.rows.filter(row => row.participant_profile_id === profile.id);
+    const normalizeName = value => String(value || '').trim().replace(/\s+/g, ' ').toLowerCase();
+    if (requireConsistentName && profile.card_data?._name_override !== true && linked.some(row => normalizeName(row.full_name) !== normalizeName(profile.full_name))) {
+      throw new AppError('El nombre del perfil no coincide con sus inscripciones. Revisá los datos del carnet en Participantes antes de imprimir.', 409, 'CARD_PRINT_PARTICIPANT_NAME_MISMATCH');
+    }
+    return [profile.id, resolveCardPersonalData(profile, linked)];
+  }));
 };
 const updatePersonalData = async ({ client, organizationId, profileId, actor, input }) => {
   const { full_name, ...cardData } = input;
+  if (full_name) cardData._name_override = true;
   const result = await client.query(`UPDATE organization_participant_profiles SET full_name=COALESCE($3,full_name),card_data=(card_data || $4::jsonb) || jsonb_build_object('_revision',gen_random_uuid()::text),updated_at=NOW()
     WHERE id=$1 AND organization_id=$2 RETURNING id`, [profileId, organizationId, full_name || null, JSON.stringify(cardData)]);
   if (!result.rows[0]) throw new AppError('Participante no encontrado.', 404, 'PARTICIPANT_PROFILE_NOT_FOUND');

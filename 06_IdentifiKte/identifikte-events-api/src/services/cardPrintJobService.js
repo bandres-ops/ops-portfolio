@@ -229,7 +229,7 @@ const downloadPdf = async ({ organizationId, actor, jobId }) => {
         JOIN card_print_job_vault s ON s.item_id=i.id AND s.organization_id=i.organization_id AND s.job_id=i.job_id AND s.credential_id=i.credential_id
         WHERE i.job_id=$1 AND i.organization_id=$2 AND i.status IN ('READY','COMPLETED') ORDER BY i.created_at,i.id`, [jobId, organizationId]);
       if (!Number(expected.rows[0].count) || Number(expected.rows[0].count) > MAX_CARDS_PER_JOB) throw safeError('CARD_PRINT_ITEMS_INVALID');
-      const personalData = await loadPersonalData({ client, organizationId, profiles: items.rows.map(item => ({ id: item.participant_profile_id, card_data: item.card_data })) });
+      const personalData = await loadPersonalData({ client, organizationId, profiles: items.rows.map(item => ({ id: item.participant_profile_id, full_name: item.full_name, card_data: item.card_data })), requireConsistentName: true });
       for (const item of items.rows) item.personal_data = personalData.get(item.participant_profile_id);
       return { job, items: items.rows, expectedCount: Number(expected.rows[0].count) };
     });

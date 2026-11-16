@@ -61,17 +61,23 @@ class StorageFactory {
   // Private
   // ---------------------------------------------------------------------------
 
-  static _create() {
-    let provider = (process.env.STORAGE_PROVIDER || '').toLowerCase().trim();
+  static resolveProvider(env = process.env) {
+    let provider = (env.STORAGE_PROVIDER || '').toLowerCase().trim();
     if (!provider) {
-      if (process.env.STORAGE_ENDPOINT?.includes('r2') || process.env.S3_ENDPOINT?.includes('r2')) {
+      if (env.STORAGE_ENDPOINT?.includes('r2') || env.S3_ENDPOINT?.includes('r2')) {
         provider = 'r2';
-      } else if (process.env.STORAGE_BUCKET || process.env.S3_BUCKET) {
+      } else if (env.STORAGE_BUCKET || env.S3_BUCKET) {
         provider = 'r2'; // Assuming R2 since they have Cloudflare keys
       } else {
         provider = 'local';
       }
     }
+
+    return provider;
+  }
+
+  static _create() {
+    const provider = StorageFactory.resolveProvider();
 
     switch (provider) {
       case 'local':

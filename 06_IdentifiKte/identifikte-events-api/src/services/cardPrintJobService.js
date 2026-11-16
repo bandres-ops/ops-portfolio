@@ -6,8 +6,7 @@ const cardService = require('./participantCardService');
 const { recordAuditLog } = require('./auditLogger');
 const { keyFromEnvironment, encryptPayload, decryptPayload } = require('./cardPrintVault');
 const cardPrintRenderer = require('./cardPrintRenderer');
-const StorageFactory = require('./storage/StorageFactory');
-const sharp = require('sharp');
+const { getOrganizationLogoDataUri } = require('./cardLogoService');
 
 const MAX_CARDS_PER_JOB = 25;
 const VAULT_TTL_MS = 60 * 60 * 1000;
@@ -20,39 +19,6 @@ const writeJobHistory = ({ client, organizationId, jobId, actorId = null, action
   `INSERT INTO card_print_job_history(organization_id,job_id,actor_id,action,metadata) VALUES($1,$2,$3,$4,$5::jsonb)`,
   [organizationId, jobId, actorId, action, JSON.stringify(metadata)],
 );
-const streamBuffer = async (stream, maxBytes) => {
-  const chunks = []; let size = 0;
-  for await (const chunk of stream) {
-    size += chunk.length;
-    if (size > maxBytes) throw new Error('organization logo too large');
-    chunks.push(chunk);
-  }
-  return Buffer.concat(chunks);
-};
-const getOrganizationLogoDataUri = async ({ organizationId, branding }) => {
-  const logoUrl = branding?.logo_url;
-  if (typeof logoUrl !== 'string' || !logoUrl) return null;
-  try {
-    const files = await db.withTenantTransaction(organizationId, (client) => client.query(`SELECT storage_provider,object_key,mime_type,size_bytes
-      FROM stored_files WHERE organization_id=$1 AND classification='PUBLIC_ASSET' AND event_id IS NULL
-        AND registration_id IS NULL AND attendee_id IS NULL AND mime_type IN ('image/png','image/jpeg','image/webp')
-        AND size_bytes BETWEEN 1 AND 5242880`, [organizationId]));
-    const storage = StorageFactory.getInstance();
-    const file = files.rows.find((candidate) => {
-      // Organization logos are uploaded through the active provider used by StorageFactory.
-      return candidate.storage_provider === (process.env.STORAGE_PROVIDER || 'local').toLowerCase() && storage.getPublicUrl(candidate.object_key) === logoUrl;
-    });
-    if (!file) return null;
-    const raw = await streamBuffer(await storage.getStream(file.object_key), 5 * 1024 * 1024);
-    const metadata = await sharp(raw, { limitInputPixels: 20_000_000 }).metadata();
-    if (!['png','jpeg','webp'].includes(metadata.format) || !metadata.width || !metadata.height || metadata.width * metadata.height > 20_000_000) return null;
-    const png = await sharp(raw, { limitInputPixels: 20_000_000 })
-      .resize({ width: 1200, height: 1200, fit: 'inside', withoutEnlargement: true })
-      .png().toBuffer();
-    if (png.length > 1024 * 1024) return null;
-    return `data:image/png;base64,${png.toString('base64')}`;
-  } catch { return null; }
-};
 const normalizeIds = (ids) => {
   if (!Array.isArray(ids) || ids.length < 1 || ids.length > MAX_CARDS_PER_JOB
       || ids.some((id) => typeof id !== 'string') || new Set(ids).size !== ids.length) {

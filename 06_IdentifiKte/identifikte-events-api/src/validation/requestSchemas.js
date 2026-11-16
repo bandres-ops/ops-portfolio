@@ -510,6 +510,7 @@ const participantCredentialReasonBodySchema = z.object({
   reason: z.string().trim().max(500, 'El motivo no puede superar 500 caracteres').optional().nullable(),
 }).strict();
 const participantListQuerySchema = z.object({
+  eventId: uuidSchema.optional(),
   search: z.string().trim().max(120).optional(),
   page: z.coerce.number().int().min(1).max(100000).optional(),
   limit: z.coerce.number().int().min(1).max(100).optional(),

@@ -16,7 +16,7 @@ describe('ParticipantsPage', () => {
       if (url === '/api/organization/participants/profile-1') return Promise.resolve({ data: { data: {
         participant: { id: 'profile-1', full_name: 'Ada Participante', email: 'ada@example.test' },
         card: { card_number: '000123', operational_status: 'ISSUED' },
-        activeCredential: { credential_type: 'physical', status: 'active', issued_at: '2026-10-20T12:00:00Z' },
+        activeCredential: { id: 'credential-1', credential_type: 'physical', status: 'active', issued_at: '2026-10-20T12:00:00Z' },
         credentials: [{ id: 'credential-1', credential_type: 'physical', status: 'active', issued_at: '2026-10-20T12:00:00Z' }],
         history: [{ id: 'history-1', action: 'ISSUED', occurred_at: '2026-10-20T12:00:00Z' }],
         events: [{ registration_id: 'registration-1', event_id: 'event-1', event_name: 'Caminata de prueba', ticket_type: 'General', payment_status: 'paid', checked_in: true, created_at: '2026-10-20T12:00:00Z' }],
@@ -108,6 +108,34 @@ describe('ParticipantsPage', () => {
     expect(print).toHaveBeenCalledOnce();
     expect(api.post.mock.calls.some(([url]) => url.endsWith('/printed'))).toBe(false);
     print.mockRestore();
+  });
+
+  it('filters by the chosen event, resets pagination and clears the previous selection', async () => {
+    const original = api.get.getMockImplementation();
+    api.get.mockImplementation((url, config) => url === '/api/organization/participant-events' ? Promise.resolve({ data: { data: { events: [{ id: 'event-1', name: 'Peregrinación' }] } } }) : original(url, config));
+    render(<MemoryRouter><ParticipantsPage /></MemoryRouter>);
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Seleccionar Ada Participante' }));
+    expect(screen.getByText('1/25 seleccionados')).toBeInTheDocument();
+    await screen.findByRole('option', { name: 'Peregrinación' });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Filtrar por evento' }), { target: { value: 'event-1' } });
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/api/organization/participants', { params: { search: '', page: 1, limit: 25, eventId: 'event-1' } }));
+    expect(screen.getByText('0/25 seleccionados')).toBeInTheDocument();
+    expect(screen.getByText(/Mostrando inscritos en este evento/)).toBeInTheDocument();
+  });
+
+  it('reopens the existing downloaded batch without issuing or replacing a credential', async () => {
+    const original = api.get.getMockImplementation(); api.post.mockReset();
+    api.get.mockImplementation(async (url, config) => {
+      if (url === '/api/organization/card-print-jobs/job-existing') return { data: { data: { id: 'job-existing', status: 'READY', items: [{ status: 'READY' }] } } };
+      const response = await original(url, config);
+      if (url === '/api/organization/participants/profile-1') response.data.data.history = [{ id: 'download', action: 'PRINTED', occurred_at: '2026-11-16T12:00:00Z', metadata: { stage: 'PDF_DOWNLOADED', job_id: 'job-existing', credential_id: response.data.data.activeCredential.id } }];
+      return response;
+    });
+    render(<MemoryRouter><ParticipantsPage /></MemoryRouter>);
+    fireEvent.click(await screen.findByRole('button', { name: 'Ver participante Ada Participante' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Volver a descargar PDF del lote' }));
+    expect(await screen.findByRole('button', { name: 'Descargar PDF' })).toBeInTheDocument();
+    expect(api.post).not.toHaveBeenCalled();
   });
 
 });

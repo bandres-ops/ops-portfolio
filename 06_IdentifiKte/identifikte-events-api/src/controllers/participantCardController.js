@@ -13,7 +13,7 @@ const run = (method, status = 200) => async (req, res, next) => {
     const { organizationId, actor } = context(req);
     const data = await db.withTenantTransaction(organizationId, (client) => method({
       client, organizationId, profileId: req.params.profileId, actor, req,
-      search: req.query.search || '', page: Number(req.query.page || 1), limit: Number(req.query.limit || 25),
+      eventId: req.query.eventId || null, search: req.query.search || '', page: Number(req.query.page || 1), limit: Number(req.query.limit || 25),
       reason: req.body?.reason || null,
     }));
     res.status(status).json({ success: true, data });
@@ -21,6 +21,7 @@ const run = (method, status = 200) => async (req, res, next) => {
 };
 
 module.exports = {
+  listEvents: run(service.getParticipantEvents),
   listParticipants: run(service.getParticipants),
   getParticipant: run(service.getParticipant),
   issueCard: run(service.issueCard, 201),

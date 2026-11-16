@@ -58,7 +58,7 @@ before(async () => {
     CREATE TABLE users(id uuid PRIMARY KEY DEFAULT gen_random_uuid());
     CREATE TABLE participant_identities(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),created_in_organization_id uuid,attendee_id uuid);
     CREATE TABLE organization_participant_profiles(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),organization_id uuid NOT NULL REFERENCES organizations(id),participant_identity_id uuid NOT NULL REFERENCES participant_identities(id),full_name text,email text,phone text,created_at timestamptz DEFAULT NOW(),updated_at timestamptz DEFAULT NOW(),UNIQUE(id,organization_id),UNIQUE(organization_id,participant_identity_id));
-    CREATE TABLE events_base(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),organization_id uuid NOT NULL REFERENCES organizations(id),name text DEFAULT 'Event',settings jsonb DEFAULT '{}');
+    CREATE TABLE events_base(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),organization_id uuid NOT NULL REFERENCES organizations(id),name text DEFAULT 'Event',deleted_at timestamptz,settings jsonb DEFAULT '{}');
     CREATE VIEW events AS SELECT * FROM events_base;
     CREATE TABLE registrations_base(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),organization_id uuid NOT NULL,event_id uuid NOT NULL REFERENCES events_base(id),participant_profile_id uuid,full_name text DEFAULT 'Participant',additional_data jsonb DEFAULT '{}',payment_status text DEFAULT 'paid',ticket_type text DEFAULT 'General',qr_code text,checked_in boolean DEFAULT false,checked_in_at timestamptz,deleted_at timestamptz,created_at timestamptz DEFAULT NOW(),updated_at timestamptz DEFAULT NOW());
     CREATE VIEW registrations AS SELECT * FROM registrations_base;
@@ -318,4 +318,20 @@ test('card data comes from linked forms, admin corrections win, and QR identity 
   await transaction(c => cardData.updateSettings({ client: c, organizationId: f.organizationId, actor: f.actor, input: { contact_email: 'org@example.test', contact_phone: '555', default_role: 'PARTICIPANTE', show_document: true, show_emergency: true, useful_phones: [{ label: 'Ayuda', number: '123' }] } }));
   assert.equal((await client.query('SELECT branding FROM organizations WHERE id=$1', [f.organizationId])).rows[0].branding.logo_url, 'keep-logo');
   assert.equal((await transaction(c => cardData.getSettings({ client: c, organizationId: f.organizationId }))).contact_email, 'org@example.test');
+});
+
+test('participant event filtering is tenant-scoped, excludes deleted registrations and keeps counts in sync', async () => {
+  const f = await fixture(); const another = await fixture();
+  const result = await transaction(c => cards.getParticipants({ client: c, organizationId: f.organizationId, eventId: f.eventId }));
+  assert.equal(result.total, 1); assert.equal(result.participants[0].id, f.profile.id);
+  assert.equal(result.unlinkedRegistrations, 0);
+  await client.query('INSERT INTO registrations_base(organization_id,event_id) VALUES($1,$2)', [f.organizationId, f.eventId]);
+  const legacy = await transaction(c => cards.getParticipants({ client: c, organizationId: f.organizationId, eventId: f.eventId }));
+  assert.equal(legacy.unlinkedRegistrations, 1); assert.equal(legacy.total, 1);
+  const list = await transaction(c => cards.getParticipantEvents({ client: c, organizationId: f.organizationId }));
+  assert.deepEqual(list.events.map(e => e.id), [f.eventId]);
+  await assert.rejects(transaction(c => cards.getParticipants({ client: c, organizationId: f.organizationId, eventId: another.eventId })), error => error.code === 'PARTICIPANT_EVENT_NOT_FOUND');
+  await client.query('UPDATE registrations_base SET deleted_at=NOW() WHERE id=$1', [f.registrationId]);
+  const empty = await transaction(c => cards.getParticipants({ client: c, organizationId: f.organizationId, eventId: f.eventId }));
+  assert.equal(empty.total, 0); assert.equal(empty.participants.length, 0);
 });

@@ -32,8 +32,14 @@ const publicCard = (card) => ({
   card_number: String(card.card_number).padStart(6, '0'),
 });
 
-const getParticipants = async ({ client, organizationId, search = '', page = 1, limit = 25 }) => {
+const getParticipants = async ({ client, organizationId, search = '', page = 1, limit = 25, eventId = null }) => {
   const offset = (page - 1) * limit;
+  let unlinkedRegistrations = 0;
+  if (eventId) {
+    const event = await client.query('SELECT e.id,(SELECT COUNT(*)::int FROM registrations r WHERE r.event_id=e.id AND r.organization_id=e.organization_id AND r.deleted_at IS NULL AND r.participant_profile_id IS NULL) AS unlinked FROM events e WHERE e.id=$1 AND e.organization_id=$2 AND e.deleted_at IS NULL', [eventId, organizationId]);
+    if (!event.rows[0]) throw new AppError('Evento no encontrado en esta organización.', 404, 'PARTICIPANT_EVENT_NOT_FOUND');
+    unlinkedRegistrations = event.rows[0].unlinked || 0;
+  }
   const result = await client.query(
     `SELECT p.id, p.full_name, p.email, p.phone, p.created_at,
             c.id AS card_id, c.card_number, c.operational_status AS card_status, print_tracking.pdf_downloaded_at, print_tracking.physically_printed_at,
@@ -54,14 +60,21 @@ const getParticipants = async ({ client, organizationId, search = '', page = 1, 
      ) print_tracking ON TRUE
      WHERE p.organization_id = $1 AND ($2 = '' OR p.full_name ILIKE '%' || $2 || '%'
        OR COALESCE(p.email, '') ILIKE '%' || $2 || '%' OR COALESCE(p.phone, '') ILIKE '%' || $2 || '%')
-     ORDER BY lower(p.full_name), p.id LIMIT $3 OFFSET $4`, [organizationId, search, limit, offset],
+       AND ($5::uuid IS NULL OR EXISTS (SELECT 1 FROM registrations r WHERE r.organization_id=p.organization_id AND r.participant_profile_id=p.id AND r.event_id=$5 AND r.deleted_at IS NULL))
+     ORDER BY lower(p.full_name), p.id LIMIT $3 OFFSET $4`, [organizationId, search, limit, offset, eventId],
   );
   const count = await client.query(
     `SELECT COUNT(*)::int AS total FROM organization_participant_profiles p
      WHERE p.organization_id = $1 AND ($2 = '' OR p.full_name ILIKE '%' || $2 || '%'
-       OR COALESCE(p.email, '') ILIKE '%' || $2 || '%' OR COALESCE(p.phone, '') ILIKE '%' || $2 || '%')`, [organizationId, search],
+       OR COALESCE(p.email, '') ILIKE '%' || $2 || '%' OR COALESCE(p.phone, '') ILIKE '%' || $2 || '%')
+       AND ($3::uuid IS NULL OR EXISTS (SELECT 1 FROM registrations r WHERE r.organization_id=p.organization_id AND r.participant_profile_id=p.id AND r.event_id=$3 AND r.deleted_at IS NULL))`, [organizationId, search, eventId],
   );
-  return { participants: result.rows.map((row) => ({ ...row, card_number: row.card_number == null ? null : String(row.card_number).padStart(6, '0') })), total: count.rows[0].total, page, limit };
+  return { participants: result.rows.map((row) => ({ ...row, card_number: row.card_number == null ? null : String(row.card_number).padStart(6, '0') })), total: count.rows[0].total, page, limit, unlinkedRegistrations };
+};
+
+const getParticipantEvents = async ({ client, organizationId }) => {
+  const result = await client.query('SELECT id,name FROM events WHERE organization_id=$1 AND deleted_at IS NULL ORDER BY lower(name),id', [organizationId]);
+  return { events: result.rows };
 };
 
 const getParticipant = async ({ client, organizationId, profileId }) => {
@@ -190,4 +203,4 @@ const revokeProfilePhysicalCredential = async ({ client, organizationId, profile
   return credential;
 };
 
-module.exports = { getParticipants, getParticipant, issueCard, replaceCard, recordPrinted, deliverCard, cancelCard, revokeProfilePhysicalCredential };
+module.exports = { getParticipantEvents, getParticipants, getParticipant, issueCard, replaceCard, recordPrinted, deliverCard, cancelCard, revokeProfilePhysicalCredential };

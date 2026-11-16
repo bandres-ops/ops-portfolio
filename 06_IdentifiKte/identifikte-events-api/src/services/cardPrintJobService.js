@@ -302,6 +302,16 @@ const downloadPdf = async ({ organizationId, actor, jobId }) => {
     await db.withTenantTransaction(organizationId, async (client) => {
       await writeAudit({ client, organizationId, actor, action: 'card_print_job.pdf_generated', jobId, details: { cards: material.items.length, pages: svgs.length } });
       await writeAudit({ client, organizationId, actor, action: 'card_print_job.downloaded', jobId, details: { cards: material.items.length, pages: svgs.length } });
+      for (const item of material.items) {
+        await client.query(`INSERT INTO participant_card_history(card_id,organization_id,action,actor_id,metadata)
+          SELECT c.id,c.organization_id,'PRINTED',$3,$4::jsonb FROM participant_cards c
+          JOIN participant_credentials pc ON pc.id=$5 AND pc.organization_id=c.organization_id
+            AND pc.participant_profile_id=c.participant_profile_id AND pc.status='active'
+          WHERE c.id=$1 AND c.organization_id=$2 AND NOT EXISTS (
+            SELECT 1 FROM participant_card_history h WHERE h.card_id=c.id AND h.organization_id=c.organization_id
+              AND h.metadata->>'stage'='PDF_DOWNLOADED' AND h.metadata->>'credential_id'=$5::text)`,
+        [item.participant_card_id, organizationId, actor.id, JSON.stringify({ stage: 'PDF_DOWNLOADED', credential_id: item.credential_id, job_id: jobId }), item.credential_id]);
+      }
     });
     return pdf;
   } catch (error) {

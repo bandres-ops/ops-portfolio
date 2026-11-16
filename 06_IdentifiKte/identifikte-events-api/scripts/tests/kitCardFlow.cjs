@@ -268,3 +268,28 @@ test('request validation retains card continuity fields and rejects extra kit fi
   assert.equal(kitSchemas.deliverValidation.body.safeParse({ code: 'qr' }).success, false);
   assert.equal(kitSchemas.deliverValidation.body.safeParse({ code: 'qr', cardCode: token, organizationId: crypto.randomUUID() }).success, false);
 });
+
+test('PDF download and confirmed physical print persist separately and reset for replacement credentials', async () => {
+  const f = await fixture();
+  const args = { organizationId: f.organizationId, profileId: f.profile.id, actor: f.actor };
+  const list = () => transaction(c => cards.getParticipants({ client: c, organizationId: f.organizationId }));
+  assert.equal((await list()).participants[0].pdf_downloaded_at, null);
+  // Legacy PRINTED entries meant only that the browser print dialog was opened.
+  await client.query(`INSERT INTO participant_card_history(card_id,organization_id,action,actor_id) VALUES($1,$2,'PRINTED',$3)`, [f.card.card.id, f.organizationId, f.actor.id]);
+  assert.equal((await list()).participants[0].physically_printed_at, null);
+  const downloadSource = fs.readFileSync(path.join(root, 'src/services/cardPrintJobService.js'), 'utf8');
+  const downloadHistorySql = downloadSource.match(/`(INSERT INTO participant_card_history\(card_id,organization_id,action,actor_id,metadata\)[\s\S]*?)`/)[1];
+  await client.query(downloadHistorySql, [f.card.card.id, f.organizationId, f.actor.id, JSON.stringify({ stage: 'PDF_DOWNLOADED', credential_id: f.card.credential.id }), f.card.credential.id]);
+  assert.ok((await list()).participants[0].pdf_downloaded_at);
+  assert.equal((await list()).participants[0].physically_printed_at, null);
+  await transaction(c => cards.recordPrinted({ ...args, client: c }));
+  await transaction(c => cards.recordPrinted({ ...args, client: c }));
+  const detail = await transaction(c => cards.getParticipant({ ...args, client: c }));
+  assert.ok(detail.card.pdf_downloaded_at);
+  assert.ok(detail.card.physically_printed_at);
+  assert.equal(detail.history.filter(h => h.metadata.stage === 'PHYSICALLY_PRINTED').length, 1);
+  await transaction(c => cards.replaceCard({ ...args, client: c, req: {} }));
+  const renewed = (await list()).participants[0];
+  assert.equal(renewed.pdf_downloaded_at, null);
+  assert.equal(renewed.physically_printed_at, null);
+});

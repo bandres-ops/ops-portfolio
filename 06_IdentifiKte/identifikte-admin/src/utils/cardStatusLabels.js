@@ -25,7 +25,11 @@ const CARD_HISTORY_LABELS = Object.freeze({
 export const cardStatusLabel = (status) => CARD_STATUS_LABELS[status] || 'Estado no disponible';
 export const credentialStatusLabel = (status) => CREDENTIAL_STATUS_LABELS[status] || 'Estado no disponible';
 export const credentialTypeLabel = (type) => CREDENTIAL_TYPE_LABELS[type] || 'Credencial';
-export const cardHistoryLabel = (action) => CARD_HISTORY_LABELS[action] || 'Actualización del carnet';
+export const cardHistoryLabel = (action, metadata = {}) => {
+  if (action === 'PRINTED' && metadata?.stage === 'PDF_DOWNLOADED') return 'PDF descargado';
+  if (action === 'PRINTED' && metadata?.stage === 'PHYSICALLY_PRINTED') return 'Impresión física confirmada';
+  return CARD_HISTORY_LABELS[action] || 'Actualización del carnet';
+};
 
 const PAYMENT_STATUS_LABELS = Object.freeze({
   paid: 'Pagada',

@@ -41,4 +41,73 @@ describe('ParticipantsPage', () => {
     expect(screen.queryByText('ISSUED')).toBeNull();
     await waitFor(() => expect(api.get).toHaveBeenCalledWith('/api/organization/participants/profile-1'));
   });
+  it('shows PDF download and physical printing as separate persisted states', async () => {
+    const original = api.get.getMockImplementation();
+    api.get.mockImplementation((url, ...args) => url === '/api/organization/participants'
+      ? Promise.resolve({ data: { data: { participants: [{ id: 'profile-1', full_name: 'Ada Participante', card_number: '000123', card_status: 'ISSUED', pdf_downloaded_at: '2026-11-16T12:00:00Z', physically_printed_at: null }], total: 1 } } })
+      : original(url, ...args));
+    render(<MemoryRouter><ParticipantsPage /></MemoryRouter>);
+    expect(await screen.findByText('PDF descargado')).toBeInTheDocument();
+    expect(screen.getByText('Impresión sin confirmar')).toBeInTheDocument();
+    expect(screen.queryByText('Carnet impreso')).toBeNull();
+  });
+
+  it('requires physical printing confirmation and refreshes the list after recording it', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    api.post.mockReset().mockResolvedValue({ data: { data: { recorded: true } } });
+    render(<MemoryRouter><ParticipantsPage /></MemoryRouter>);
+    fireEvent.click(await screen.findByRole('button', { name: 'Ver participante Ada Participante' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Marcar carnet impreso' }));
+    expect(api.post).not.toHaveBeenCalled();
+    confirm.mockReturnValue(true);
+    const before = api.get.mock.calls.filter(([url]) => url === '/api/organization/participants').length;
+    fireEvent.click(screen.getByRole('button', { name: 'Marcar carnet impreso' }));
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/api/organization/participants/profile-1/card/printed', {}));
+    await waitFor(() => expect(api.get.mock.calls.filter(([url]) => url === '/api/organization/participants').length).toBeGreaterThan(before));
+    confirm.mockRestore();
+  });
+
+  it('refreshes the list when a downloaded batch is completed', async () => {
+    const original = api.get.getMockImplementation();
+    api.get.mockImplementation((url, ...args) => {
+      if (url === '/api/organization/card-templates') return Promise.resolve({ data: { data: { templates: [{ id: 'template', name: 'Publicada', status: 'ACTIVE', active_version_id: 'version', active_version_number: 1 }] } } });
+      if (url.endsWith('/download')) return Promise.resolve({ data: new Blob(['pdf'], { type: 'application/pdf' }) });
+      return original(url, ...args);
+    });
+    api.post.mockReset().mockImplementation(async (url) => ({ data: { data: url.endsWith('/preflight') ? { total: 1, counts: { NEEDS_ISSUE: 1 } } : { id: 'job', status: url.endsWith('/complete') ? 'COMPLETED' : url.endsWith('/prepare') ? 'READY' : 'DRAFT', items: [{ status: 'READY' }] } } }));
+    URL.createObjectURL = vi.fn(() => 'blob:pdf'); URL.revokeObjectURL = vi.fn();
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    render(<MemoryRouter><ParticipantsPage /></MemoryRouter>);
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Seleccionar Ada Participante' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Generar carnets' }));
+    await screen.findByRole('option', { name: 'Publicada · v1' });
+    fireEvent.click(screen.getByRole('button', { name: 'Analizar operaciones' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirmar y preparar' }));
+    const download = await screen.findByRole('button', { name: 'Descargar PDF' });
+    const beforeDownload = api.get.mock.calls.filter(([url]) => url === '/api/organization/participants').length;
+    fireEvent.click(download);
+    await waitFor(() => expect(api.get.mock.calls.filter(([url]) => url === '/api/organization/participants').length).toBeGreaterThan(beforeDownload));
+    const finish = await screen.findByRole('button', { name: 'Finalizar lote descargado' });
+    await waitFor(() => expect(finish).toBeEnabled());
+    const before = api.get.mock.calls.filter(([url]) => url === '/api/organization/participants').length;
+    fireEvent.click(finish);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(api.get.mock.calls.filter(([url]) => url === '/api/organization/participants').length).toBeGreaterThan(before));
+    click.mockRestore();
+  });
+
+  it('does not record physical printing when opening the print or save PDF dialog', async () => {
+    const print = vi.spyOn(window, 'print').mockImplementation(() => {});
+    api.post.mockReset().mockResolvedValue({ data: { data: { card: { card_number: '000123' }, credential: { id: 'credential' }, qrPayload: 'sample-qr', participant: { fullName: 'Ada' } } } });
+    render(<MemoryRouter><ParticipantsPage /></MemoryRouter>);
+    fireEvent.click(await screen.findByRole('button', { name: 'Ver participante Ada Participante' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Reemplazar / reemitir' }));
+    const button = await screen.findByRole('button', { name: 'Imprimir / guardar PDF' });
+    await waitFor(() => expect(button).toBeEnabled());
+    fireEvent.click(button);
+    expect(print).toHaveBeenCalledOnce();
+    expect(api.post.mock.calls.some(([url]) => url.endsWith('/printed'))).toBe(false);
+    print.mockRestore();
+  });
+
 });

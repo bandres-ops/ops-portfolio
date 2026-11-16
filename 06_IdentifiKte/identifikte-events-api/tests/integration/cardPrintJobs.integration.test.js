@@ -98,6 +98,15 @@ describe('tenant-scoped card print jobs and encrypted vault', () => {
     expect(downloaded.headers['cache-control']).toContain('no-store');
     expect(downloaded.headers['content-disposition']).not.toContain(secret);
     expect(downloaded.headers['content-disposition']).not.toContain(tokenPart);
+    const listAfterDownload = await auth().get('/api/organization/participants');
+    const downloadedParticipant = listAfterDownload.body.data.participants.find(item => item.id === profileId);
+    expect(downloadedParticipant.pdf_downloaded_at).toBeTruthy();
+    expect(downloadedParticipant.physically_printed_at).toBeNull();
+    const physical = await auth().post(`/api/organization/participants/${profileId}/card/printed`).send({});
+    expect(physical.status).toBe(200);
+    const detail = await auth().get(`/api/organization/participants/${profileId}`);
+    expect(detail.body.data.card.physically_printed_at).toBeTruthy();
+    expect(detail.body.data.card.pdf_downloaded_at).toBeTruthy();
     const completed = await auth().post(`/api/organization/card-print-jobs/${jobId}/complete`).send({});
     expect(completed.body.data.status).toBe('COMPLETED');
   }, 90000);

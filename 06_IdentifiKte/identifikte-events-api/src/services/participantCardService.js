@@ -35,11 +35,19 @@ const getParticipants = async ({ client, organizationId, search = '', page = 1, 
   const offset = (page - 1) * limit;
   const result = await client.query(
     `SELECT p.id, p.full_name, p.email, p.phone, p.created_at,
-            c.id AS card_id, c.card_number, c.operational_status AS card_status,
+            c.id AS card_id, c.card_number, c.operational_status AS card_status, print_tracking.pdf_downloaded_at, print_tracking.physically_printed_at,
             EXISTS (SELECT 1 FROM participant_credentials pc WHERE pc.organization_id = p.organization_id
               AND pc.participant_profile_id = p.id AND pc.credential_type = 'physical' AND pc.status = 'active') AS has_active_physical_credential
      FROM organization_participant_profiles p
      LEFT JOIN participant_cards c ON c.organization_id = p.organization_id AND c.participant_profile_id = p.id
+     LEFT JOIN LATERAL (
+       SELECT MAX(h.occurred_at) FILTER (WHERE h.metadata->>'stage'='PDF_DOWNLOADED') AS pdf_downloaded_at,
+              MAX(h.occurred_at) FILTER (WHERE h.metadata->>'stage'='PHYSICALLY_PRINTED') AS physically_printed_at
+       FROM participant_card_history h JOIN participant_credentials pc
+         ON pc.id::text=h.metadata->>'credential_id' AND pc.organization_id=h.organization_id
+         AND pc.credential_type='physical' AND pc.status='active'
+       WHERE h.card_id=c.id AND h.organization_id=c.organization_id
+     ) print_tracking ON TRUE
      WHERE p.organization_id = $1 AND ($2 = '' OR p.full_name ILIKE '%' || $2 || '%'
        OR COALESCE(p.email, '') ILIKE '%' || $2 || '%' OR COALESCE(p.phone, '') ILIKE '%' || $2 || '%')
      ORDER BY lower(p.full_name), p.id LIMIT $3 OFFSET $4`, [organizationId, search, limit, offset],
@@ -55,9 +63,17 @@ const getParticipants = async ({ client, organizationId, search = '', page = 1, 
 const getParticipant = async ({ client, organizationId, profileId }) => {
   const profile = await lockProfile(client, organizationId, profileId);
   const cardResult = await client.query(
-    `SELECT id, organization_id, participant_profile_id, card_number, operational_status,
-            issued_at, issued_by, delivered_at, delivered_by, created_at, updated_at
-     FROM participant_cards WHERE organization_id = $1 AND participant_profile_id = $2`, [organizationId, profileId],
+    `SELECT c.id, c.organization_id, c.participant_profile_id, c.card_number, c.operational_status,
+            c.issued_at, c.issued_by, c.delivered_at, c.delivered_by, c.created_at, c.updated_at,
+            print_tracking.pdf_downloaded_at, print_tracking.physically_printed_at
+     FROM participant_cards c LEFT JOIN LATERAL (
+       SELECT MAX(h.occurred_at) FILTER (WHERE h.metadata->>'stage'='PDF_DOWNLOADED') AS pdf_downloaded_at,
+              MAX(h.occurred_at) FILTER (WHERE h.metadata->>'stage'='PHYSICALLY_PRINTED') AS physically_printed_at
+       FROM participant_card_history h JOIN participant_credentials pc
+         ON pc.id::text=h.metadata->>'credential_id' AND pc.organization_id=h.organization_id
+         AND pc.credential_type='physical' AND pc.status='active'
+       WHERE h.card_id=c.id AND h.organization_id=c.organization_id
+     ) print_tracking ON TRUE WHERE c.organization_id = $1 AND c.participant_profile_id = $2`, [organizationId, profileId],
   );
   const credentials = await listProfileCredentials({ client, organizationId, profileId });
   const history = cardResult.rows[0] ? await client.query(
@@ -118,9 +134,19 @@ const replaceCard = async ({ client, organizationId, profileId, actor, req, reas
 };
 
 const recordPrinted = async ({ client, organizationId, profileId, actor }) => {
-  const result = await client.query('SELECT id FROM participant_cards WHERE organization_id=$1 AND participant_profile_id=$2 AND operational_status <> \'CANCELLED\'', [organizationId, profileId]);
-  if (!result.rows[0]) throw new AppError('Carnet no encontrado.', 404, 'PARTICIPANT_CARD_NOT_FOUND');
-  await addHistory(client, organizationId, result.rows[0].id, actor.id, 'PRINTED');
+  await lockProfile(client, organizationId, profileId);
+  const result = await client.query(
+    `SELECT c.id,pc.id AS credential_id FROM participant_cards c
+     JOIN participant_credentials pc ON pc.organization_id=c.organization_id AND pc.participant_profile_id=c.participant_profile_id
+       AND pc.credential_type='physical' AND pc.status='active'
+     WHERE c.organization_id=$1 AND c.participant_profile_id=$2 AND c.operational_status <> 'CANCELLED'`, [organizationId, profileId]);
+  if (!result.rows[0]) throw new AppError('Carnet activo no encontrado.', 404, 'PARTICIPANT_CARD_NOT_FOUND');
+  const card = result.rows[0];
+  await client.query(`INSERT INTO participant_card_history(card_id,organization_id,action,actor_id,metadata)
+    SELECT $1,$2,'PRINTED',$3,$4::jsonb WHERE NOT EXISTS (
+      SELECT 1 FROM participant_card_history WHERE card_id=$1 AND organization_id=$2
+        AND metadata->>'stage'='PHYSICALLY_PRINTED' AND metadata->>'credential_id'=$5)`,
+  [card.id, organizationId, actor.id, JSON.stringify({ stage: 'PHYSICALLY_PRINTED', credential_id: card.credential_id }), card.credential_id]);
   return { recorded: true };
 };
 

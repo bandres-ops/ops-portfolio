@@ -7,7 +7,7 @@ const {
   markExportJobFailed,
   markExportJobCompleted,
 } = require('../services/exportJobQueue');
-const { getFinanceReport } = require('../controllers/financeController');
+const { getFinanceReport } = require('../services/finance/financeReportService');
 const { buildFinanceExportBuffer } = require('../services/FinanceExportService');
 const StorageFactory = require('../services/storage/StorageFactory');
 const { recordWorkerPollSuccess } = require('../observability/workerHealth');

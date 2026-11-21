@@ -1,3 +1,4 @@
+const { getOrganizationFeeBreakdown } = require('./finance/financeCalculations');
 const ExcelJS = require('exceljs');
 const fs = require('fs');
 
@@ -89,14 +90,7 @@ const buildOrganizationFinanceWorkbook = async (report, {
   }
 
   const summary = report.summary || {};
-  const effectiveFeePercent = Math.max(0, toNumber(feePercent));
-  const grossIncome = summary.totalIncome == null ? null : toNumber(summary.totalIncome);
-  const currencyBuckets = summary.totalsByCurrency || [];
-  const bucketsHaveMixedCurrency = currencyBuckets.length > 1;
-  const platformDeduction = grossIncome == null ? null : grossIncome * (effectiveFeePercent / 100);
-  const organizerNetIncome = grossIncome == null ? null : grossIncome - platformDeduction;
-  const deductionBuckets = currencyBuckets.map((bucket) => ({ currency: bucket.currency, amount: toNumber(bucket.totalIncome) * effectiveFeePercent / 100 }));
-  const netBuckets = currencyBuckets.map((bucket) => ({ currency: bucket.currency, amount: toNumber(bucket.totalIncome) * (1 - effectiveFeePercent / 100) }));
+  const { effectiveFeePercent, grossIncome, currencyBuckets, bucketsHaveMixedCurrency, platformDeduction, organizerNetIncome, deductionBuckets, netBuckets } = getOrganizationFeeBreakdown(summary, feePercent);
   const metrics = [
     { label: 'Recaudación bruta', value: bucketsHaveMixedCurrency ? formatCurrencyBuckets(null, currency, currencyBuckets, 'totalIncome') : grossIncome, format: moneyFormat(currency), note: 'Cobros confirmados por moneda' },
     { label: `Deducción IdentifiKte (${effectiveFeePercent.toLocaleString('es-AR')}%)`, value: bucketsHaveMixedCurrency ? deductionBuckets.map((bucket) => `${formatCurrencyForLabel(bucket.amount, bucket.currency)} ${bucket.currency}`).join(' · ') : platformDeduction, format: moneyFormat(currency), note: 'Comisión calculada por moneda' },
@@ -354,6 +348,9 @@ const buildFinanceExportBuffer = async ({ report, format, eventPage, eventLimit 
 };
 
 module.exports = {
+  buildFinanceWorkbook,
+  buildFinanceCsv,
+  sanitizeFilenamePart,
   MAX_EXPORT_ROWS,
   DEFAULT_EXPORT_ROWS,
   normalizeMonthLabel,

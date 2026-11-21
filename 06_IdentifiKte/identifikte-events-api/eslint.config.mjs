@@ -67,4 +67,23 @@ export default defineConfig([
       'preserve-caught-error': 'off',
     },
   },
+  {
+    files: [
+      'src/services/finance/**/*.js',
+      'src/services/FinanceExportService.js',
+      'src/repositories/PlatformFinanceRepository.js',
+      'src/repositories/finance/**/*.js',
+      'src/controllers/financeController.js',
+      'src/workers/financeWorker.js',
+    ],
+    rules: {
+      complexity: ['error', 20],
+      'max-lines': ['error', { max: 199 }],
+      'max-lines-per-function': ['error', { max: 149 }],
+    },
+  },
+  {
+    files: ['src/controllers/financeController.js'],
+    rules: { 'max-lines-per-function': ['error', { max: 99 }] },
+  },
 ]);

@@ -108,6 +108,23 @@ beforeEach(() => {
   URL.revokeObjectURL = vi.fn();
 });
 describe('FinancialDashboardPage characterization', () => {
+  it.each(['/reports', '/event/event-1/reports', '/reports?tab=sales', '/event/event-1/reports?tab=sales'])(
+    'preserves the rendered report markup for %s',
+    async (url) => {
+      const view = mount(url);
+      await waitFor(() => expect(screen.queryByText('Cargando dashboard financiero...')).toBeNull());
+      if (url.includes('tab=sales')) {
+        await screen.findByText('No hay pagos online registrados para este alcance.');
+      }
+      const markup = view.container.cloneNode(true);
+      for (const element of markup.querySelectorAll('*')) {
+        for (const attribute of element.attributes) {
+          attribute.value = attribute.value.replace(/_r_[a-z0-9]+_/g, '_react-id_');
+        }
+      }
+      expect(markup).toMatchSnapshot();
+    }
+  );
   it('loads the owner report and keeps organization summary, currencies and report tabs', async () => {
     mount();
     expect(await screen.findByRole('heading', { name: 'Reportes', exact: true })).toBeInTheDocument();

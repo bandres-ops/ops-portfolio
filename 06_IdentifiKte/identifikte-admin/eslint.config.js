@@ -34,4 +34,31 @@ export default defineConfig([
       'react-refresh/only-export-components': 'off',
     },
   },
+  {
+    files: [
+      'src/components/reports/finance/**/*.{js,jsx}',
+      'src/components/reports/FinancialReportCharts.jsx',
+      'src/components/reports/EventFinancialSummary.jsx',
+      'src/components/reports/OrganizationFinancialSummary.jsx',
+      'src/components/reports/FinancialReportFilters.jsx',
+      'src/components/reports/FinancialExportButton.jsx',
+      'src/hooks/useFinancialReport.js',
+      'src/hooks/useFinancialReportNavigation.js',
+      'src/utils/financialReportFormatting.js',
+    ],
+    rules: {
+      complexity: ['error', 20],
+      'max-lines': ['error', { max: 199 }],
+      'max-lines-per-function': ['error', { max: 199 }],
+    },
+  },
+  {
+    files: ['src/pages/FinancialDashboardPage.jsx'],
+    rules: {
+      complexity: ['error', 20],
+      'max-lines': ['error', { max: 299 }],
+      'max-lines-per-function': ['error', { max: 299 }],
+    },
+  },
+
 ])

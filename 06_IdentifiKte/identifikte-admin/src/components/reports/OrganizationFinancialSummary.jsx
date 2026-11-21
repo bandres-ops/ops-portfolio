@@ -18,7 +18,7 @@ import { EmptyState } from '../ui/EmptyState';
 import { GlobalEventsTable } from '../ui/GlobalEventsTable';
 import { Button } from '../ui/Button';
 import { financialMovementLabel } from '../../utils/financialMovementLabels';
-import { ReportSelect } from '../ui/ReportSelect';
+import { FinancialPeriodFilters } from './FinancialReportFilters';
 import { FEATURE_CODES } from '../../services/featureEntitlementService';
 import PostEventReportSection from './PostEventReportSection';
 import { useOrganizationFeatureEntitlement } from '../../hooks/useOrganizationFeatureEntitlement';
@@ -196,81 +196,18 @@ function OrganizationFinanceReport({ report, eventView = false, eventId }) {
       icon: ReceiptText,
     },
   ];
-  const isDaily = chartRange.startsWith('daily');
-  const changeGranularity = (nextDaily) => {
-    if (nextDaily === isDaily) return;
-    const period = chartRange.split('-')[1] || '12';
-    if (nextDaily) setChartRange(period === 'all' ? 'daily-all' : 'daily-3');
-    else setChartRange(period === 'all' ? 'monthly-all' : 'monthly-12');
-  };
 
   return (
     <div className="space-y-5">
       <OnlinePaymentReconciliation eventId={onlineSummaryEventId} />
-      <section className="grid gap-2 md:grid-cols-[minmax(16rem,26rem)_minmax(17rem,27rem)_1fr] md:gap-2">
-        <ReportSelect
-          label="Período financiero"
-          icon={CalendarDays}
-          value={chartRange}
-          onChange={setChartRange}
-          options={[
-            { value: 'monthly-6', label: 'Últimos 6 meses' },
-            { value: 'monthly-12', label: 'Últimos 12 meses' },
-            { value: 'monthly-all', label: 'Histórico completo' },
-            { value: 'daily-1', label: 'Últimos 30 días' },
-            { value: 'daily-3', label: 'Últimos 90 días' },
-            { value: 'daily-all', label: 'Diario histórico' },
-          ]}
-        />
-        {eventView ? (
-          <div className="flex min-h-11 items-center gap-3 rounded-xl border border-border bg-surface px-3 text-sm font-medium text-text-primary">
-            <Ticket size={18} className="shrink-0 text-text-secondary" aria-hidden="true" />
-            <span className="truncate">{report?.events?.[0]?.eventName || 'Evento actual'}</span>
-          </div>
-        ) : (
-          <ReportSelect
-            label="Filtrar por evento"
-            icon={Ticket}
-            value={selectedEventId}
-            onChange={setSelectedEventId}
-            options={[
-              { value: '', label: 'Todos los eventos' },
-              ...(report?.events || []).map((event) => ({
-                value: event.eventId,
-                label: event.eventName,
-              })),
-            ]}
-          />
-        )}
-        <div className="flex w-full rounded-xl border border-border bg-surface p-1 md:w-44 md:justify-self-end">
-          <button
-            type="button"
-            onClick={() => changeGranularity(false)}
-            aria-pressed={!isDaily}
-            className={
-              'min-h-9 flex-1 rounded-lg px-4 py-2 text-xs font-semibold transition-colors ' +
-              (!isDaily
-                ? 'bg-brand-primary/10 text-brand-primary'
-                : 'text-text-secondary hover:text-text-primary')
-            }
-          >
-            Mensual
-          </button>
-          <button
-            type="button"
-            onClick={() => changeGranularity(true)}
-            aria-pressed={isDaily}
-            className={
-              'min-h-9 flex-1 rounded-lg px-4 py-2 text-xs font-semibold transition-colors ' +
-              (isDaily
-                ? 'bg-brand-primary/10 text-brand-primary'
-                : 'text-text-secondary hover:text-text-primary')
-            }
-          >
-            Diario
-          </button>
-        </div>
-      </section>
+      <FinancialPeriodFilters
+        report={report}
+        eventView={eventView}
+        chartRange={chartRange}
+        setChartRange={setChartRange}
+        selectedEventId={selectedEventId}
+        setSelectedEventId={setSelectedEventId}
+      />
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {financeCards.map(({ label, value, icon: Icon }) => (
           <div

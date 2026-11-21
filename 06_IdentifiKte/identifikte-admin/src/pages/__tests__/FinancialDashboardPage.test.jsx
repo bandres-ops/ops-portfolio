@@ -150,6 +150,18 @@ describe('FinancialDashboardPage characterization', () => {
     expect(click.mock.instances[0].download).toBe('reporte-prueba.xlsx');
     click.mockRestore();
   });
+  it('keeps period and daily/monthly filters independent from report loading', async () => {
+    mount('/reports?tab=sales');
+    expect(await screen.findByRole('button', { name: 'Período financiero' })).toBeInTheDocument();
+    const daily = screen.getByRole('button', { name: 'Diario', exact: true });
+    const monthly = screen.getByRole('button', { name: 'Mensual', exact: true });
+    expect(monthly).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(daily);
+    expect(daily).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(monthly);
+    expect(monthly).toHaveAttribute('aria-pressed', 'true');
+    expect(api.get.mock.calls.filter(([url]) => url.endsWith('owner-finance-dashboard'))).toHaveLength(1);
+  });
   it('shows the server error and allows retrying the same report', async () => {
     api.get.mockRejectedValueOnce({ response: { data: { error: { message: 'No disponible' } } } });
     mount();

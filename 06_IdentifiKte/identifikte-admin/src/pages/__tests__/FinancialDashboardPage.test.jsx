@@ -68,7 +68,8 @@ const report = {
       eventName: 'Evento de prueba',
       eventSlug: 'prueba',
       eventStatus: 'finished',
-      eventDate: '2026-11-01',
+      // Midday keeps this fixture on the same calendar day in local and CI timezones.
+      eventDate: '2026-11-01T12:00:00Z',
       currency: 'ARS',
       income: 10000,
       ticketsPaid: 2,

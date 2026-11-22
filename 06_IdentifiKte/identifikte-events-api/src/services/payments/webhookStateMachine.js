@@ -44,4 +44,10 @@ const resolveWebhookState = ({
   }
   return { resolvedStatus };
 };
-module.exports = { getRefundState, resolveWebhookState };
+const classifyWebhookEvent = (eventType) => {
+  const isChargeback = eventType.includes('chargeback');
+  const isClaim = eventType.includes('claim');
+  const isPayment = !isChargeback && !isClaim && eventType.includes('payment');
+  return { isChargeback, isClaim, isPayment };
+};
+module.exports = { classifyWebhookEvent, getRefundState, resolveWebhookState };

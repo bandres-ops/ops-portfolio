@@ -1,3 +1,6 @@
+const { createPaymentDependencyStubs } = require('./paymentDependencyStubs.cjs');
+const { resolveWalletQueryFixture } = require('./paymentWalletQueryFixture.cjs');
+const { createPaymentScenarioData } = require('./paymentScenarioData.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
@@ -15,67 +18,7 @@ class FixedDate extends Date {
 // Synthetic data only. No real DB, provider, email, credential or network access.
 const runScenario = async (scenario, { legacySource } = {}) => {
   const trace = [];
-  const event = {
-    id: 'event-1',
-    organization_id: 'org-1',
-    name: 'Evento',
-    slug: 'evento',
-    price: scenario === 'free' ? 0 : 100,
-    currency: 'ARS',
-    capacity: 50,
-    occupied_spots: 0,
-    end_date: '2027-01-01T00:00:00Z',
-    status: 'active',
-    settings: { allow_offline_payments: scenario === 'manual' },
-  };
-  const registration = {
-    id: 'registration-1',
-    event_id: event.id,
-    organization_id: event.organization_id,
-    participant_profile_id: 'profile-1',
-    full_name: 'Participante',
-    email: 'participant@example.test',
-    phone: '555',
-    ticket_type: 'General',
-    ticket_price: event.price,
-    buyer_total: event.price,
-    base_amount: event.price,
-    identifikte_fee_amount: 0,
-    currency: 'ARS',
-    additional_data: {},
-    payment_status: ['already_paid', 'partial', 'full', 'unknown_refund', 'paid_pending'].includes(scenario)
-      ? 'paid'
-      : scenario === 'terminal'
-      ? 'refunded'
-      : 'pending',
-    qr_code: ['already_paid', 'partial', 'full', 'unknown_refund', 'paid_pending', 'terminal'].includes(
-      scenario
-    )
-      ? 'historical-qr'
-      : null,
-    paid_at: null,
-    created_at: fixedTime,
-  };
-  const payment = {
-    id: 'payment-1',
-    status:
-      scenario === 'terminal'
-        ? 'approved'
-        : ['partial', 'full', 'unknown_refund'].includes(scenario)
-        ? 'refunded'
-        : scenario === 'paid_pending'
-        ? 'pending'
-        : scenario === 'negative'
-        ? 'charged_back'
-        : 'approved',
-    collector_id: scenario === 'wrong_seller' ? 'other-seller' : 'seller-1',
-    external_reference: ['wallet', 'wallet_refund', 'wallet_missing'].includes(scenario)
-      ? 'WALLET_wallet-tx-1'
-      : registration.id,
-    metadata: {},
-    transaction_amount: 100,
-    currency_id: 'ARS',
-  };
+  const { event, registration, payment } = await createPaymentScenarioData({ scenario, fixedTime });
   let connection = 0;
   const db = {
     pool: {
@@ -103,25 +46,8 @@ const runScenario = async (scenario, { legacySource } = {}) => {
                 rows:
                   scenario === 'missing_seller' ? [] : [{ organization_id: 'org-1', mp_user_id: 'seller-1' }],
               };
-            if (q.includes('SELECT wt.wallet_id'))
-              return {
-                rows:
-                  scenario === 'wallet_missing' ? [] : [{ wallet_id: 'wallet-1', organization_id: 'org-1' }],
-              };
-            if (q.includes('SELECT id FROM wallets')) return { rows: [{ id: 'wallet-1' }] };
-            if (q.includes('SELECT * FROM wallet_transactions'))
-              return {
-                rows: [
-                  {
-                    id: 'wallet-tx-1',
-                    amount: 100,
-                    reference_id: scenario === 'wallet_refund' ? 'payment-1' : 'PENDING',
-                  },
-                ],
-              };
-            if (q.includes("type = 'REFUND'")) return { rows: [] };
-            if (/^(UPDATE wallets|UPDATE wallet_transactions|INSERT INTO wallet_transactions)/.test(q))
-              return { rows: [] };
+            const walletResult = resolveWalletQueryFixture({ q, scenario });
+            if (walletResult) return walletResult;
             if (q.includes('FROM registrations r'))
               return {
                 rows: [
@@ -168,134 +94,16 @@ const runScenario = async (scenario, { legacySource } = {}) => {
       ? [{ status: 'approved', amount: 100 }]
       : [];
   if (scenario === 'wallet_refund') payment.status = 'refunded';
-  const stubs = {
-    database: db,
-    errorHandler: {
-      AppError: class extends Error {
-        constructor(message, statusCode, code) {
-          super(message);
-          this.statusCode = statusCode;
-          this.code = code;
-        }
-      },
-    },
-    registrationFormSchema: {
-      normalizeRegistrationFormSchema: (x) => x,
-      makePublicRegistrationAccountNeutral: (x) => x,
-      projectSchemaByMode: () => ({ fields: [] }),
-      validateRegistrationSubmission: () => ({
-        coreValues: {
-          full_name: registration.full_name,
-          email: registration.email,
-          phone: registration.phone,
-          ticket_type: registration.ticket_type,
-        },
-        additionalData: {},
-      }),
-      calculateRegistrationTotal: () => 0,
-    },
-    registrationQrCode: {
-      ensureRegistrationQrCode: effect('ensure_qr', {
-        qrCode: 'qr-result',
-        qrImageUrl: 'qr-image',
-        qrKey: 'qr-key',
-      }),
-    },
-    registrationEmail: { queueRegistrationQrEmail: effect('queue_qr_email', { id: 'email-job' }) },
-    pendingPaymentEmail: {},
-    registrationCore: {
-      ensureGuestAccount: effect('guest_account', { id: 'attendee-1' }),
-      loadEventForCheckout: effect('load_event', event),
-      getConsumedOptions: async () => ({}),
-    },
-    eventCompletion: { assertEventRegistrationsOpen: () => {} },
-    registrationParticipantService: {
-      resolveRegistrationParticipant: effect('resolve_participant', { id: 'profile-1' }),
-    },
-    participantProfileNameService: { syncRegistrationProfileNames: effect('sync_profile_name') },
-    checkLimits: { checkOrgLimit: async () => {} },
-    mercadoPagoService: {
-      verifyWebhookSignature: () => {
-        trace.push(['verify_signature']);
-        if (scenario === 'bad_signature')
-          throw Object.assign(new Error('Firma inválida'), { statusCode: 403, code: 'INVALID_SIGNATURE' });
-      },
-      normalizeAmount: Number,
-      mapMercadoPagoStatus: (s) =>
-        ({ approved: 'paid', refunded: 'refunded', pending: 'pending', charged_back: 'charged_back' }[s] ||
-        'failed'),
-      fetchPayment: effect('fetch_payment', payment),
-      fetchPaymentRefunds: effect('fetch_refunds', refunds),
-      fetchChargeback: effect('fetch_chargeback', { id: 'case-1', payment_id: 'payment-1' }),
-      fetchClaim: effect('fetch_claim', { id: 'case-1', resource: 'payment', resource_id: 'payment-1' }),
-      getPaymentReferenceId: (p) => p.external_reference,
-      createCheckoutPreference: effect('create_preference', { id: 'preference-1' }),
-    },
-    planResolutionService: { resolveEventBillingContext: async () => ({ feePercent: 0 }) },
-    ticketPricing: {
-      calculateTicketPrice: ({ baseAmount }) => ({
-        baseAmount,
-        identifikteFeeAmount: 0,
-        buyerTotal: baseAmount,
-      }),
-      currencyFractionDigits: () => 2,
-      normalizePriceMode: () => 'included',
-      resolveConfiguredTicket: () => null,
-      roundCents: () => 0,
-    },
-    featureEntitlementService: { hasFeature: async () => true },
-    emergencyControlService: { assertPublicRegistrationAllowed: async () => {} },
-    logger: { logger: { warn: () => {}, error: () => {} } },
-    env: { PAYMENTS_ENABLED: true },
-    bcryptjs: {},
-    jsonwebtoken: {},
-    crypto: { randomUUID: () => 'generated-id' },
-    magicLinkService: {
-      createPersistedMagicLink: effect('magic_link', { token: 'magic-token', tokenHash: 'magic-hash' }),
-      deletePersistedMagicLink: effect('delete_magic_link'),
-    },
-    providerWebhookReceiptService: {
-      claimWebhookReceipt: effect('claim_receipt', {
-        duplicate: scenario === 'duplicate',
-        receipt: { id: 'receipt-1' },
-      }),
-      finishWebhookReceipt: async (_id, status, _error, { client } = {}) =>
-        trace.push(['finish_receipt', status, Boolean(client)]),
-    },
-    tenantContext: {
-      runWithGlobalContext: async (context, fn) => {
-        trace.push(['global_context', context]);
-        return fn();
-      },
-    },
-    financialLedgerService: {
-      recordCheckoutCreated: effect('checkout_ledger'),
-      recordProviderPaymentEvent: effect('payment_ledger'),
-      recordPartialProviderRefunds: effect('refund_ledger'),
-      reconcileProviderSnapshot: () => ({
-        expectedAmount: 100,
-        providerAmount: 100,
-        matched: scenario !== 'amount_mismatch',
-        mismatches: scenario === 'amount_mismatch' ? ['amount'] : [],
-        processorFee: 5,
-      }),
-    },
-    paymentContexts: { WEBHOOK_RECEIPT_DOMAINS: { ticketing: 'ticketing' } },
-    automationTriggerService: { observeCapacityThresholds: effect('capacity_observation') },
-    paymentAutomationService: {
-      PAYMENT_TRANSITIONS: { REFUND: 'refund', CHARGEBACK: 'chargeback' },
-      recordPaymentAutomationEvent: effect('payment_automation'),
-    },
-    cryptoService: { decryptIfEncrypted: (x) => x },
-    mercadoPagoCredentialService: { getOrganizationAccessToken: effect('access_token', 'fake-token') },
-    ticketCheckoutPreferenceService: {
-      createOrRecoverPreference: async ({ createPreference }) => {
-        if (scenario === 'preference_failure') throw new Error('provider down');
-        return createPreference();
-      },
-    },
-    paymentDisputeService: { saveDisputeSnapshot: effect('save_dispute') },
-  };
+  const { stubs } = await createPaymentDependencyStubs({
+    db,
+    registration,
+    effect,
+    event,
+    trace,
+    scenario,
+    payment,
+    refunds,
+  });
   const cache = new Map();
   function load(filename, text) {
     if (cache.has(filename)) return cache.get(filename).exports;

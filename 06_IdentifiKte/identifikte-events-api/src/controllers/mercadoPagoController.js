@@ -1,3 +1,7 @@
+const resolveWebhookEventType = (req) =>
+  String(
+    req.body?.type || req.body?.action || req.body?.data?.type || req.query?.topic || 'payment'
+  ).toLowerCase();
 const mercadoPagoService = require('../services/mercadoPagoService');
 const {
   createRegistrationCheckout: executeCheckout,
@@ -74,9 +78,7 @@ const mercadoPagoWebhook = async (req, res, next) => {
   try {
     const result = await processMercadoPagoWebhook({
       resourceId: resolveWebhookPaymentId(req),
-      eventType: String(
-        req.body?.type || req.body?.action || req.body?.data?.type || req.query?.topic || 'payment'
-      ).toLowerCase(),
+      eventType: resolveWebhookEventType(req),
       notificationId: req.body?.id || req.body?.data?.id,
       sellerUserId: req.body?.user_id,
       requestId: req.headers['x-request-id'],

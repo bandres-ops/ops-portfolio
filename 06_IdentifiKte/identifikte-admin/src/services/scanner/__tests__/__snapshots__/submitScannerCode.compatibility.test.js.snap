@@ -1,0 +1,1019 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`scanner request and result compatibility > matches original 500 effects 1`] = `
+{
+  "cooldown": 1795176003000,
+  "lastCode": "idk:p1:permanent",
+  "marks": [],
+  "offline": [],
+  "processing": false,
+  "requests": [
+    [
+      "/api/events/event-1/scanner/scan",
+      {
+        "code": "idk:p1:permanent",
+      },
+    ],
+  ],
+  "state": {
+    "kitBusy": false,
+    "manualCode": "",
+    "recentScans": [],
+    "searchResults": [],
+  },
+  "trace": [
+    [
+      "overlay",
+      "error",
+      "Error de conexión",
+      "No pudimos validar el código. Revisá tu conexión e intentá nuevamente.",
+    ],
+    [
+      "kitBusy",
+      false,
+    ],
+    [
+      "manualCode",
+      "",
+    ],
+    [
+      "searchResults",
+      [],
+    ],
+  ],
+}
+`;
+
+exports[`scanner request and result compatibility > matches original already_used effects 1`] = `
+{
+  "cooldown": 1795176003000,
+  "lastCode": "idk:p1:permanent",
+  "marks": [],
+  "offline": [],
+  "processing": false,
+  "requests": [
+    [
+      "/api/events/event-1/scanner/scan",
+      {
+        "code": "idk:p1:permanent",
+      },
+    ],
+  ],
+  "state": {
+    "kitBusy": false,
+    "manualCode": "",
+    "recentScans": [
+      {
+        "code": "idk:p1:permanent",
+        "id": "reg-1",
+        "message": "Mensaje",
+        "registration": {
+          "checked_in_at": "2026-11-20T12:00:00.000Z",
+          "full_name": "Synthetic Person",
+          "id": "reg-1",
+          "ticket_type": {
+            "name": "Entrada",
+          },
+        },
+        "scannedAt": "2026-11-20T12:00:00.000Z",
+        "status": "already_used",
+      },
+    ],
+    "searchResults": [],
+  },
+  "trace": [
+    [
+      "recentScans",
+      [
+        {
+          "code": "idk:p1:permanent",
+          "id": "reg-1",
+          "message": "Mensaje",
+          "registration": {
+            "checked_in_at": "2026-11-20T12:00:00.000Z",
+            "full_name": "Synthetic Person",
+            "id": "reg-1",
+            "ticket_type": {
+              "name": "Entrada",
+            },
+          },
+          "scannedAt": "2026-11-20T12:00:00.000Z",
+          "status": "already_used",
+        },
+      ],
+    ],
+    [
+      "overlay",
+      "warning",
+      "Este código ya fue utilizado",
+      "El ingreso se registró el 20-nov, 09:00 a. m.",
+      "Synthetic Person",
+    ],
+    [
+      "kitBusy",
+      false,
+    ],
+    [
+      "manualCode",
+      "",
+    ],
+    [
+      "searchResults",
+      [],
+    ],
+  ],
+}
+`;
+
+exports[`scanner request and result compatibility > matches original busy effects 1`] = `
+{
+  "cooldown": 0,
+  "lastCode": "",
+  "marks": [],
+  "offline": [],
+  "processing": true,
+  "requests": [],
+  "state": {
+    "recentScans": [],
+  },
+  "trace": [],
+}
+`;
+
+exports[`scanner request and result compatibility > matches original cooldown effects 1`] = `
+{
+  "cooldown": 1795176005000,
+  "lastCode": "idk:p1:permanent",
+  "marks": [],
+  "offline": [],
+  "processing": false,
+  "requests": [],
+  "state": {
+    "recentScans": [],
+  },
+  "trace": [],
+}
+`;
+
+exports[`scanner request and result compatibility > matches original empty effects 1`] = `
+{
+  "cooldown": 0,
+  "lastCode": "",
+  "marks": [],
+  "offline": [],
+  "processing": false,
+  "requests": [],
+  "state": {
+    "recentScans": [],
+  },
+  "trace": [],
+}
+`;
+
+exports[`scanner request and result compatibility > matches original invalid effects 1`] = `
+{
+  "cooldown": 1795176003000,
+  "lastCode": "idk:p1:permanent",
+  "marks": [],
+  "offline": [],
+  "processing": false,
+  "requests": [
+    [
+      "/api/events/event-1/scanner/scan",
+      {
+        "code": "idk:p1:permanent",
+      },
+    ],
+  ],
+  "state": {
+    "kitBusy": false,
+    "manualCode": "",
+    "recentScans": [
+      {
+        "code": "idk:p1:permanent",
+        "id": "reg-1",
+        "message": "Mensaje",
+        "registration": {
+          "checked_in_at": "2026-11-20T12:00:00.000Z",
+          "full_name": "Synthetic Person",
+          "id": "reg-1",
+          "ticket_type": {
+            "name": "Entrada",
+          },
+        },
+        "scannedAt": "2026-11-20T12:00:00.000Z",
+        "status": "invalid",
+      },
+    ],
+    "searchResults": [],
+  },
+  "trace": [
+    [
+      "recentScans",
+      [
+        {
+          "code": "idk:p1:permanent",
+          "id": "reg-1",
+          "message": "Mensaje",
+          "registration": {
+            "checked_in_at": "2026-11-20T12:00:00.000Z",
+            "full_name": "Synthetic Person",
+            "id": "reg-1",
+            "ticket_type": {
+              "name": "Entrada",
+            },
+          },
+          "scannedAt": "2026-11-20T12:00:00.000Z",
+          "status": "invalid",
+        },
+      ],
+    ],
+    [
+      "overlay",
+      "error",
+      "No encontramos una entrada asociada a este código",
+      "Por favor, verificá que el QR sea correcto.",
+    ],
+    [
+      "kitBusy",
+      false,
+    ],
+    [
+      "manualCode",
+      "",
+    ],
+    [
+      "searchResults",
+      [],
+    ],
+  ],
+}
+`;
+
+exports[`scanner request and result compatibility > matches original kit_deliver effects 1`] = `
+{
+  "cooldown": 1795176003000,
+  "lastCode": "idk:p1:card",
+  "marks": [],
+  "offline": [],
+  "processing": false,
+  "requests": [
+    [
+      "/api/events/event-1/kits/deliver",
+      {
+        "cardCode": "idk:p1:card",
+        "code": "idk:v2:mail",
+      },
+    ],
+  ],
+  "state": {
+    "kitBusy": false,
+    "kitEmailCode": "",
+    "manualCode": "",
+    "recentScans": [],
+    "searchResults": [],
+  },
+  "trace": [
+    [
+      "kitBusy",
+      true,
+    ],
+    [
+      "kitEmailCode",
+      "",
+    ],
+    [
+      "overlay",
+      "success",
+      "Kit entregado",
+      "La entrega quedó registrada. El ingreso al evento se registra por separado.",
+      "Synthetic Person",
+    ],
+    [
+      "kitBusy",
+      false,
+    ],
+    [
+      "manualCode",
+      "",
+    ],
+    [
+      "searchResults",
+      [],
+    ],
+  ],
+}
+`;
+
+exports[`scanner request and result compatibility > matches original kit_duplicate effects 1`] = `
+{
+  "cooldown": 1795176003000,
+  "lastCode": "idk:v2:mail",
+  "marks": [],
+  "offline": [],
+  "processing": false,
+  "requests": [
+    [
+      "/api/events/event-1/kits/deliver",
+      {
+        "cardCode": "idk:v2:mail",
+        "code": "idk:v2:mail",
+      },
+    ],
+  ],
+  "state": {
+    "kitBusy": false,
+    "kitEmailCode": "",
+    "manualCode": "",
+    "recentScans": [],
+    "searchResults": [],
+  },
+  "trace": [
+    [
+      "kitBusy",
+      true,
+    ],
+    [
+      "kitEmailCode",
+      "",
+    ],
+    [
+      "overlay",
+      "warning",
+      "Kit ya entregado",
+      "La entrega ya está registrada. No entregues otro kit.",
+    ],
+    [
+      "kitBusy",
+      false,
+    ],
+    [
+      "manualCode",
+      "",
+    ],
+    [
+      "searchResults",
+      [],
+    ],
+  ],
+}
+`;
+
+exports[`scanner request and result compatibility > matches original kit_invalid effects 1`] = `
+{
+  "cooldown": 1795176003000,
+  "lastCode": "not-a-mail-qr",
+  "marks": [],
+  "offline": [],
+  "processing": false,
+  "requests": [],
+  "state": {
+    "kitBusy": false,
+    "manualCode": "",
+    "recentScans": [],
+    "searchResults": [],
+  },
+  "trace": [
+    [
+      "kitBusy",
+      true,
+    ],
+    [
+      "overlay",
+      "error",
+      "Presentá el QR del correo",
+      "Primero escaneá el QR de la inscripción.",
+    ],
+    [
+      "kitBusy",
+      false,
+    ],
+    [
+      "manualCode",
+      "",
+    ],
+    [
+      "searchResults",
+      [],
+    ],
+  ],
+}
+`;
+
+exports[`scanner request and result compatibility > matches original kit_lookup effects 1`] = `
+{
+  "cooldown": 1795176003000,
+  "lastCode": "idk:v2:mail",
+  "marks": [],
+  "offline": [],
+  "processing": false,
+  "requests": [
+    [
+      "/api/events/event-1/kits/lookup",
+      {
+        "code": "idk:v2:mail",
+      },
+    ],
+  ],
+  "state": {
+    "kitBusy": false,
+    "kitEmailCode": "idk:v2:mail",
+    "manualCode": "",
+    "recentScans": [],
+    "searchResults": [],
+  },
+  "trace": [
+    [
+      "kitBusy",
+      true,
+    ],
+    [
+      "kitEmailCode",
+      "idk:v2:mail",
+    ],
+    [
+      "overlay",
+      "warning",
+      "Ahora escaneá el carnet",
+      "Todavía no se registró la entrega. Buscá el carnet 123 y escanealo para confirmar.",
+      "Synthetic Person",
+    ],
+    [
+      "kitBusy",
+      false,
+    ],
+    [
+      "manualCode",
+      "",
+    ],
+    [
+      "searchResults",
+      [],
+    ],
+  ],
+}
+`;
+
+exports[`scanner request and result compatibility > matches original legacy_mail effects 1`] = `
+{
+  "cooldown": 1795176003000,
+  "lastCode": "idk:v1:mail",
+  "marks": [],
+  "offline": [],
+  "processing": false,
+  "requests": [],
+  "state": {
+    "kitBusy": false,
+    "manualCode": "",
+    "recentScans": [],
+    "searchResults": [],
+  },
+  "trace": [
+    [
+      "overlay",
+      "warning",
+      "QR para retiro de kit",
+      "Elegí Retiro de kits. Para ingresar al evento usá el carnet.",
+    ],
+    [
+      "kitBusy",
+      false,
+    ],
+    [
+      "manualCode",
+      "",
+    ],
+    [
+      "searchResults",
+      [],
+    ],
+  ],
+}
+`;
+
+exports[`scanner request and result compatibility > matches original network effects 1`] = `
+{
+  "cooldown": 1795176003000,
+  "lastCode": "idk:p1:permanent",
+  "marks": [],
+  "offline": [],
+  "processing": false,
+  "requests": [
+    [
+      "/api/events/event-1/scanner/scan",
+      {
+        "code": "idk:p1:permanent",
+      },
+    ],
+  ],
+  "state": {
+    "kitBusy": false,
+    "manualCode": "",
+    "recentScans": [],
+    "searchResults": [],
+  },
+  "trace": [
+    [
+      "overlay",
+      "error",
+      "No se pudo verificar el QR permanente",
+      "Este código requiere conexión al servidor. No se autorizó el ingreso.",
+    ],
+    [
+      "kitBusy",
+      false,
+    ],
+    [
+      "manualCode",
+      "",
+    ],
+    [
+      "searchResults",
+      [],
+    ],
+  ],
+}
+`;
+
+exports[`scanner request and result compatibility > matches original no_registration effects 1`] = `
+{
+  "cooldown": 1795176003000,
+  "lastCode": "idk:p1:permanent",
+  "marks": [],
+  "offline": [],
+  "processing": false,
+  "requests": [
+    [
+      "/api/events/event-1/scanner/scan",
+      {
+        "code": "idk:p1:permanent",
+      },
+    ],
+  ],
+  "state": {
+    "kitBusy": false,
+    "manualCode": "",
+    "recentScans": [
+      {
+        "code": "idk:p1:permanent",
+        "id": "reg-1",
+        "message": "Mensaje",
+        "registration": {
+          "checked_in_at": "2026-11-20T12:00:00.000Z",
+          "full_name": "Synthetic Person",
+          "id": "reg-1",
+          "ticket_type": {
+            "name": "Entrada",
+          },
+        },
+        "scannedAt": "2026-11-20T12:00:00.000Z",
+        "status": "no_registration",
+      },
+    ],
+    "searchResults": [],
+  },
+  "trace": [
+    [
+      "recentScans",
+      [
+        {
+          "code": "idk:p1:permanent",
+          "id": "reg-1",
+          "message": "Mensaje",
+          "registration": {
+            "checked_in_at": "2026-11-20T12:00:00.000Z",
+            "full_name": "Synthetic Person",
+            "id": "reg-1",
+            "ticket_type": {
+              "name": "Entrada",
+            },
+          },
+          "scannedAt": "2026-11-20T12:00:00.000Z",
+          "status": "no_registration",
+        },
+      ],
+    ],
+    [
+      "overlay",
+      "error",
+      "Sin inscripción para este evento",
+      "Mensaje",
+      "Synthetic Person",
+    ],
+    [
+      "kitBusy",
+      false,
+    ],
+    [
+      "manualCode",
+      "",
+    ],
+    [
+      "searchResults",
+      [],
+    ],
+  ],
+}
+`;
+
+exports[`scanner request and result compatibility > matches original not_found effects 1`] = `
+{
+  "cooldown": 1795176003000,
+  "lastCode": "idk:p1:permanent",
+  "marks": [],
+  "offline": [],
+  "processing": false,
+  "requests": [
+    [
+      "/api/events/event-1/scanner/scan",
+      {
+        "code": "idk:p1:permanent",
+      },
+    ],
+  ],
+  "state": {
+    "kitBusy": false,
+    "manualCode": "",
+    "recentScans": [
+      {
+        "code": "idk:p1:permanent",
+        "id": "reg-1",
+        "message": "Mensaje",
+        "registration": {
+          "checked_in_at": "2026-11-20T12:00:00.000Z",
+          "full_name": "Synthetic Person",
+          "id": "reg-1",
+          "ticket_type": {
+            "name": "Entrada",
+          },
+        },
+        "scannedAt": "2026-11-20T12:00:00.000Z",
+        "status": "not_found",
+      },
+    ],
+    "searchResults": [],
+  },
+  "trace": [
+    [
+      "recentScans",
+      [
+        {
+          "code": "idk:p1:permanent",
+          "id": "reg-1",
+          "message": "Mensaje",
+          "registration": {
+            "checked_in_at": "2026-11-20T12:00:00.000Z",
+            "full_name": "Synthetic Person",
+            "id": "reg-1",
+            "ticket_type": {
+              "name": "Entrada",
+            },
+          },
+          "scannedAt": "2026-11-20T12:00:00.000Z",
+          "status": "not_found",
+        },
+      ],
+    ],
+    [
+      "overlay",
+      "error",
+      "No encontramos una entrada asociada a este código",
+      "Por favor, verificá que el QR sea correcto.",
+    ],
+    [
+      "kitBusy",
+      false,
+    ],
+    [
+      "manualCode",
+      "",
+    ],
+    [
+      "searchResults",
+      [],
+    ],
+  ],
+}
+`;
+
+exports[`scanner request and result compatibility > matches original unknown effects 1`] = `
+{
+  "cooldown": 1795176003000,
+  "lastCode": "idk:p1:permanent",
+  "marks": [],
+  "offline": [],
+  "processing": false,
+  "requests": [
+    [
+      "/api/events/event-1/scanner/scan",
+      {
+        "code": "idk:p1:permanent",
+      },
+    ],
+  ],
+  "state": {
+    "kitBusy": false,
+    "manualCode": "",
+    "recentScans": [
+      {
+        "code": "idk:p1:permanent",
+        "id": "reg-1",
+        "message": "Mensaje",
+        "registration": {
+          "checked_in_at": "2026-11-20T12:00:00.000Z",
+          "full_name": "Synthetic Person",
+          "id": "reg-1",
+          "ticket_type": {
+            "name": "Entrada",
+          },
+        },
+        "scannedAt": "2026-11-20T12:00:00.000Z",
+        "status": "unknown",
+      },
+    ],
+    "searchResults": [],
+  },
+  "trace": [
+    [
+      "recentScans",
+      [
+        {
+          "code": "idk:p1:permanent",
+          "id": "reg-1",
+          "message": "Mensaje",
+          "registration": {
+            "checked_in_at": "2026-11-20T12:00:00.000Z",
+            "full_name": "Synthetic Person",
+            "id": "reg-1",
+            "ticket_type": {
+              "name": "Entrada",
+            },
+          },
+          "scannedAt": "2026-11-20T12:00:00.000Z",
+          "status": "unknown",
+        },
+      ],
+    ],
+    [
+      "overlay",
+      "error",
+      "No pudimos reconocer este código QR",
+      "Mensaje",
+    ],
+    [
+      "kitBusy",
+      false,
+    ],
+    [
+      "manualCode",
+      "",
+    ],
+    [
+      "searchResults",
+      [],
+    ],
+  ],
+}
+`;
+
+exports[`scanner request and result compatibility > matches original unpaid effects 1`] = `
+{
+  "cooldown": 1795176003000,
+  "lastCode": "idk:p1:permanent",
+  "marks": [],
+  "offline": [],
+  "processing": false,
+  "requests": [
+    [
+      "/api/events/event-1/scanner/scan",
+      {
+        "code": "idk:p1:permanent",
+      },
+    ],
+  ],
+  "state": {
+    "kitBusy": false,
+    "manualCode": "",
+    "recentScans": [
+      {
+        "code": "idk:p1:permanent",
+        "id": "reg-1",
+        "message": "Mensaje",
+        "registration": {
+          "checked_in_at": "2026-11-20T12:00:00.000Z",
+          "full_name": "Synthetic Person",
+          "id": "reg-1",
+          "ticket_type": {
+            "name": "Entrada",
+          },
+        },
+        "scannedAt": "2026-11-20T12:00:00.000Z",
+        "status": "unpaid",
+      },
+    ],
+    "searchResults": [],
+  },
+  "trace": [
+    [
+      "recentScans",
+      [
+        {
+          "code": "idk:p1:permanent",
+          "id": "reg-1",
+          "message": "Mensaje",
+          "registration": {
+            "checked_in_at": "2026-11-20T12:00:00.000Z",
+            "full_name": "Synthetic Person",
+            "id": "reg-1",
+            "ticket_type": {
+              "name": "Entrada",
+            },
+          },
+          "scannedAt": "2026-11-20T12:00:00.000Z",
+          "status": "unpaid",
+        },
+      ],
+    ],
+    [
+      "overlay",
+      "error",
+      "No pudimos reconocer este código QR",
+      "Mensaje",
+    ],
+    [
+      "kitBusy",
+      false,
+    ],
+    [
+      "manualCode",
+      "",
+    ],
+    [
+      "searchResults",
+      [],
+    ],
+  ],
+}
+`;
+
+exports[`scanner request and result compatibility > matches original valid effects 1`] = `
+{
+  "cooldown": 1795176005000,
+  "lastCode": "idk:p1:permanent",
+  "marks": [],
+  "offline": [],
+  "processing": false,
+  "requests": [
+    [
+      "/api/events/event-1/scanner/scan",
+      {
+        "code": "idk:p1:permanent",
+      },
+    ],
+  ],
+  "state": {
+    "kitBusy": false,
+    "manualCode": "",
+    "recentScans": [
+      {
+        "code": "idk:p1:permanent",
+        "id": "reg-1",
+        "message": "Mensaje",
+        "registration": {
+          "checked_in_at": "2026-11-20T12:00:00.000Z",
+          "full_name": "Synthetic Person",
+          "id": "reg-1",
+          "ticket_type": {
+            "name": "Entrada",
+          },
+        },
+        "scannedAt": "2026-11-20T12:00:00.000Z",
+        "status": "valid",
+      },
+    ],
+    "searchResults": [],
+  },
+  "trace": [
+    [
+      "recentScans",
+      [
+        {
+          "code": "idk:p1:permanent",
+          "id": "reg-1",
+          "message": "Mensaje",
+          "registration": {
+            "checked_in_at": "2026-11-20T12:00:00.000Z",
+            "full_name": "Synthetic Person",
+            "id": "reg-1",
+            "ticket_type": {
+              "name": "Entrada",
+            },
+          },
+          "scannedAt": "2026-11-20T12:00:00.000Z",
+          "status": "valid",
+        },
+      ],
+    ],
+    [
+      "overlay",
+      "success",
+      "Acceso válido",
+      "Ingreso registrado correctamente.",
+      "Synthetic Person",
+      "Entrada",
+    ],
+    [
+      "kitBusy",
+      false,
+    ],
+    [
+      "manualCode",
+      "",
+    ],
+    [
+      "searchResults",
+      [],
+    ],
+  ],
+}
+`;
+
+exports[`scanner request and result compatibility > matches original wrong_event effects 1`] = `
+{
+  "cooldown": 1795176003000,
+  "lastCode": "idk:p1:permanent",
+  "marks": [],
+  "offline": [],
+  "processing": false,
+  "requests": [
+    [
+      "/api/events/event-1/scanner/scan",
+      {
+        "code": "idk:p1:permanent",
+      },
+    ],
+  ],
+  "state": {
+    "kitBusy": false,
+    "manualCode": "",
+    "recentScans": [
+      {
+        "code": "idk:p1:permanent",
+        "id": "reg-1",
+        "message": "Mensaje",
+        "registration": {
+          "checked_in_at": "2026-11-20T12:00:00.000Z",
+          "full_name": "Synthetic Person",
+          "id": "reg-1",
+          "ticket_type": {
+            "name": "Entrada",
+          },
+        },
+        "scannedAt": "2026-11-20T12:00:00.000Z",
+        "status": "wrong_event",
+      },
+    ],
+    "searchResults": [],
+  },
+  "trace": [
+    [
+      "recentScans",
+      [
+        {
+          "code": "idk:p1:permanent",
+          "id": "reg-1",
+          "message": "Mensaje",
+          "registration": {
+            "checked_in_at": "2026-11-20T12:00:00.000Z",
+            "full_name": "Synthetic Person",
+            "id": "reg-1",
+            "ticket_type": {
+              "name": "Entrada",
+            },
+          },
+          "scannedAt": "2026-11-20T12:00:00.000Z",
+          "status": "wrong_event",
+        },
+      ],
+    ],
+    [
+      "overlay",
+      "error",
+      "Este código pertenece a otro evento",
+      "El ticket no es válido para este evento.",
+    ],
+    [
+      "kitBusy",
+      false,
+    ],
+    [
+      "manualCode",
+      "",
+    ],
+    [
+      "searchResults",
+      [],
+    ],
+  ],
+}
+`;

@@ -1,21 +1,9 @@
+import { getOperationalAttendanceRows } from '../utils/operationalAttendanceRows.js';
+import { useOperationalCheckpointSubmission } from './useOperationalCheckpointSubmission.js';
+import { addAttendanceSummary } from '../utils/operationalCheckpointData.js';
 import { useState, useCallback } from 'react';
 import api from '../services/api';
-import { getCheckpointEditorCoordinates } from './useMapSearchLocation';
-const addAttendanceSummary = (checkpointList, controls) =>
-  checkpointList.map((checkpoint) => {
-    const control = controls.find((item) => String(item.id) === String(checkpoint.attendanceControlId));
-    return {
-      ...checkpoint,
-      attendanceSummary: control
-        ? {
-            expected: Number(control.expected || 0),
-            present: Number(control.present || 0),
-            pending: Number(control.pending || 0),
-            status: control.status,
-          }
-        : null,
-    };
-  });
+
 export function useOperationalCheckpoints({
   eventId,
   checkpointsStatus,
@@ -55,8 +43,7 @@ export function useOperationalCheckpoints({
     };
   }, [eventId, checkpointsStatus, checkpointsAllowed, canManageRoutes]);
   const applyCheckpointSnapshot = useCallback(({ checkpointsResult, attendanceResult }) => {
-    const attendanceRows =
-      attendanceResult?.status === 'fulfilled' ? attendanceResult.value.data?.data?.items || [] : [];
+    const attendanceRows = getOperationalAttendanceRows(attendanceResult);
     if (checkpointsResult?.status === 'fulfilled')
       setCheckpoints(
         addAttendanceSummary(checkpointsResult.value.data?.data?.checkpoints || [], attendanceRows)
@@ -147,80 +134,18 @@ export function useOperationalCheckpoints({
     [eventId, routeGuard, checkpoints, saveCheckpoints]
   );
 
-  const submitCheckpoint = useCallback(
-    async (editor, onSaved) => {
-      if (!editor || !canUpdateCheckpoints) return;
-
-      const { lat, lng } = getCheckpointEditorCoordinates(editor);
-      const radius = Number(editor.radius);
-      if (
-        !editor.name?.trim() ||
-        !Number.isFinite(lat) ||
-        lat < -90 ||
-        lat > 90 ||
-        !Number.isFinite(lng) ||
-        lng < -180 ||
-        lng > 180 ||
-        !Number.isFinite(radius) ||
-        radius <= 0
-      ) {
-        toast.error('Completá un nombre, coordenadas válidas y un radio mayor a cero.');
-        return;
-      }
-
-      const checkpointId = editor.id || crypto.randomUUID();
-      const normalized = {
-        id: checkpointId,
-        name: editor.name.trim(),
-        description: editor.description?.trim() || '',
-        lat,
-        lng,
-        radius,
-        ...(editor.attendanceControlId ? { attendanceControlId: editor.attendanceControlId } : {}),
-      };
-      const createAttendance = Boolean(editor.attendanceEnabled && !editor.attendanceControlId);
-      const next = editor.id
-        ? checkpoints.map((checkpoint) => (checkpoint.id === editor.id ? normalized : checkpoint))
-        : [...checkpoints, normalized];
-      if (await saveCheckpoints(next)) {
-        if (createAttendance) {
-          try {
-            const nextPosition =
-              Math.max(0, ...attendanceControls.map((control) => Number(control.position) || 0)) + 1;
-            const created = await api.post(`/api/events/${eventId}/attendance-controls`, {
-              name: normalized.name,
-              position: nextPosition,
-            });
-            const controlId = created.data?.data?.control?.id;
-            if (!controlId) throw new Error('No se recibió el identificador del padrón.');
-            setAttendanceControls((current) => [...current, created.data.data.control]);
-            const linked = next.map((checkpoint) =>
-              checkpoint.id === normalized.id ? { ...checkpoint, attendanceControlId: controlId } : checkpoint
-            );
-            if (await saveCheckpoints(linked)) {
-              const { data } = await api.get(`/api/events/${eventId}/attendance-controls`);
-              const rows = data?.data?.items || [];
-              setAttendanceControls(rows);
-              setCheckpoints(addAttendanceSummary(linked, rows));
-              toast.success('Punto de control y asistencia configurados.');
-            } else {
-              toast.error(
-                'El punto se guardó, pero no se pudo asociar el padrón. Editalo para volver a vincularlo.'
-              );
-            }
-          } catch (requestError) {
-            toast.error(
-              requestError.response?.data?.error?.message ||
-                'El punto se guardó, pero no se pudo crear su padrón de asistencia. Podés editarlo e intentarlo de nuevo.'
-            );
-          }
-        }
-        setEditor(null);
-        onSaved?.();
-      }
-    },
-    [canUpdateCheckpoints, toast, attendanceControls, checkpoints, eventId, saveCheckpoints]
-  );
+  const { submitCheckpoint } = useOperationalCheckpointSubmission({
+    canUpdateCheckpoints,
+    toast,
+    crypto,
+    checkpoints,
+    saveCheckpoints,
+    attendanceControls,
+    eventId,
+    setAttendanceControls,
+    setCheckpoints,
+    setEditor,
+  });
   return {
     checkpoints,
     attendanceControls,

@@ -1,0 +1,1199 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`operational layer compatibility > preserves Leaflet operations for full 1`] = `
+[
+  [
+    "map",
+    [
+      {
+        "doubleClickZoom": true,
+        "dragging": true,
+        "preferCanvas": true,
+        "scrollWheelZoom": true,
+        "touchZoom": true,
+        "zoomControl": false,
+      },
+    ],
+  ],
+  [
+    "map.setView",
+    [
+      [
+        -34.6037,
+        -58.3816,
+      ],
+      4,
+    ],
+  ],
+  [
+    "tileLayer",
+    [
+      "https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png",
+      {
+        "attribution": "&copy; OpenStreetMap contributors &copy; CARTO",
+        "maxZoom": 19,
+      },
+    ],
+  ],
+  [
+    "tileLayer.addTo",
+    [
+      "[map]",
+    ],
+  ],
+  [
+    "zoom",
+    [
+      {
+        "position": "bottomright",
+      },
+    ],
+  ],
+  [
+    "zoom.addTo",
+    [
+      "[map]",
+    ],
+  ],
+  [
+    "layerGroup",
+    [],
+  ],
+  [
+    "layerGroup.addTo",
+    [
+      "[map]",
+    ],
+  ],
+  [
+    "layerGroup",
+    [],
+  ],
+  [
+    "layerGroup.addTo",
+    [
+      "[map]",
+    ],
+  ],
+  [
+    "layerGroup",
+    [],
+  ],
+  [
+    "layerGroup.addTo",
+    [
+      "[map]",
+    ],
+  ],
+  [
+    "layerGroup",
+    [],
+  ],
+  [
+    "layerGroup.addTo",
+    [
+      "[map]",
+    ],
+  ],
+  [
+    "layerGroup",
+    [],
+  ],
+  [
+    "layerGroup.addTo",
+    [
+      "[map]",
+    ],
+  ],
+  [
+    "map.on",
+    [
+      "dragstart",
+      "[callback]",
+    ],
+  ],
+  [
+    "layerGroup.clearLayers",
+    [],
+  ],
+  [
+    "layerGroup.clearLayers",
+    [],
+  ],
+  [
+    "layerGroup.clearLayers",
+    [],
+  ],
+  [
+    "layerGroup.clearLayers",
+    [],
+  ],
+  [
+    "layerGroup.clearLayers",
+    [],
+  ],
+  [
+    "circle",
+    [
+      [
+        -34.6,
+        -58.4,
+      ],
+      {
+        "color": "#00E887",
+        "dashArray": undefined,
+        "fillColor": "#00E887",
+        "fillOpacity": 0.24,
+        "radius": 50,
+        "weight": 3,
+      },
+    ],
+  ],
+  [
+    "circle.addTo",
+    [
+      "[layerGroup]",
+    ],
+  ],
+  [
+    "circle.bindPopup",
+    [
+      "Checkpoint:cp-1",
+      {
+        "closeButton": false,
+      },
+    ],
+  ],
+  [
+    "divIcon",
+    [
+      {
+        "className": "checkpoint-marker is-active is-selected",
+        "html": "<div class="checkpoint-marker__halo" style="--checkpoint-color:#00E887"><span class="checkpoint-marker__dot"></span></div>",
+        "iconAnchor": [
+          17,
+          17,
+        ],
+        "iconSize": [
+          34,
+          34,
+        ],
+      },
+    ],
+  ],
+  [
+    "marker",
+    [
+      [
+        -34.6,
+        -58.4,
+      ],
+      {
+        "icon": {
+          "className": "checkpoint-marker is-active is-selected",
+          "html": "<div class="checkpoint-marker__halo" style="--checkpoint-color:#00E887"><span class="checkpoint-marker__dot"></span></div>",
+          "iconAnchor": [
+            17,
+            17,
+          ],
+          "iconSize": [
+            34,
+            34,
+          ],
+        },
+      },
+    ],
+  ],
+  [
+    "marker.addTo",
+    [
+      "[layerGroup]",
+    ],
+  ],
+  [
+    "marker.on",
+    [
+      "click",
+      "[callback]",
+    ],
+  ],
+  [
+    "marker.bindTooltip",
+    [
+      "Punto",
+      {
+        "direction": "top",
+        "offset": [
+          0,
+          -16,
+        ],
+      },
+    ],
+  ],
+  [
+    "divIcon",
+    [
+      {
+        "className": "incident-marker",
+        "html": "<div style="width:32px;height:32px;border-radius:10px 10px 10px 3px;transform:rotate(-45deg);background:#6B8CFF;border:3px solid white;box-shadow:0 4px 10px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center"><span style="color:white;font-weight:900;font-size:14px;transform:rotate(45deg)">!</span></div>",
+        "iconAnchor": [
+          16,
+          30,
+        ],
+        "iconSize": [
+          32,
+          32,
+        ],
+      },
+    ],
+  ],
+  [
+    "marker",
+    [
+      [
+        -34.6,
+        -58.4,
+      ],
+      {
+        "icon": {
+          "className": "incident-marker",
+          "html": "<div style="width:32px;height:32px;border-radius:10px 10px 10px 3px;transform:rotate(-45deg);background:#6B8CFF;border:3px solid white;box-shadow:0 4px 10px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center"><span style="color:white;font-weight:900;font-size:14px;transform:rotate(45deg)">!</span></div>",
+          "iconAnchor": [
+            16,
+            30,
+          ],
+          "iconSize": [
+            32,
+            32,
+          ],
+        },
+      },
+    ],
+  ],
+  [
+    "marker.bindPopup",
+    [
+      "<div style="min-width:190px"><strong></strong><div style="font-size:12px;margin-top:5px">OTHER · MEDIUM</div><div style="font-size:12px;margin-top:4px">OPEN</div></div>",
+      {
+        "closeButton": false,
+      },
+    ],
+  ],
+  [
+    "marker.on",
+    [
+      "click",
+      "[callback]",
+    ],
+  ],
+  [
+    "layerGroup.addLayer",
+    [
+      "[marker]",
+    ],
+  ],
+  [
+    "divIcon",
+    [
+      {
+        "className": "vehicle-marker ",
+        "html": "<div style="width:32px;height:32px;border-radius:9px;background:#2563EB;border:3px solid white;box-shadow:0 4px 10px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;color:white;font-size:16px">▣</div>",
+        "iconAnchor": [
+          16,
+          16,
+        ],
+        "iconSize": [
+          32,
+          32,
+        ],
+      },
+    ],
+  ],
+  [
+    "marker",
+    [
+      [
+        -34.6,
+        -58.4,
+      ],
+      {
+        "icon": {
+          "className": "vehicle-marker ",
+          "html": "<div style="width:32px;height:32px;border-radius:9px;background:#2563EB;border:3px solid white;box-shadow:0 4px 10px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;color:white;font-size:16px">▣</div>",
+          "iconAnchor": [
+            16,
+            16,
+          ],
+          "iconSize": [
+            32,
+            32,
+          ],
+        },
+      },
+    ],
+  ],
+  [
+    "marker.bindPopup",
+    [
+      "<div style="min-width:190px"><strong>Vehículo</strong><div style="font-size:12px;margin-top:5px">OTHER</div><div style="font-size:12px;margin-top:4px">LIVE</div><div style="font-size:12px;margin-top:4px">Última señal: fixed-time</div></div>",
+      {
+        "closeButton": false,
+      },
+    ],
+  ],
+  [
+    "marker.on",
+    [
+      "click",
+      "[callback]",
+    ],
+  ],
+  [
+    "layerGroup.addLayer",
+    [
+      "[marker]",
+    ],
+  ],
+  [
+    "polyline",
+    [
+      [
+        [
+          -34.6,
+          -58.4,
+        ],
+        [
+          -34.7,
+          -58.3,
+        ],
+      ],
+      {
+        "color": "#111827",
+        "lineCap": "round",
+        "lineJoin": "round",
+        "opacity": 0.42,
+        "weight": 7,
+      },
+    ],
+  ],
+  [
+    "polyline.addTo",
+    [
+      "[layerGroup]",
+    ],
+  ],
+  [
+    "polyline",
+    [
+      [
+        [
+          -34.6,
+          -58.4,
+        ],
+        [
+          -34.7,
+          -58.3,
+        ],
+      ],
+      {
+        "color": "#F97316",
+        "dashArray": "2 7",
+        "lineCap": "round",
+        "lineJoin": "round",
+        "opacity": 0.95,
+        "weight": 4,
+      },
+    ],
+  ],
+  [
+    "polyline.addTo",
+    [
+      "[layerGroup]",
+    ],
+  ],
+  [
+    "polyline.bindTooltip",
+    [
+      "Recorrido real del vehículo",
+      {
+        "sticky": true,
+      },
+    ],
+  ],
+  [
+    "polyline",
+    [
+      [
+        [
+          -34.6,
+          -58.4,
+        ],
+        [
+          -34.7,
+          -58.3,
+        ],
+      ],
+      {
+        "color": "#A56BFF",
+        "lineCap": "round",
+        "lineJoin": "round",
+        "opacity": 1,
+        "weight": 7,
+      },
+    ],
+  ],
+  [
+    "polyline.addTo",
+    [
+      "[layerGroup]",
+    ],
+  ],
+  [
+    "polyline.bindTooltip",
+    [
+      "Ruta · ACTIVE",
+      {
+        "sticky": true,
+      },
+    ],
+  ],
+  [
+    "polyline.on",
+    [
+      "click",
+      "[callback]",
+    ],
+  ],
+  [
+    "polyline",
+    [
+      [
+        [
+          -34.6,
+          -58.4,
+        ],
+        [
+          -34.7,
+          -58.3,
+        ],
+      ],
+      {
+        "color": "#07110D",
+        "opacity": 0.45,
+        "weight": 7,
+      },
+    ],
+  ],
+  [
+    "polyline.addTo",
+    [
+      "[layerGroup]",
+    ],
+  ],
+  [
+    "polyline",
+    [
+      [
+        [
+          -34.6,
+          -58.4,
+        ],
+        [
+          -34.7,
+          -58.3,
+        ],
+      ],
+      {
+        "color": "#00E887",
+        "lineCap": "round",
+        "lineJoin": "round",
+        "opacity": 0.95,
+        "weight": 4,
+      },
+    ],
+  ],
+  [
+    "polyline.addTo",
+    [
+      "[layerGroup]",
+    ],
+  ],
+  [
+    "circleMarker",
+    [
+      [
+        -34.6,
+        -58.4,
+      ],
+      {
+        "color": "#07110D",
+        "fillColor": "#6B8CFF",
+        "fillOpacity": 1,
+        "radius": 5,
+        "weight": 2,
+      },
+    ],
+  ],
+  [
+    "circleMarker.addTo",
+    [
+      "[layerGroup]",
+    ],
+  ],
+  [
+    "circleMarker.bindTooltip",
+    [
+      "Inicio",
+      {
+        "direction": "top",
+      },
+    ],
+  ],
+  [
+    "circleMarker",
+    [
+      [
+        -34.7,
+        -58.3,
+      ],
+      {
+        "color": "#07110D",
+        "fillColor": "#00E887",
+        "fillOpacity": 1,
+        "radius": 7,
+        "weight": 2,
+      },
+    ],
+  ],
+  [
+    "circleMarker.addTo",
+    [
+      "[layerGroup]",
+    ],
+  ],
+  [
+    "circleMarker.bindTooltip",
+    [
+      "Última ubicación",
+      {
+        "direction": "top",
+      },
+    ],
+  ],
+  [
+    "circleMarker",
+    [
+      [
+        -34.6,
+        -58.4,
+      ],
+      {
+        "color": "#00E887",
+        "fillColor": "#00E887",
+        "fillOpacity": 0.45,
+        "radius": 3,
+        "weight": 1,
+      },
+    ],
+  ],
+  [
+    "circleMarker.addTo",
+    [
+      "[layerGroup]",
+    ],
+  ],
+  [
+    "circleMarker",
+    [
+      [
+        -34.7,
+        -58.3,
+      ],
+      {
+        "color": "#00E887",
+        "fillColor": "#00E887",
+        "fillOpacity": 0.95,
+        "radius": 5,
+        "weight": 1,
+      },
+    ],
+  ],
+  [
+    "circleMarker.addTo",
+    [
+      "[layerGroup]",
+    ],
+  ],
+  [
+    "circle",
+    [
+      [
+        -34.6,
+        -58.4,
+      ],
+      {
+        "color": "#00E887",
+        "fillColor": "#00E887",
+        "fillOpacity": 0.15,
+        "radius": 20,
+        "weight": 1,
+      },
+    ],
+  ],
+  [
+    "circle.addTo",
+    [
+      "[layerGroup]",
+    ],
+  ],
+  [
+    "divIcon",
+    [
+      {
+        "className": "staff-marker is-selected",
+        "html": "<div class="staff-marker__dot" style="background-color: #E55353; ">UN</div>",
+        "iconAnchor": [
+          14,
+          14,
+        ],
+        "iconSize": [
+          28,
+          28,
+        ],
+      },
+    ],
+  ],
+  [
+    "marker",
+    [
+      [
+        -34.6,
+        -58.4,
+      ],
+      {
+        "icon": {
+          "className": "staff-marker is-selected",
+          "html": "<div class="staff-marker__dot" style="background-color: #E55353; ">UN</div>",
+          "iconAnchor": [
+            14,
+            14,
+          ],
+          "iconSize": [
+            28,
+            28,
+          ],
+        },
+      },
+    ],
+  ],
+  [
+    "marker.bindPopup",
+    [
+      "Staff:staff-1",
+      {
+        "className": "rounded-xl overflow-hidden shadow-xl border-0 font-sans",
+        "closeButton": false,
+        "maxWidth": 260,
+      },
+    ],
+  ],
+  [
+    "marker.on",
+    [
+      "click",
+      "[callback]",
+    ],
+  ],
+  [
+    "layerGroup.addLayer",
+    [
+      "[marker]",
+    ],
+  ],
+  [
+    "divIcon",
+    [
+      {
+        "className": "staff-marker ",
+        "html": "<div class="staff-marker__dot" style="background-color: #303538; opacity: 0.8; filter: grayscale(1);">OT</div>",
+        "iconAnchor": [
+          14,
+          14,
+        ],
+        "iconSize": [
+          28,
+          28,
+        ],
+      },
+    ],
+  ],
+  [
+    "marker",
+    [
+      [
+        -34.7,
+        -58.3,
+      ],
+      {
+        "icon": {
+          "className": "staff-marker ",
+          "html": "<div class="staff-marker__dot" style="background-color: #303538; opacity: 0.8; filter: grayscale(1);">OT</div>",
+          "iconAnchor": [
+            14,
+            14,
+          ],
+          "iconSize": [
+            28,
+            28,
+          ],
+        },
+      },
+    ],
+  ],
+  [
+    "marker.bindPopup",
+    [
+      "Staff:staff-2",
+      {
+        "className": "rounded-xl overflow-hidden shadow-xl border-0 font-sans",
+        "closeButton": false,
+        "maxWidth": 260,
+      },
+    ],
+  ],
+  [
+    "marker.on",
+    [
+      "click",
+      "[callback]",
+    ],
+  ],
+  [
+    "layerGroup.addLayer",
+    [
+      "[marker]",
+    ],
+  ],
+  [
+    "latLngBounds",
+    [
+      [
+        [
+          -34.6,
+          -58.4,
+        ],
+        [
+          -34.7,
+          -58.3,
+        ],
+      ],
+    ],
+  ],
+  [
+    "latLngBounds.extend",
+    [
+      [
+        -34.6,
+        -58.4,
+      ],
+    ],
+  ],
+  [
+    "latLngBounds.pad",
+    [
+      0.18,
+    ],
+  ],
+  [
+    "map.fitBounds",
+    [
+      "[latLngBounds]",
+      {
+        "animate": true,
+      },
+    ],
+  ],
+]
+`;
+
+exports[`operational layer compatibility > preserves Leaflet operations for hidden 1`] = `
+[
+  [
+    "map",
+    [
+      {
+        "doubleClickZoom": true,
+        "dragging": true,
+        "preferCanvas": true,
+        "scrollWheelZoom": true,
+        "touchZoom": true,
+        "zoomControl": false,
+      },
+    ],
+  ],
+  [
+    "map.setView",
+    [
+      [
+        -34.6037,
+        -58.3816,
+      ],
+      4,
+    ],
+  ],
+  [
+    "tileLayer",
+    [
+      "https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png",
+      {
+        "attribution": "&copy; OpenStreetMap contributors &copy; CARTO",
+        "maxZoom": 19,
+      },
+    ],
+  ],
+  [
+    "tileLayer.addTo",
+    [
+      "[map]",
+    ],
+  ],
+  [
+    "zoom",
+    [
+      {
+        "position": "bottomright",
+      },
+    ],
+  ],
+  [
+    "zoom.addTo",
+    [
+      "[map]",
+    ],
+  ],
+  [
+    "layerGroup",
+    [],
+  ],
+  [
+    "layerGroup.addTo",
+    [
+      "[map]",
+    ],
+  ],
+  [
+    "layerGroup",
+    [],
+  ],
+  [
+    "layerGroup.addTo",
+    [
+      "[map]",
+    ],
+  ],
+  [
+    "layerGroup",
+    [],
+  ],
+  [
+    "layerGroup.addTo",
+    [
+      "[map]",
+    ],
+  ],
+  [
+    "layerGroup",
+    [],
+  ],
+  [
+    "layerGroup.addTo",
+    [
+      "[map]",
+    ],
+  ],
+  [
+    "layerGroup",
+    [],
+  ],
+  [
+    "layerGroup.addTo",
+    [
+      "[map]",
+    ],
+  ],
+  [
+    "map.on",
+    [
+      "dragstart",
+      "[callback]",
+    ],
+  ],
+  [
+    "layerGroup.clearLayers",
+    [],
+  ],
+  [
+    "layerGroup.clearLayers",
+    [],
+  ],
+  [
+    "layerGroup.clearLayers",
+    [],
+  ],
+  [
+    "layerGroup.clearLayers",
+    [],
+  ],
+  [
+    "layerGroup.clearLayers",
+    [],
+  ],
+  [
+    "latLngBounds",
+    [
+      [
+        [
+          -34.6,
+          -58.4,
+        ],
+        [
+          -34.7,
+          -58.3,
+        ],
+      ],
+    ],
+  ],
+  [
+    "latLngBounds.pad",
+    [
+      0.18,
+    ],
+  ],
+  [
+    "map.fitBounds",
+    [
+      "[latLngBounds]",
+      {
+        "animate": true,
+      },
+    ],
+  ],
+]
+`;
+
+exports[`operational layer compatibility > preserves Leaflet operations for preview 1`] = `
+[
+  [
+    "map",
+    [
+      {
+        "doubleClickZoom": true,
+        "dragging": true,
+        "preferCanvas": true,
+        "scrollWheelZoom": true,
+        "touchZoom": true,
+        "zoomControl": false,
+      },
+    ],
+  ],
+  [
+    "map.setView",
+    [
+      [
+        -34.6037,
+        -58.3816,
+      ],
+      4,
+    ],
+  ],
+  [
+    "tileLayer",
+    [
+      "https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png",
+      {
+        "attribution": "&copy; OpenStreetMap contributors &copy; CARTO",
+        "maxZoom": 19,
+      },
+    ],
+  ],
+  [
+    "tileLayer.addTo",
+    [
+      "[map]",
+    ],
+  ],
+  [
+    "zoom",
+    [
+      {
+        "position": "bottomright",
+      },
+    ],
+  ],
+  [
+    "zoom.addTo",
+    [
+      "[map]",
+    ],
+  ],
+  [
+    "layerGroup",
+    [],
+  ],
+  [
+    "layerGroup.addTo",
+    [
+      "[map]",
+    ],
+  ],
+  [
+    "layerGroup",
+    [],
+  ],
+  [
+    "layerGroup.addTo",
+    [
+      "[map]",
+    ],
+  ],
+  [
+    "layerGroup",
+    [],
+  ],
+  [
+    "layerGroup.addTo",
+    [
+      "[map]",
+    ],
+  ],
+  [
+    "layerGroup",
+    [],
+  ],
+  [
+    "layerGroup.addTo",
+    [
+      "[map]",
+    ],
+  ],
+  [
+    "layerGroup",
+    [],
+  ],
+  [
+    "layerGroup.addTo",
+    [
+      "[map]",
+    ],
+  ],
+  [
+    "map.on",
+    [
+      "dragstart",
+      "[callback]",
+    ],
+  ],
+  [
+    "layerGroup.clearLayers",
+    [],
+  ],
+  [
+    "layerGroup.clearLayers",
+    [],
+  ],
+  [
+    "layerGroup.clearLayers",
+    [],
+  ],
+  [
+    "layerGroup.clearLayers",
+    [],
+  ],
+  [
+    "layerGroup.clearLayers",
+    [],
+  ],
+  [
+    "circle",
+    [
+      [
+        -34.6,
+        -58.4,
+      ],
+      {
+        "color": "#00E887",
+        "dashArray": "6 5",
+        "fillColor": "#00E887",
+        "fillOpacity": 0.12,
+        "radius": 80,
+        "weight": 2,
+      },
+    ],
+  ],
+  [
+    "circle.addTo",
+    [
+      "[layerGroup]",
+    ],
+  ],
+  [
+    "divIcon",
+    [
+      {
+        "className": "checkpoint-preview-icon",
+        "html": "<div style="width:18px;height:18px;border-radius:50% 50% 50% 0;background:#00E887;border:3px solid white;box-shadow:0 3px 8px rgba(0,0,0,.35);transform:rotate(-45deg)"><span style="display:block;width:5px;height:5px;border-radius:50%;background:#12302A;margin:4px auto"></span></div>",
+        "iconAnchor": [
+          9,
+          18,
+        ],
+        "iconSize": [
+          18,
+          18,
+        ],
+      },
+    ],
+  ],
+  [
+    "marker",
+    [
+      [
+        -34.6,
+        -58.4,
+      ],
+      {
+        "icon": {
+          "className": "checkpoint-preview-icon",
+          "html": "<div style="width:18px;height:18px;border-radius:50% 50% 50% 0;background:#00E887;border:3px solid white;box-shadow:0 3px 8px rgba(0,0,0,.35);transform:rotate(-45deg)"><span style="display:block;width:5px;height:5px;border-radius:50%;background:#12302A;margin:4px auto"></span></div>",
+          "iconAnchor": [
+            9,
+            18,
+          ],
+          "iconSize": [
+            18,
+            18,
+          ],
+        },
+      },
+    ],
+  ],
+  [
+    "marker.addTo",
+    [
+      "[layerGroup]",
+    ],
+  ],
+  [
+    "marker.bindTooltip",
+    [
+      "Ubicación seleccionada",
+      {
+        "direction": "top",
+        "offset": [
+          0,
+          -12,
+        ],
+      },
+    ],
+  ],
+]
+`;

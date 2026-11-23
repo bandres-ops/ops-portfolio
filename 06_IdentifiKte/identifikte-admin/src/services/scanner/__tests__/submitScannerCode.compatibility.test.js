@@ -7,6 +7,10 @@ vi.mock('../../offlineScannerStore', () => ({
   markOfflineScannerCheckedIn: mocks.mark,
   validateOfflineScan: mocks.validate,
 }));
+vi.mock('../../../utils/scanner/scannerPresentation.js', async (importOriginal) => ({
+  ...(await importOriginal()),
+  formatDateTime: (value) => 'formatted:' + value,
+}));
 const date = '2026-11-20T12:00:00.000Z';
 beforeEach(() => {
   vi.clearAllMocks();

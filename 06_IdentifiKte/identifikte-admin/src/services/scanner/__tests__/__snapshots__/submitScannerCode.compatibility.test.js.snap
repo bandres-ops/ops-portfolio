@@ -106,7 +106,7 @@ exports[`scanner request and result compatibility > matches original already_use
       "overlay",
       "warning",
       "Este código ya fue utilizado",
-      "El ingreso se registró el 20-nov, 09:00 a. m.",
+      "El ingreso se registró el formatted:2026-11-20T12:00:00.000Z",
       "Synthetic Person",
     ],
     [

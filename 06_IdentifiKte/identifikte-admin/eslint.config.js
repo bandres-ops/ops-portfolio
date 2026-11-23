@@ -1,18 +1,14 @@
-import js from '@eslint/js'
-import globals from 'globals'
-import reactHooks from 'eslint-plugin-react-hooks'
-import reactRefresh from 'eslint-plugin-react-refresh'
-import { defineConfig, globalIgnores } from 'eslint/config'
+import js from '@eslint/js';
+import globals from 'globals';
+import reactHooks from 'eslint-plugin-react-hooks';
+import reactRefresh from 'eslint-plugin-react-refresh';
+import { defineConfig, globalIgnores } from 'eslint/config';
 
 export default defineConfig([
   globalIgnores(['dist', 'staff-mobile']),
   {
     files: ['**/*.{js,jsx}'],
-    extends: [
-      js.configs.recommended,
-      reactHooks.configs.flat.recommended,
-      reactRefresh.configs.vite,
-    ],
+    extends: [js.configs.recommended, reactHooks.configs.flat.recommended, reactRefresh.configs.vite],
     languageOptions: {
       globals: globals.browser,
       parserOptions: { ecmaFeatures: { jsx: true } },
@@ -30,8 +26,22 @@ export default defineConfig([
       'no-empty': 'off',
       'preserve-caught-error': 'off',
       'react-hooks/exhaustive-deps': 'warn',
-      'react-hooks/set-state-in-effect': 'off',
+
       'react-refresh/only-export-components': 'off',
     },
   },
-])
+  {
+    files: [
+      'src/components/automations/**/*.{js,jsx}',
+      'src/hooks/automations/**/*.js',
+      'src/utils/automations/**/*.js',
+    ],
+    ignores: ['**/__tests__/**'],
+    rules: {
+      complexity: ['error', 20],
+      'max-lines': ['error', { max: 199 }],
+      'max-lines-per-function': ['error', { max: 199 }],
+      'react-hooks/exhaustive-deps': 'error',
+    },
+  },
+]);

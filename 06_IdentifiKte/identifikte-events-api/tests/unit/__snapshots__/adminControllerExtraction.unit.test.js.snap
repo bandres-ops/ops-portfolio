@@ -1,0 +1,592 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`admin controller failure compatibility > preserves auditMedicalReveal dependency failures and HTTP effects 1`] = `
+{
+  "audit": undefined,
+  "effects": [
+    [
+      "next",
+      {
+        "code": "SYNTHETIC_FAILURE",
+        "message": "Synthetic dependency failure",
+        "statusCode": undefined,
+      },
+    ],
+  ],
+  "trace": [
+    {
+      "args": [
+        "SELECT id, additional_data FROM registrations WHERE id = $1 AND event_id = $2 LIMIT 1",
+        [
+          "registration-1",
+          "event-1",
+        ],
+      ],
+      "call": "config/database.query",
+    },
+  ],
+}
+`;
+
+exports[`admin controller failure compatibility > preserves cancelRegistration dependency failures and HTTP effects 1`] = `
+{
+  "audit": undefined,
+  "effects": [
+    [
+      "reject",
+      {
+        "code": "SYNTHETIC_FAILURE",
+        "message": "Synthetic dependency failure",
+        "statusCode": undefined,
+      },
+    ],
+  ],
+  "trace": [
+    {
+      "args": [],
+      "call": "config/database.pool.connect",
+    },
+  ],
+}
+`;
+
+exports[`admin controller failure compatibility > preserves createManualRegistrationController dependency failures and HTTP effects 1`] = `
+{
+  "audit": undefined,
+  "effects": [
+    [
+      "reject",
+      {
+        "code": "SYNTHETIC_FAILURE",
+        "message": "Synthetic dependency failure",
+        "statusCode": undefined,
+      },
+    ],
+  ],
+  "trace": [
+    {
+      "args": [],
+      "call": "config/database.pool.connect",
+    },
+  ],
+}
+`;
+
+exports[`admin controller failure compatibility > preserves deleteRegistration dependency failures and HTTP effects 1`] = `
+{
+  "audit": undefined,
+  "effects": [
+    [
+      "next",
+      {
+        "code": "SYNTHETIC_FAILURE",
+        "message": "Synthetic dependency failure",
+        "statusCode": undefined,
+      },
+    ],
+  ],
+  "trace": [
+    {
+      "args": [
+        "UPDATE registrations SET deleted_at = NOW(), updated_at = NOW() WHERE id = $1 AND event_id = $2 RETURNING id",
+        [
+          "registration-1",
+          "event-1",
+        ],
+      ],
+      "call": "config/database.query",
+    },
+  ],
+}
+`;
+
+exports[`admin controller failure compatibility > preserves getAdvancedEventAnalytics dependency failures and HTTP effects 1`] = `
+{
+  "audit": undefined,
+  "effects": [
+    [
+      "next",
+      {
+        "code": "SYNTHETIC_FAILURE",
+        "message": "Synthetic dependency failure",
+        "statusCode": undefined,
+      },
+    ],
+  ],
+  "trace": [
+    {
+      "args": [
+        "event-1",
+      ],
+      "call": "services/advancedAnalyticsService.getEventAdvancedAnalytics",
+    },
+  ],
+}
+`;
+
+exports[`admin controller failure compatibility > preserves getEventAuditLogs dependency failures and HTTP effects 1`] = `
+{
+  "audit": undefined,
+  "effects": [
+    [
+      "next",
+      {
+        "code": "SYNTHETIC_FAILURE",
+        "message": "Synthetic dependency failure",
+        "statusCode": undefined,
+      },
+    ],
+  ],
+  "trace": [
+    {
+      "args": [
+        "SELECT COUNT(*) FROM audit_logs a LEFT JOIN users u ON u.id = a.user_id WHERE a.event_id = $1",
+        [
+          "event-1",
+        ],
+      ],
+      "call": "config/database.query",
+    },
+  ],
+}
+`;
+
+exports[`admin controller failure compatibility > preserves getEventCheckpoints dependency failures and HTTP effects 1`] = `
+{
+  "audit": undefined,
+  "effects": [
+    [
+      "next",
+      {
+        "code": "SYNTHETIC_FAILURE",
+        "message": "Synthetic dependency failure",
+        "statusCode": undefined,
+      },
+    ],
+  ],
+  "trace": [
+    {
+      "args": [
+        "[function]",
+        "event-1",
+      ],
+      "call": "services/eventSettingsService.getCheckpoints",
+    },
+  ],
+}
+`;
+
+exports[`admin controller failure compatibility > preserves getEventSettings dependency failures and HTTP effects 1`] = `
+{
+  "audit": undefined,
+  "effects": [
+    [
+      "next",
+      {
+        "code": "SYNTHETIC_FAILURE",
+        "message": "Synthetic dependency failure",
+        "statusCode": undefined,
+      },
+    ],
+  ],
+  "trace": [
+    {
+      "args": [
+        "[function]",
+        "event-1",
+      ],
+      "call": "services/eventSettingsService.getSettings",
+    },
+  ],
+}
+`;
+
+exports[`admin controller failure compatibility > preserves getEventStats dependency failures and HTTP effects 1`] = `
+{
+  "audit": undefined,
+  "effects": [
+    [
+      "next",
+      {
+        "code": "SYNTHETIC_FAILURE",
+        "message": "Synthetic dependency failure",
+        "statusCode": undefined,
+      },
+    ],
+  ],
+  "trace": [
+    {
+      "args": [
+        "r",
+      ],
+      "call": "services/metricsDefinitions.grossTicketValue",
+    },
+  ],
+}
+`;
+
+exports[`admin controller failure compatibility > preserves getOfflineScannerCache dependency failures and HTTP effects 1`] = `
+{
+  "audit": undefined,
+  "effects": [
+    [
+      "next",
+      {
+        "code": "SYNTHETIC_FAILURE",
+        "message": "Synthetic dependency failure",
+        "statusCode": undefined,
+      },
+    ],
+  ],
+  "trace": [
+    {
+      "args": [
+        "SELECT id, qr_code, full_name, ticket_type, checked_in, checked_in_at
+       FROM registrations
+       WHERE event_id = $1 AND payment_status = 'paid' AND qr_code IS NOT NULL
+       ORDER BY id ASC
+       LIMIT $2 OFFSET $3",
+        [
+          "event-1",
+          1001,
+          0,
+        ],
+      ],
+      "call": "config/database.pool.query",
+    },
+  ],
+}
+`;
+
+exports[`admin controller failure compatibility > preserves getRegistrationDetail dependency failures and HTTP effects 1`] = `
+{
+  "audit": undefined,
+  "effects": [
+    [
+      "next",
+      {
+        "code": "SYNTHETIC_FAILURE",
+        "message": "Synthetic dependency failure",
+        "statusCode": undefined,
+      },
+    ],
+  ],
+  "trace": [
+    {
+      "args": [
+        "SELECT r.id, r.participant_profile_id, r.additional_data, r.payment_method, r.payment_provider,
+              r.registration_source, r.provider_payment_id, r.provider_preference_id,
+              r.buyer_total
+       FROM registrations r
+       WHERE r.id = $1 AND r.event_id = $2
+       LIMIT 1",
+        [
+          "registration-1",
+          "event-1",
+        ],
+      ],
+      "call": "config/database.query",
+    },
+  ],
+}
+`;
+
+exports[`admin controller failure compatibility > preserves getRegistrationHistory dependency failures and HTTP effects 1`] = `
+{
+  "audit": undefined,
+  "effects": [
+    [
+      "next",
+      {
+        "code": "SYNTHETIC_FAILURE",
+        "message": "Synthetic dependency failure",
+        "statusCode": undefined,
+      },
+    ],
+  ],
+  "trace": [
+    {
+      "args": [
+        "SELECT id, payment_status, notes, updated_at
+       FROM registrations
+       WHERE id = $1 AND event_id = $2
+       LIMIT 1",
+        [
+          "registration-1",
+          "event-1",
+        ],
+      ],
+      "call": "config/database.query",
+    },
+  ],
+}
+`;
+
+exports[`admin controller failure compatibility > preserves getRegistrationTransfersHistory dependency failures and HTTP effects 1`] = `
+{
+  "audit": undefined,
+  "effects": [
+    [
+      "next",
+      {
+        "code": "SYNTHETIC_FAILURE",
+        "message": "Synthetic dependency failure",
+        "statusCode": undefined,
+      },
+    ],
+  ],
+  "trace": [
+    {
+      "args": [
+        "SELECT id FROM registrations_base WHERE id = $1 AND event_id = $2 LIMIT 1",
+        [
+          "registration-1",
+          "event-1",
+        ],
+      ],
+      "call": "config/database.query",
+    },
+  ],
+}
+`;
+
+exports[`admin controller failure compatibility > preserves getRegistrations dependency failures and HTTP effects 1`] = `
+{
+  "audit": undefined,
+  "effects": [
+    [
+      "next",
+      {
+        "code": "SYNTHETIC_FAILURE",
+        "message": "Synthetic dependency failure",
+        "statusCode": undefined,
+      },
+    ],
+  ],
+  "trace": [
+    {
+      "args": [
+        "event-1",
+        {
+          "search": undefined,
+          "sortColumn": "created_at",
+          "status": undefined,
+        },
+        {
+          "offset": 0,
+          "safeLimit": 50,
+        },
+      ],
+      "call": "repositories/RegistrationRepository.findRegistrationsWithFilters",
+    },
+  ],
+}
+`;
+
+exports[`admin controller failure compatibility > preserves markPaid dependency failures and HTTP effects 1`] = `
+{
+  "audit": undefined,
+  "effects": [
+    [
+      "reject",
+      {
+        "code": "SYNTHETIC_FAILURE",
+        "message": "Synthetic dependency failure",
+        "statusCode": undefined,
+      },
+    ],
+  ],
+  "trace": [
+    {
+      "args": [],
+      "call": "config/database.pool.connect",
+    },
+  ],
+}
+`;
+
+exports[`admin controller failure compatibility > preserves refundRegistration dependency failures and HTTP effects 1`] = `
+{
+  "audit": undefined,
+  "effects": [
+    [
+      "next",
+      {
+        "code": "SYNTHETIC_FAILURE",
+        "message": "Synthetic dependency failure",
+        "statusCode": undefined,
+      },
+    ],
+  ],
+  "trace": [
+    {
+      "args": [
+        {
+          "actorId": "actor-1",
+          "eventId": "event-1",
+          "reason": "Synthetic reason",
+          "registrationId": "registration-1",
+        },
+      ],
+      "call": "services/refundService.reserveRefund",
+    },
+  ],
+}
+`;
+
+exports[`admin controller failure compatibility > preserves rejectRegistration dependency failures and HTTP effects 1`] = `
+{
+  "audit": undefined,
+  "effects": [
+    [
+      "next",
+      {
+        "code": "SYNTHETIC_FAILURE",
+        "message": "Synthetic dependency failure",
+        "statusCode": undefined,
+      },
+    ],
+  ],
+  "trace": [
+    {
+      "args": [
+        "[function]",
+      ],
+      "call": "config/database.withTransaction",
+    },
+  ],
+}
+`;
+
+exports[`admin controller failure compatibility > preserves resendRegistrationQr dependency failures and HTTP effects 1`] = `
+{
+  "audit": undefined,
+  "effects": [
+    [
+      "reject",
+      {
+        "code": "SYNTHETIC_FAILURE",
+        "message": "Synthetic dependency failure",
+        "statusCode": undefined,
+      },
+    ],
+  ],
+  "trace": [
+    {
+      "args": [],
+      "call": "config/database.pool.connect",
+    },
+  ],
+}
+`;
+
+exports[`admin controller failure compatibility > preserves scanRegistration dependency failures and HTTP effects 1`] = `
+{
+  "audit": undefined,
+  "effects": [
+    [
+      "next",
+      {
+        "code": "VALIDATION_ERROR",
+        "message": "Codigo QR requerido",
+        "statusCode": 400,
+      },
+    ],
+  ],
+  "trace": [],
+}
+`;
+
+exports[`admin controller failure compatibility > preserves updateEventCheckpoints dependency failures and HTTP effects 1`] = `
+{
+  "audit": undefined,
+  "effects": [
+    [
+      "next",
+      {
+        "code": "SYNTHETIC_FAILURE",
+        "message": "Synthetic dependency failure",
+        "statusCode": undefined,
+      },
+    ],
+  ],
+  "trace": [
+    {
+      "args": [
+        "[function]",
+        "event-1",
+        undefined,
+      ],
+      "call": "services/eventSettingsService.updateCheckpoints",
+    },
+  ],
+}
+`;
+
+exports[`admin controller failure compatibility > preserves updateEventSettings dependency failures and HTTP effects 1`] = `
+{
+  "audit": undefined,
+  "effects": [
+    [
+      "next",
+      {
+        "code": "SYNTHETIC_FAILURE",
+        "message": "Synthetic dependency failure",
+        "statusCode": undefined,
+      },
+    ],
+  ],
+  "trace": [
+    {
+      "args": [
+        "[function]",
+        "event-1",
+        {},
+        {
+          "canManagePayments": true,
+        },
+      ],
+      "call": "services/eventSettingsService.updateSettings",
+    },
+  ],
+}
+`;
+
+exports[`admin controller failure compatibility > preserves updateRegistrationEmail dependency failures and HTTP effects 1`] = `
+{
+  "audit": undefined,
+  "effects": [
+    [
+      "reject",
+      {
+        "code": "SYNTHETIC_FAILURE",
+        "message": "Synthetic dependency failure",
+        "statusCode": undefined,
+      },
+    ],
+  ],
+  "trace": [
+    {
+      "args": [],
+      "call": "config/database.pool.connect",
+    },
+  ],
+}
+`;
+
+exports[`admin controller failure compatibility > preserves uploadEventLogo dependency failures and HTTP effects 1`] = `
+{
+  "audit": undefined,
+  "effects": [
+    [
+      "next",
+      {
+        "code": "BAD_REQUEST",
+        "message": "No se proporcionó ningún archivo",
+        "statusCode": 400,
+      },
+    ],
+  ],
+  "trace": [],
+}
+`;

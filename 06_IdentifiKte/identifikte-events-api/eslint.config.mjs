@@ -52,7 +52,14 @@ export default defineConfig([
     },
   },
   {
-    files: ['scripts/build.js', 'scripts/migrate.js', 'scripts/migrationCatalog.js', 'scripts/migrationState.js', 'scripts/migrationChecksum.js', 'scripts/validate-migrations.js'],
+    files: [
+      'scripts/build.js',
+      'scripts/migrate.js',
+      'scripts/migrationCatalog.js',
+      'scripts/migrationState.js',
+      'scripts/migrationChecksum.js',
+      'scripts/validate-migrations.js',
+    ],
     extends: [js.configs.recommended],
     languageOptions: {
       ecmaVersion: 'latest',
@@ -67,4 +74,50 @@ export default defineConfig([
       'preserve-caught-error': 'off',
     },
   },
+  {
+    files: [
+      'src/controllers/adminController.js',
+      'src/controllers/admin/**/*.js',
+      'src/services/admin/**/*.js',
+      'src/services/controllerSupport/admin/**/*.js',
+    ],
+    rules: {
+      complexity: ['error', 20],
+      'max-lines': ['error', { max: 199 }],
+      'max-lines-per-function': ['error', { max: 199 }],
+    },
+  },
+  { files: ['src/controllers/admin/**/*.js'], rules: { 'max-lines-per-function': ['error', { max: 99 }] } },
+  {
+    files: [
+      'src/controllers/superadminController.js',
+      'src/controllers/superadmin/**/*.js',
+      'src/services/superadmin/**/*.js',
+      'src/services/controllerSupport/superadmin/**/*.js',
+      'src/repositories/superadmin/**/*.js',
+    ],
+    rules: {
+      complexity: ['error', 20],
+      'max-lines': ['error', { max: 199 }],
+      'max-lines-per-function': ['error', { max: 199 }],
+    },
+  },
+  {
+    files: ['src/controllers/superadmin/**/*.js'],
+    rules: { 'max-lines-per-function': ['error', { max: 99 }] },
+  },
+  {
+    files: [
+      'src/controllers/authController.js',
+      'src/controllers/auth/**/*.js',
+      'src/services/auth/**/*.js',
+      'src/services/controllerSupport/auth/**/*.js',
+    ],
+    rules: {
+      complexity: ['error', 20],
+      'max-lines': ['error', { max: 199 }],
+      'max-lines-per-function': ['error', { max: 199 }],
+    },
+  },
+  { files: ['src/controllers/auth/**/*.js'], rules: { 'max-lines-per-function': ['error', { max: 99 }] } },
 ]);

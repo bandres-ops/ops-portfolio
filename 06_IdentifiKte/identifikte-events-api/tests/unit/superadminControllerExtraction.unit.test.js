@@ -31,6 +31,31 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 describe('superadmin controller failure compatibility', () => {
+  it('preserves the public facade exports', () => {
+    const { controller } = loadControllerWithFaults('superadmin');
+    expect(Object.keys(controller)).toEqual([
+      'getSuperadminAdmins',
+      'getAdminAccount',
+      'runAdminAccountAction',
+      'getAllEvents',
+      'openEventOperation',
+      'createEvent',
+      'updateEvent',
+      'deleteEvent',
+      'getStats',
+      'getAuditLogs',
+      'createAdmin',
+      'updateAdmin',
+      'toggleAdminStatus',
+      'getOrganizations',
+      'getPlatformHealth',
+      'createOrganization',
+      'updateOrganization',
+      'toggleOrganizationStatus',
+      'deleteOrganization',
+      'createOwner',
+    ]);
+  });
   it.each(names)('preserves %s dependency failures and HTTP effects', async (name) => {
     const { controller, trace } = loadControllerWithFaults('superadmin');
     const request = {
@@ -53,6 +78,7 @@ describe('superadmin controller failure compatibility', () => {
       headers: {},
       get: () => undefined,
     };
+    expect(typeof controller[name]).toBe('function');
     const effects = [];
     const response = {
       status(code) {

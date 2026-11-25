@@ -52,7 +52,14 @@ export default defineConfig([
     },
   },
   {
-    files: ['scripts/build.js', 'scripts/migrate.js', 'scripts/migrationCatalog.js', 'scripts/migrationState.js', 'scripts/migrationChecksum.js', 'scripts/validate-migrations.js'],
+    files: [
+      'scripts/build.js',
+      'scripts/migrate.js',
+      'scripts/migrationCatalog.js',
+      'scripts/migrationState.js',
+      'scripts/migrationChecksum.js',
+      'scripts/validate-migrations.js',
+    ],
     extends: [js.configs.recommended],
     languageOptions: {
       ecmaVersion: 'latest',
@@ -66,5 +73,23 @@ export default defineConfig([
       'no-useless-catch': 'off',
       'preserve-caught-error': 'off',
     },
+  },
+  {
+    files: [
+      'src/controllers/superadminController.js',
+      'src/controllers/superadmin/**/*.js',
+      'src/services/superadmin/**/*.js',
+      'src/services/controllerSupport/superadmin/**/*.js',
+      'src/repositories/superadmin/**/*.js',
+    ],
+    rules: {
+      complexity: ['error', 20],
+      'max-lines': ['error', { max: 199 }],
+      'max-lines-per-function': ['error', { max: 199 }],
+    },
+  },
+  {
+    files: ['src/controllers/superadmin/**/*.js'],
+    rules: { 'max-lines-per-function': ['error', { max: 99 }] },
   },
 ]);

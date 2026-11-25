@@ -4,8 +4,6 @@ const { loadControllerWithFaults, cleanControllerTrace } = createRequire(import.
   '../helpers/controllerCharacterization.cjs'
 );
 const names = [
-  'setRefreshCookie',
-  'clearRefreshCookie',
   'login',
   'verifyMfaLogin',
   'verifyMfaRecovery',
@@ -27,6 +25,29 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 describe('auth controller failure compatibility', () => {
+  it('preserves the public facade exports', () => {
+    const { controller } = loadControllerWithFaults('auth');
+    expect(Object.keys(controller)).toEqual([
+      'login',
+      'verifyMfaLogin',
+      'verifyMfaRecovery',
+      'refresh',
+      'logout',
+      'revokeOtherSessions',
+      'verifyEmail',
+      'resendVerification',
+      'updateProfileEmail',
+      'cancelProfileEmailChange',
+      'requestPasswordReset',
+      'confirmPasswordReset',
+      'createUser',
+      'BCRYPT_ROUNDS',
+      'hashPassword',
+      'acceptTerms',
+      'updateOnboardingState',
+      'verifyPassword',
+    ]);
+  });
   it.each(names)('preserves %s dependency failures and HTTP effects', async (name) => {
     const { controller, trace } = loadControllerWithFaults('auth');
     const request = {
@@ -49,6 +70,7 @@ describe('auth controller failure compatibility', () => {
       headers: {},
       get: () => undefined,
     };
+    expect(typeof controller[name]).toBe('function');
     const effects = [];
     const response = {
       status(code) {

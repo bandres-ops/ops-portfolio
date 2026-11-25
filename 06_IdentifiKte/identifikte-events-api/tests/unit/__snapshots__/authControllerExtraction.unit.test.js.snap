@@ -39,23 +39,6 @@ exports[`auth controller failure compatibility > preserves cancelProfileEmailCha
 }
 `;
 
-exports[`auth controller failure compatibility > preserves clearRefreshCookie dependency failures and HTTP effects 1`] = `
-{
-  "audit": undefined,
-  "effects": [
-    [
-      "reject",
-      {
-        "code": undefined,
-        "message": "controller[name] is not a function",
-        "statusCode": undefined,
-      },
-    ],
-  ],
-  "trace": [],
-}
-`;
-
 exports[`auth controller failure compatibility > preserves confirmPasswordReset dependency failures and HTTP effects 1`] = `
 {
   "audit": undefined,
@@ -246,23 +229,6 @@ exports[`auth controller failure compatibility > preserves revokeOtherSessions d
       "call": "config/database.pool.connect",
     },
   ],
-}
-`;
-
-exports[`auth controller failure compatibility > preserves setRefreshCookie dependency failures and HTTP effects 1`] = `
-{
-  "audit": undefined,
-  "effects": [
-    [
-      "reject",
-      {
-        "code": undefined,
-        "message": "controller[name] is not a function",
-        "statusCode": undefined,
-      },
-    ],
-  ],
-  "trace": [],
 }
 `;
 

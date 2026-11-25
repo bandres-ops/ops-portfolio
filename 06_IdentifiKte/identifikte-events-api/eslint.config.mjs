@@ -52,7 +52,14 @@ export default defineConfig([
     },
   },
   {
-    files: ['scripts/build.js', 'scripts/migrate.js', 'scripts/migrationCatalog.js', 'scripts/migrationState.js', 'scripts/migrationChecksum.js', 'scripts/validate-migrations.js'],
+    files: [
+      'scripts/build.js',
+      'scripts/migrate.js',
+      'scripts/migrationCatalog.js',
+      'scripts/migrationState.js',
+      'scripts/migrationChecksum.js',
+      'scripts/validate-migrations.js',
+    ],
     extends: [js.configs.recommended],
     languageOptions: {
       ecmaVersion: 'latest',
@@ -67,4 +74,18 @@ export default defineConfig([
       'preserve-caught-error': 'off',
     },
   },
+  {
+    files: [
+      'src/controllers/authController.js',
+      'src/controllers/auth/**/*.js',
+      'src/services/auth/**/*.js',
+      'src/services/controllerSupport/auth/**/*.js',
+    ],
+    rules: {
+      complexity: ['error', 20],
+      'max-lines': ['error', { max: 199 }],
+      'max-lines-per-function': ['error', { max: 199 }],
+    },
+  },
+  { files: ['src/controllers/auth/**/*.js'], rules: { 'max-lines-per-function': ['error', { max: 99 }] } },
 ]);

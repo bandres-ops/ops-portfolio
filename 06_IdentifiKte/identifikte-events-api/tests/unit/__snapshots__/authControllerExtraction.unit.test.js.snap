@@ -1,0 +1,377 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`auth controller failure compatibility > preserves acceptTerms dependency failures and HTTP effects 1`] = `
+{
+  "audit": undefined,
+  "effects": [
+    [
+      "next",
+      {
+        "code": undefined,
+        "message": "Versiones requeridas",
+        "statusCode": 400,
+      },
+    ],
+  ],
+  "trace": [],
+}
+`;
+
+exports[`auth controller failure compatibility > preserves cancelProfileEmailChange dependency failures and HTTP effects 1`] = `
+{
+  "audit": undefined,
+  "effects": [
+    [
+      "next",
+      {
+        "code": "SYNTHETIC_FAILURE",
+        "message": "Synthetic dependency failure",
+        "statusCode": undefined,
+      },
+    ],
+  ],
+  "trace": [
+    {
+      "args": [],
+      "call": "config/database.pool.connect",
+    },
+  ],
+}
+`;
+
+exports[`auth controller failure compatibility > preserves clearRefreshCookie dependency failures and HTTP effects 1`] = `
+{
+  "audit": undefined,
+  "effects": [
+    [
+      "reject",
+      {
+        "code": undefined,
+        "message": "controller[name] is not a function",
+        "statusCode": undefined,
+      },
+    ],
+  ],
+  "trace": [],
+}
+`;
+
+exports[`auth controller failure compatibility > preserves confirmPasswordReset dependency failures and HTTP effects 1`] = `
+{
+  "audit": undefined,
+  "effects": [
+    [
+      "next",
+      {
+        "code": "SYNTHETIC_FAILURE",
+        "message": "Synthetic dependency failure",
+        "statusCode": undefined,
+      },
+    ],
+  ],
+  "trace": [
+    {
+      "args": [
+        {
+          "actor": {
+            "type": "system_auth",
+          },
+          "reason": "password-change-transaction",
+        },
+        "[function]",
+      ],
+      "call": "middleware/tenantContext.runWithGlobalContext",
+    },
+  ],
+}
+`;
+
+exports[`auth controller failure compatibility > preserves login dependency failures and HTTP effects 1`] = `
+{
+  "audit": undefined,
+  "effects": [
+    [
+      "reject",
+      {
+        "code": "SYNTHETIC_FAILURE",
+        "message": "Synthetic dependency failure",
+        "statusCode": undefined,
+      },
+    ],
+  ],
+  "trace": [
+    {
+      "args": [
+        {
+          "actor": {
+            "type": "system_auth",
+          },
+          "reason": "password-login-lookup",
+        },
+        "[function]",
+      ],
+      "call": "middleware/tenantContext.runWithGlobalContext",
+    },
+  ],
+}
+`;
+
+exports[`auth controller failure compatibility > preserves logout dependency failures and HTTP effects 1`] = `
+{
+  "audit": undefined,
+  "effects": [
+    [
+      "clearCookie",
+      "identifikte_refresh_token",
+      "[function]",
+    ],
+    [
+      "json",
+      {
+        "message": "Sesion cerrada",
+        "success": true,
+      },
+    ],
+  ],
+  "trace": [],
+}
+`;
+
+exports[`auth controller failure compatibility > preserves refresh dependency failures and HTTP effects 1`] = `
+{
+  "audit": undefined,
+  "effects": [
+    [
+      "reject",
+      {
+        "code": "SYNTHETIC_FAILURE",
+        "message": "Synthetic dependency failure",
+        "statusCode": undefined,
+      },
+    ],
+  ],
+  "trace": [
+    {
+      "args": [
+        {
+          "actor": {
+            "type": "system_auth",
+          },
+          "reason": "refresh-session-lookup",
+        },
+        "[function]",
+      ],
+      "call": "middleware/tenantContext.runWithGlobalContext",
+    },
+  ],
+}
+`;
+
+exports[`auth controller failure compatibility > preserves requestPasswordReset dependency failures and HTTP effects 1`] = `
+{
+  "audit": undefined,
+  "effects": [
+    [
+      "next",
+      {
+        "code": "SYNTHETIC_FAILURE",
+        "message": "Synthetic dependency failure",
+        "statusCode": undefined,
+      },
+    ],
+  ],
+  "trace": [
+    {
+      "args": [
+        {
+          "actor": {
+            "type": "system_auth",
+          },
+          "reason": "password-reset-transaction",
+        },
+        "[function]",
+      ],
+      "call": "middleware/tenantContext.runWithGlobalContext",
+    },
+  ],
+}
+`;
+
+exports[`auth controller failure compatibility > preserves resendVerification dependency failures and HTTP effects 1`] = `
+{
+  "audit": undefined,
+  "effects": [
+    [
+      "next",
+      {
+        "code": "SYNTHETIC_FAILURE",
+        "message": "Synthetic dependency failure",
+        "statusCode": undefined,
+      },
+    ],
+  ],
+  "trace": [
+    {
+      "args": [
+        {
+          "actor": {
+            "type": "system_auth",
+          },
+          "reason": "resend-email-verification",
+        },
+        "[function]",
+      ],
+      "call": "config/database.withGlobalTransaction",
+    },
+  ],
+}
+`;
+
+exports[`auth controller failure compatibility > preserves revokeOtherSessions dependency failures and HTTP effects 1`] = `
+{
+  "audit": undefined,
+  "effects": [
+    [
+      "next",
+      {
+        "code": "SYNTHETIC_FAILURE",
+        "message": "Synthetic dependency failure",
+        "statusCode": undefined,
+      },
+    ],
+  ],
+  "trace": [
+    {
+      "args": [],
+      "call": "config/database.pool.connect",
+    },
+  ],
+}
+`;
+
+exports[`auth controller failure compatibility > preserves setRefreshCookie dependency failures and HTTP effects 1`] = `
+{
+  "audit": undefined,
+  "effects": [
+    [
+      "reject",
+      {
+        "code": undefined,
+        "message": "controller[name] is not a function",
+        "statusCode": undefined,
+      },
+    ],
+  ],
+  "trace": [],
+}
+`;
+
+exports[`auth controller failure compatibility > preserves updateOnboardingState dependency failures and HTTP effects 1`] = `
+{
+  "audit": undefined,
+  "effects": [
+    [
+      "next",
+      {
+        "code": "SYNTHETIC_FAILURE",
+        "message": "Synthetic dependency failure",
+        "statusCode": undefined,
+      },
+    ],
+  ],
+  "trace": [
+    {
+      "args": [
+        "SELECT onboarding_started_at, onboarding_completed_at, onboarding_current_step,
+              onboarding_completed_steps, onboarding_dismissed, onboarding_dont_show_again,
+              onboarding_last_seen_version
+       FROM users WHERE id = $1",
+        [
+          "actor-1",
+        ],
+      ],
+      "call": "config/database.query",
+    },
+  ],
+}
+`;
+
+exports[`auth controller failure compatibility > preserves updateProfileEmail dependency failures and HTTP effects 1`] = `
+{
+  "audit": undefined,
+  "effects": [
+    [
+      "next",
+      {
+        "code": "SYNTHETIC_FAILURE",
+        "message": "Synthetic dependency failure",
+        "statusCode": undefined,
+      },
+    ],
+  ],
+  "trace": [
+    {
+      "args": [],
+      "call": "config/database.pool.connect",
+    },
+  ],
+}
+`;
+
+exports[`auth controller failure compatibility > preserves verifyEmail dependency failures and HTTP effects 1`] = `
+{
+  "audit": undefined,
+  "effects": [
+    [
+      "next",
+      {
+        "code": "SYNTHETIC_FAILURE",
+        "message": "Synthetic dependency failure",
+        "statusCode": undefined,
+      },
+    ],
+  ],
+  "trace": [
+    {
+      "args": [
+        "sha256",
+      ],
+      "call": "crypto.createHash",
+    },
+  ],
+}
+`;
+
+exports[`auth controller failure compatibility > preserves verifyMfaLogin dependency failures and HTTP effects 1`] = `
+{
+  "audit": undefined,
+  "effects": [
+    [
+      "next",
+      {
+        "code": "MISSING_FIELDS",
+        "message": "Faltan parámetros requeridos",
+        "statusCode": 400,
+      },
+    ],
+  ],
+  "trace": [],
+}
+`;
+
+exports[`auth controller failure compatibility > preserves verifyMfaRecovery dependency failures and HTTP effects 1`] = `
+{
+  "audit": undefined,
+  "effects": [
+    [
+      "next",
+      {
+        "code": "MISSING_FIELDS",
+        "message": "Faltan parámetros requeridos",
+        "statusCode": 400,
+      },
+    ],
+  ],
+  "trace": [],
+}
+`;

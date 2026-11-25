@@ -34,6 +34,36 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 describe('admin controller failure compatibility', () => {
+  it('preserves the public facade exports', () => {
+    const { controller } = loadControllerWithFaults('admin');
+    expect(Object.keys(controller)).toEqual([
+      'createManualRegistrationController',
+      'rejectRegistration',
+      'updateRegistrationEmail',
+      'getRegistrations',
+      'getRegistrationDetail',
+      'markPaid',
+      'resendRegistrationQr',
+      'scanRegistration',
+      'getOfflineScannerCache',
+      'cancelRegistration',
+      'refundRegistration',
+      'deleteRegistration',
+      'getEventStats',
+      'getAdvancedEventAnalytics',
+      'getEventCheckpoints',
+      'updateEventCheckpoints',
+      'getEventSettings',
+      'updateEventSettings',
+      'uploadEventLogo',
+      'auditMedicalReveal',
+      'getEventAuditLogs',
+      'getRegistrationHistory',
+      'getRegistrationTransfersHistory',
+      'REGISTRATION_HISTORY_ACTION_LABELS',
+      'toRegistrationHistoryEvent',
+    ]);
+  });
   it.each(names)('preserves %s dependency failures and HTTP effects', async (name) => {
     const { controller, trace } = loadControllerWithFaults('admin');
     const request = {
@@ -56,6 +86,7 @@ describe('admin controller failure compatibility', () => {
       headers: {},
       get: () => undefined,
     };
+    expect(typeof controller[name]).toBe('function');
     const effects = [];
     const response = {
       status(code) {

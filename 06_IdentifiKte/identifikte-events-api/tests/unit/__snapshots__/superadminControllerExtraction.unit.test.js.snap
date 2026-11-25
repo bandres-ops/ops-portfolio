@@ -1,0 +1,527 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`superadmin controller failure compatibility > preserves createAdmin dependency failures and HTTP effects 1`] = `
+{
+  "audit": undefined,
+  "effects": [
+    [
+      "next",
+      {
+        "code": "SYNTHETIC_FAILURE",
+        "message": "Synthetic dependency failure",
+        "statusCode": undefined,
+      },
+    ],
+  ],
+  "trace": [
+    {
+      "args": [
+        32,
+      ],
+      "call": "crypto.randomBytes",
+    },
+  ],
+}
+`;
+
+exports[`superadmin controller failure compatibility > preserves createEvent dependency failures and HTTP effects 1`] = `
+{
+  "audit": undefined,
+  "effects": [
+    [
+      "next",
+      {
+        "code": "SYNTHETIC_FAILURE",
+        "message": "Synthetic dependency failure",
+        "statusCode": undefined,
+      },
+    ],
+  ],
+  "trace": [
+    {
+      "args": [
+        {},
+      ],
+      "call": "services/eventSettingsService.sanitizeIntegrationSettings",
+    },
+  ],
+}
+`;
+
+exports[`superadmin controller failure compatibility > preserves createOrganization dependency failures and HTTP effects 1`] = `
+{
+  "audit": undefined,
+  "effects": [
+    [
+      "next",
+      {
+        "code": undefined,
+        "message": "Cannot read properties of undefined (reading 'toLowerCase')",
+        "statusCode": undefined,
+      },
+    ],
+  ],
+  "trace": [],
+}
+`;
+
+exports[`superadmin controller failure compatibility > preserves createOwner dependency failures and HTTP effects 1`] = `
+{
+  "audit": undefined,
+  "effects": [
+    [
+      "next",
+      {
+        "code": "SYNTHETIC_FAILURE",
+        "message": "Synthetic dependency failure",
+        "statusCode": undefined,
+      },
+    ],
+  ],
+  "trace": [
+    {
+      "args": [
+        32,
+      ],
+      "call": "crypto.randomBytes",
+    },
+  ],
+}
+`;
+
+exports[`superadmin controller failure compatibility > preserves deleteEvent dependency failures and HTTP effects 1`] = `
+{
+  "audit": undefined,
+  "effects": [
+    [
+      "next",
+      {
+        "code": "SYNTHETIC_FAILURE",
+        "message": "Synthetic dependency failure",
+        "statusCode": undefined,
+      },
+    ],
+  ],
+  "trace": [
+    {
+      "args": [
+        "UPDATE events SET status = 'archived', deleted_at = NOW(), updated_at = NOW() WHERE id = $1 RETURNING organization_id",
+        [
+          "event-1",
+        ],
+      ],
+      "call": "config/database.query",
+    },
+  ],
+}
+`;
+
+exports[`superadmin controller failure compatibility > preserves deleteOrganization dependency failures and HTTP effects 1`] = `
+{
+  "audit": undefined,
+  "effects": [
+    [
+      "next",
+      {
+        "code": "SYNTHETIC_FAILURE",
+        "message": "Synthetic dependency failure",
+        "statusCode": undefined,
+      },
+    ],
+  ],
+  "trace": [
+    {
+      "args": [
+        "UPDATE organizations SET deleted_at = NOW(), status = $1, updated_at = NOW() WHERE id = $2 AND deleted_at IS NULL RETURNING *",
+        [
+          "deleted",
+          "user-1",
+        ],
+      ],
+      "call": "config/database.query",
+    },
+  ],
+}
+`;
+
+exports[`superadmin controller failure compatibility > preserves getAdminAccount dependency failures and HTTP effects 1`] = `
+{
+  "audit": undefined,
+  "effects": [
+    [
+      "next",
+      {
+        "code": "SYNTHETIC_FAILURE",
+        "message": "Synthetic dependency failure",
+        "statusCode": undefined,
+      },
+    ],
+  ],
+  "trace": [
+    {
+      "args": [
+        "SELECT u.id, u.full_name, u.email, u.role, u.status, u.mfa_enabled,
+              u.email_verified_at, u.last_login, u.created_at,
+              o.id AS organization_id, o.name AS organization_name, p.name AS plan_name
+       FROM users u
+       LEFT JOIN organizations o ON o.id = u.organization_id
+       LEFT JOIN plans p ON p.id = o.active_plan_id
+       WHERE u.id = $1 AND u.role IN ('admin', 'owner')",
+        [
+          "user-1",
+        ],
+      ],
+      "call": "config/database.query",
+    },
+  ],
+}
+`;
+
+exports[`superadmin controller failure compatibility > preserves getAllEvents dependency failures and HTTP effects 1`] = `
+{
+  "audit": undefined,
+  "effects": [
+    [
+      "next",
+      {
+        "code": "SYNTHETIC_FAILURE",
+        "message": "Synthetic dependency failure",
+        "statusCode": undefined,
+      },
+    ],
+  ],
+  "trace": [
+    {
+      "args": [
+        "SELECT COUNT(DISTINCT e.id)
+       FROM events e
+       JOIN users u ON e.admin_id = u.id
+       LEFT JOIN organizations o ON e.organization_id = o.id
+       WHERE e.deleted_at IS NULL",
+        [],
+      ],
+      "call": "config/database.query",
+    },
+  ],
+}
+`;
+
+exports[`superadmin controller failure compatibility > preserves getAuditLogs dependency failures and HTTP effects 1`] = `
+{
+  "audit": undefined,
+  "effects": [
+    [
+      "next",
+      {
+        "code": "SYNTHETIC_FAILURE",
+        "message": "Synthetic dependency failure",
+        "statusCode": undefined,
+      },
+    ],
+  ],
+  "trace": [
+    {
+      "args": [
+        "SELECT COUNT(*)
+       FROM audit_logs a
+       LEFT JOIN users u ON u.id = a.user_id
+       LEFT JOIN organizations o ON o.id = a.organization_id
+       WHERE a.role IS DISTINCT FROM 'staff'",
+        [],
+      ],
+      "call": "config/database.query",
+    },
+  ],
+}
+`;
+
+exports[`superadmin controller failure compatibility > preserves getOrganizations dependency failures and HTTP effects 1`] = `
+{
+  "audit": undefined,
+  "effects": [
+    [
+      "next",
+      {
+        "code": "SYNTHETIC_FAILURE",
+        "message": "Synthetic dependency failure",
+        "statusCode": undefined,
+      },
+    ],
+  ],
+  "trace": [
+    {
+      "args": [
+        "SELECT COUNT(*) FROM organizations o WHERE o.deleted_at IS NULL AND o.name != 'Default Organization'",
+        [],
+      ],
+      "call": "config/database.query",
+    },
+  ],
+}
+`;
+
+exports[`superadmin controller failure compatibility > preserves getPlatformHealth dependency failures and HTTP effects 1`] = `
+{
+  "audit": undefined,
+  "effects": [
+    [
+      "next",
+      {
+        "code": "SYNTHETIC_FAILURE",
+        "message": "Synthetic dependency failure",
+        "statusCode": undefined,
+      },
+    ],
+  ],
+  "trace": [
+    {
+      "args": [
+        "SELECT 1",
+      ],
+      "call": "config/database.query",
+    },
+  ],
+}
+`;
+
+exports[`superadmin controller failure compatibility > preserves getStats dependency failures and HTTP effects 1`] = `
+{
+  "audit": undefined,
+  "effects": [
+    [
+      "next",
+      {
+        "code": "SYNTHETIC_FAILURE",
+        "message": "Synthetic dependency failure",
+        "statusCode": undefined,
+      },
+    ],
+  ],
+  "trace": [
+    {
+      "args": [
+        "r",
+      ],
+      "call": "services/metricsDefinitions.grossTicketValue",
+    },
+  ],
+}
+`;
+
+exports[`superadmin controller failure compatibility > preserves getSuperadminAdmins dependency failures and HTTP effects 1`] = `
+{
+  "audit": undefined,
+  "effects": [
+    [
+      "next",
+      {
+        "code": "SYNTHETIC_FAILURE",
+        "message": "Synthetic dependency failure",
+        "statusCode": undefined,
+      },
+    ],
+  ],
+  "trace": [
+    {
+      "args": [
+        "SELECT COUNT(*)
+       FROM users u
+       LEFT JOIN organizations o ON o.id = u.organization_id
+       WHERE u.role IN ('admin', 'owner')",
+        [],
+      ],
+      "call": "config/database.query",
+    },
+  ],
+}
+`;
+
+exports[`superadmin controller failure compatibility > preserves openEventOperation dependency failures and HTTP effects 1`] = `
+{
+  "audit": undefined,
+  "effects": [
+    [
+      "next",
+      {
+        "code": "SYNTHETIC_FAILURE",
+        "message": "Synthetic dependency failure",
+        "statusCode": undefined,
+      },
+    ],
+  ],
+  "trace": [
+    {
+      "args": [
+        "SELECT e.id, e.name, e.organization_id, o.name AS organization_name
+       FROM events e
+       LEFT JOIN organizations o ON o.id = e.organization_id
+       WHERE e.id = $1 AND e.deleted_at IS NULL
+       LIMIT 1",
+        [
+          "event-1",
+        ],
+      ],
+      "call": "config/database.query",
+    },
+  ],
+}
+`;
+
+exports[`superadmin controller failure compatibility > preserves runAdminAccountAction dependency failures and HTTP effects 1`] = `
+{
+  "audit": undefined,
+  "effects": [
+    [
+      "next",
+      {
+        "code": "SYNTHETIC_FAILURE",
+        "message": "Synthetic dependency failure",
+        "statusCode": undefined,
+      },
+    ],
+  ],
+  "trace": [
+    {
+      "args": [
+        "[function]",
+      ],
+      "call": "config/database.withTransaction",
+    },
+  ],
+}
+`;
+
+exports[`superadmin controller failure compatibility > preserves toggleAdminStatus dependency failures and HTTP effects 1`] = `
+{
+  "audit": undefined,
+  "effects": [
+    [
+      "next",
+      {
+        "code": "SYNTHETIC_FAILURE",
+        "message": "Synthetic dependency failure",
+        "statusCode": undefined,
+      },
+    ],
+  ],
+  "trace": [
+    {
+      "args": [
+        "SELECT id, status, organization_id FROM users WHERE id = $1 AND role IN ('admin', 'owner')",
+        [
+          "user-1",
+        ],
+      ],
+      "call": "config/database.query",
+    },
+  ],
+}
+`;
+
+exports[`superadmin controller failure compatibility > preserves toggleOrganizationStatus dependency failures and HTTP effects 1`] = `
+{
+  "audit": undefined,
+  "effects": [
+    [
+      "next",
+      {
+        "code": "SYNTHETIC_FAILURE",
+        "message": "Synthetic dependency failure",
+        "statusCode": undefined,
+      },
+    ],
+  ],
+  "trace": [
+    {
+      "args": [
+        "SELECT * FROM organizations WHERE id = $1 AND deleted_at IS NULL",
+        [
+          "user-1",
+        ],
+      ],
+      "call": "config/database.query",
+    },
+  ],
+}
+`;
+
+exports[`superadmin controller failure compatibility > preserves updateAdmin dependency failures and HTTP effects 1`] = `
+{
+  "audit": undefined,
+  "effects": [
+    [
+      "next",
+      {
+        "code": "SYNTHETIC_FAILURE",
+        "message": "Synthetic dependency failure",
+        "statusCode": undefined,
+      },
+    ],
+  ],
+  "trace": [
+    {
+      "args": [
+        "SELECT id, email, organization_id FROM users WHERE id = $1 AND role IN ('admin', 'owner')",
+        [
+          "user-1",
+        ],
+      ],
+      "call": "config/database.query",
+    },
+  ],
+}
+`;
+
+exports[`superadmin controller failure compatibility > preserves updateEvent dependency failures and HTTP effects 1`] = `
+{
+  "audit": undefined,
+  "effects": [
+    [
+      "next",
+      {
+        "code": "SYNTHETIC_FAILURE",
+        "message": "Synthetic dependency failure",
+        "statusCode": undefined,
+      },
+    ],
+  ],
+  "trace": [
+    {
+      "args": [
+        "SELECT * FROM events WHERE id = $1",
+        [
+          "event-1",
+        ],
+      ],
+      "call": "config/database.query",
+    },
+  ],
+}
+`;
+
+exports[`superadmin controller failure compatibility > preserves updateOrganization dependency failures and HTTP effects 1`] = `
+{
+  "audit": undefined,
+  "effects": [
+    [
+      "next",
+      {
+        "code": "SYNTHETIC_FAILURE",
+        "message": "Synthetic dependency failure",
+        "statusCode": undefined,
+      },
+    ],
+  ],
+  "trace": [
+    {
+      "args": [
+        "SELECT * FROM organizations WHERE id = $1 AND deleted_at IS NULL",
+        [
+          "user-1",
+        ],
+      ],
+      "call": "config/database.query",
+    },
+  ],
+}
+`;

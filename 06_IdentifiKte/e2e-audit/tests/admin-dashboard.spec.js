@@ -1,49 +1,41 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect, request } = require('@playwright/test');
+const { bootstrap, cleanup } = require('../support/e2eData');
+const { acceptTestTerms } = require('../support/uiFlows');
 
-test.describe('Dashboard Admin y Botones', () => {
-  
-  test.beforeEach(async ({ page }) => {
-    // Login
-    await page.goto('/login');
-    await page.fill('#email', 'guzman.brian@proton.me');
-    await page.fill('#password', 'Arepill0#');
-    await page.click('button[type="submit"]');
-    await page.waitForURL('/dashboard');
+let fixture;
+let api;
+test.describe('Dashboard del organizador con datos desechables', () => {
+  test.beforeAll(async () => {
+    fixture = await bootstrap();
+    api = await request.newContext({ baseURL: fixture.apiBaseURL, extraHTTPHeaders: { Origin: fixture.adminBaseURL } });
   });
+  test.afterAll(async () => { await api?.dispose(); await cleanup(fixture); });
 
-  test('Crear un nuevo evento y recorrer su dashboard', async ({ page }) => {
-    // Click on "Nuevo evento"
-    await page.click('#btn-create-event');
-
-    // Fill form (Assuming it opens a modal)
-    await expect(page.locator('h2:has-text("Crear Evento")')).toBeVisible();
-    await page.fill('input[id="event-name"]', 'Evento E2E Playwright');
-    await page.fill('input[id="event-start"]', '2026-10-10T10:00');
-    await page.fill('input[id="event-end"]', '2026-10-11T10:00');
-    await page.fill('input[id="event-location"]', 'Obelisco');
-    await page.fill('input[id="event-capacity"]', '100');
-    await page.fill('input[id="event-price"]', '2000');
-    
-    // Select admin
-    await page.fill('input[id="admin-search"]', 'auditadmin');
-    await page.click('.admin-option:has-text("auditadmin")');
-
-    // Save
-    await page.click('button[type="submit"]');
-
-    // Wait for the modal to close and the new event to appear
-    await expect(page.locator('h2:has-text("Crear Evento")')).toBeHidden();
-    
-    // Find the new event in the list
-    const newEventCard = page.locator('.event-card', { hasText: 'Evento E2E Playwright' }).first();
-    await expect(newEventCard).toBeVisible();
-
-    // Go to dashboard
-    await newEventCard.locator('.event-manage-btn').first().click();
-    await expect(page).toHaveURL(/\/events\/[^\/]+\/dashboard/);
-
-    // Test buttons in dashboard
-    await expect(page.locator('#btn-export-registrations-csv')).toBeVisible();
-    await page.click('#filter-paid');
+  test('crea un evento y muestra su operación y exportación', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const login = await api.post('/api/auth/login', { data: { email: fixture.admin.email, password: fixture.password } });
+    expect(login.ok()).toBeTruthy();
+    const token = (await login.json()).data.accessToken;
+    const created = await api.post('/api/superadmin/events', {
+      headers: { Authorization: `Bearer ${token}` },
+      data: {
+        name: fixture.eventName, description: 'Evento sintético de regresión',
+        dates: { startDate: new Date(Date.now() + 86400000).toISOString(), endDate: new Date(Date.now() + 172800000).toISOString() },
+        location: { city: 'Buenos Aires' }, settings: { capacity: 50, price: 0 },
+        status: 'draft', registration_mode: 'custom',
+      },
+    });
+    expect(created.status()).toBe(201);
+    const event = (await created.json()).data.event;
+    await page.goto('/login');
+    await page.getByLabel('Correo electrónico').fill(fixture.admin.email);
+    await page.getByLabel('Contraseña', { exact: true }).fill(fixture.password);
+    await page.getByRole('button', { name: /iniciar sesión/i }).click();
+    await expect(page).toHaveURL(/\/dashboard$/);
+    await acceptTestTerms(page);
+    await expect(page.getByRole('table').getByText(fixture.eventName, { exact: true })).toBeVisible();
+    await page.goto(`/event/${event.id}`);
+    await expect(page.getByRole('heading', { name: 'Inscripciones', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Exportar participantes', exact: true })).toBeVisible();
   });
 });

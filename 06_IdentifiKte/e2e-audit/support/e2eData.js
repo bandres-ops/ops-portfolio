@@ -129,9 +129,16 @@ const addStaffToEvent = async ({ eventId, userId, organizationId }) => {
 
 const cleanup = async (fixture) => {
   if (!fixture) return;
+  configureTestEnvironment();
   await resetDatabase();
+  // resetDatabase preserves organizations; remove only this local fixture's
+  // organizations so their fake Mercado Pago seller cannot shadow the next suite.
+  await db.query('DELETE FROM organizations WHERE id = ANY($1::uuid[])', [
+    [fixture.organizationA, fixture.organizationB, fixture.organizationStandard],
+  ]);
   await db.pool.end();
 };
 
 module.exports = { bootstrap, addStaffToEvent, cleanup };
+
 

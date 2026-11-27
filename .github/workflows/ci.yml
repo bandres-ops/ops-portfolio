@@ -124,6 +124,74 @@ jobs:
           tests/integration/publicEventPages.integration.test.js
           tests/integration/tenant-isolation.test.js
 
+  payments-enabled-integration:
+    name: Complete API integration with synthetic payment provider
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: testuser
+          POSTGRES_PASSWORD: testpassword
+          POSTGRES_DB: identifikte_ephemeral_ci_payments_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U testuser -d identifikte_ephemeral_ci_payments_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    defaults:
+      run:
+        working-directory: 06_IdentifiKte/identifikte-events-api
+    env:
+      NODE_ENV: test
+      PAYMENTS_ENABLED: 'true'
+      PORT: 3001
+      DATABASE_URL: postgresql://testuser:testpassword@127.0.0.1:5432/identifikte_ephemeral_ci_payments_test
+      TEST_DATABASE_URL: postgresql://testuser:testpassword@127.0.0.1:5432/identifikte_ephemeral_ci_payments_test
+      MFA_ENCRYPTION_KEY: integration-ci-mfa-encryption-key-32-bytes-only
+      USE_REDIS: 'false'
+      REDIS_URL: ''
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: 06_IdentifiKte/identifikte-events-api/package-lock.json
+      - run: npm ci
+      # Disabled payments and restricted-role RLS run in critical-e2e above.
+      # The historical QR suite requires its original pre-migration fixture;
+      # it remains a separate release gate, never a fabricated CI replacement.
+      - run: >-
+          npx vitest run tests/integration --no-file-parallelism --maxWorkers=1
+          --exclude tests/integration/paymentsDisabled.integration.test.js
+          --exclude tests/integration/tenant-isolation.test.js
+          --exclude tests/integration/historicalQrMigration.integration.test.js
+
+  expo-validation:
+    name: Expo dependency and bundle regression checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: 06_IdentifiKte/identifikte-attendee
+    env:
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: 06_IdentifiKte/identifikte-attendee/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run check:dependencies
+      - run: npm run export:validate
+
   critical-browser-e2e:
     name: Critical browser journey
     runs-on: ubuntu-latest
@@ -181,9 +249,9 @@ jobs:
       - name: Install Chromium and system dependencies
         working-directory: 06_IdentifiKte/e2e-audit
         run: npm run test:install
-      - name: Run the critical browser journey
+      - name: Run critical journey, authentication and organizer dashboard
         working-directory: 06_IdentifiKte/e2e-audit
-        run: npm run test:critical
+        run: npm test
       - name: Upload browser diagnostics on failure
         if: failure()
         uses: actions/upload-artifact@v4
@@ -270,3 +338,4 @@ jobs:
             echo 'Workflow bypass pattern detected.'
             exit 1
           fi
+

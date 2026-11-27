@@ -120,4 +120,41 @@ export default defineConfig([
     },
   },
   { files: ['src/controllers/auth/**/*.js'], rules: { 'max-lines-per-function': ['error', { max: 99 }] } },
+  {
+    files: ['src/services/checkout/**/*.js', 'src/services/payments/**/*.js', 'src/repositories/paymentWebhookRepository.js', 'src/controllers/mercadoPagoController.js'],
+    rules: {
+      complexity: ['error', 20],
+      'max-lines': ['error', { max: 199 }],
+      'max-lines-per-function': ['error', { max: 199 }],
+    },
+  },
+  {
+    files: ['src/controllers/mercadoPagoController.js'],
+    rules: { 'max-lines-per-function': ['error', { max: 99 }] },
+  },
+  {
+    files: ['tests/helpers/mercadoPagoHarness.cjs', 'tests/helpers/payment*.cjs'],
+    extends: [js.configs.recommended],
+    languageOptions: { sourceType: 'commonjs', globals: globals.node },
+    rules: { complexity: ['error', 20], 'max-lines': ['error', { max: 199 }], 'max-lines-per-function': ['error', { max: 199 }] },
+  },
+  {
+    files: [
+      'src/services/finance/**/*.js',
+      'src/services/FinanceExportService.js',
+      'src/repositories/PlatformFinanceRepository.js',
+      'src/repositories/finance/**/*.js',
+      'src/controllers/financeController.js',
+      'src/workers/financeWorker.js',
+    ],
+    rules: {
+      complexity: ['error', 20],
+      'max-lines': ['error', { max: 199 }],
+      'max-lines-per-function': ['error', { max: 149 }],
+    },
+  },
+  {
+    files: ['src/controllers/financeController.js'],
+    rules: { 'max-lines-per-function': ['error', { max: 99 }] },
+  },
 ]);

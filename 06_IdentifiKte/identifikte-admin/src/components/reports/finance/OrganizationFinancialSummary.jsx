@@ -34,7 +34,7 @@ export default function OrganizationFinancialSummary({
   return (
     <div className="space-y-5">
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Indicadores principales">
-        {metrics.map(({ label, value, icon: Icon }) => (
+        {metrics.map(({ label, value, detail, icon: Icon }) => (
           <div
             key={label}
             className="flex min-h-28 items-center gap-4 rounded-xl border border-border bg-surface px-5 py-4"
@@ -45,6 +45,7 @@ export default function OrganizationFinancialSummary({
             <div className="min-w-0">
               <p className="text-sm text-text-secondary">{label}</p>
               <p className="mt-1 text-3xl font-bold tracking-[-0.035em] text-text-primary">{value}</p>
+              {detail && <p className="mt-2 text-xs text-text-secondary">{detail}</p>}
             </div>
           </div>
         ))}

@@ -4,7 +4,7 @@ const { moneyFormat } = require('./exportFormatting');
 const { formatCurrencyForLabel } = require('./exportFormatting');
 const { REPORT_COLORS } = require('./exportFormatting');
 const { addBorder } = require('./exportFormatting');
-const { toNumber } = require('./exportFormatting');
+const displayAmount = (value, currency) => value == null ? '—' : formatCurrencyForLabel(value, currency);
 const renderOrganizationFinancialMetrics = ({ report, feePercent, currency, sheet }) => {
   const summary = report.summary || {};
   const {
@@ -17,6 +17,7 @@ const renderOrganizationFinancialMetrics = ({ report, feePercent, currency, shee
     deductionBuckets,
     netBuckets,
   } = getOrganizationFeeBreakdown(summary, feePercent);
+  const feeLabel = effectiveFeePercent == null ? 'porcentajes registrados por venta' : `${effectiveFeePercent.toLocaleString('es-AR')}%`;
   const metrics = [
     {
       label: 'Recaudación bruta',
@@ -27,20 +28,20 @@ const renderOrganizationFinancialMetrics = ({ report, feePercent, currency, shee
       note: 'Cobros confirmados por moneda',
     },
     {
-      label: `Deducción IdentifiKte (${effectiveFeePercent.toLocaleString('es-AR')}%)`,
+      label: `Deducción IdentifiKte (${feeLabel})`,
       value: bucketsHaveMixedCurrency
         ? deductionBuckets
-            .map((bucket) => `${formatCurrencyForLabel(bucket.amount, bucket.currency)} ${bucket.currency}`)
+            .map((bucket) => `${displayAmount(bucket.amount, bucket.currency)} ${bucket.currency}`)
             .join(' · ')
         : platformDeduction,
       format: moneyFormat(currency),
-      note: 'Comisión calculada por moneda',
+      note: summary.platformFees ? 'Comisión registrada por venta y moneda' : 'Comisión calculada por moneda',
     },
     {
       label: 'Neto para la organización',
       value: bucketsHaveMixedCurrency
         ? netBuckets
-            .map((bucket) => `${formatCurrencyForLabel(bucket.amount, bucket.currency)} ${bucket.currency}`)
+            .map((bucket) => `${displayAmount(bucket.amount, bucket.currency)} ${bucket.currency}`)
             .join(' · ')
         : organizerNetIncome,
       format: moneyFormat(currency),
@@ -84,27 +85,10 @@ const renderOrganizationFinancialMetrics = ({ report, feePercent, currency, shee
 
   sheet.mergeCells('A13:I13');
   sheet.getCell('A13').value = bucketsHaveMixedCurrency
-    ? `Liquidación estimada por moneda · ${currencyBuckets
-        .map(
-          (bucket) =>
-            `${formatCurrencyForLabel(bucket.totalIncome, bucket.currency)} ${
-              bucket.currency
-            } − ${formatCurrencyForLabel(
-              (toNumber(bucket.totalIncome) * effectiveFeePercent) / 100,
-              bucket.currency
-            )} ${bucket.currency} = ${formatCurrencyForLabel(
-              toNumber(bucket.totalIncome) * (1 - effectiveFeePercent / 100),
-              bucket.currency
-            )} ${bucket.currency}`
-        )
-        .join(' · ')}`
-    : `Liquidación estimada · Recaudación bruta ${formatCurrencyForLabel(
-        grossIncome,
-        currency
-      )} − comisión IdentifiKte (${effectiveFeePercent.toLocaleString('es-AR')}%) ${formatCurrencyForLabel(
-        platformDeduction,
-        currency
-      )} = neto ${formatCurrencyForLabel(organizerNetIncome, currency)}`;
+    ? `Liquidación por moneda · ${currencyBuckets.map((bucket, index) =>
+        `${displayAmount(bucket.totalIncome, bucket.currency)} ${bucket.currency} − ${displayAmount(deductionBuckets[index].amount, bucket.currency)} ${bucket.currency} = ${displayAmount(netBuckets[index].amount, bucket.currency)} ${bucket.currency}`
+      ).join(' · ')}`
+    : `Liquidación · Recaudación bruta ${displayAmount(grossIncome, currency)} − comisión IdentifiKte (${feeLabel}) ${displayAmount(platformDeduction, currency)} = neto ${displayAmount(organizerNetIncome, currency)}`;
   sheet.getCell('A13').font = { name: 'Aptos', size: 10, bold: true, color: { argb: REPORT_COLORS.success } };
   sheet.getCell('A13').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'E7F8F2' } };
   sheet.getCell('A13').alignment = { vertical: 'middle' };

@@ -1,6 +1,7 @@
 const ExcelJS = require('exceljs');
 const path = require('path');
 const db = require('../config/database');
+const { safeSpreadsheetText } = require('../utils/spreadsheetText');
 
 const MAX_EXPORT_ROWS = 50000;
 const DEFAULT_EXPORT_ROWS = 50000;
@@ -335,8 +336,8 @@ const sendDownloadStream = async (res, { fetchChunk, totalLimit, sheetName, file
     const headers = Object.keys(allRows[0]);
     res.write(headers.join(',') + '\n');
     const escapeCell = (value) => {
-      const cell = formatValue(value);
-      const normalized = String(cell).replace(/\r?\n/g, ' ');
+      const cell = safeSpreadsheetText(formatValue(value));
+      const normalized = String(cell).replace(/[\r\n]+/g, ' ');
       if (/[",;]/.test(normalized)) return `"${normalized.replace(/"/g, '""')}"`;
       return normalized;
     };

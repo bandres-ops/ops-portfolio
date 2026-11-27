@@ -1,5 +1,6 @@
 const { test, expect, request } = require('@playwright/test');
 const { bootstrap, cleanup } = require('../support/e2eData');
+const { acceptTestTerms } = require('../support/uiFlows');
 
 let fixture;
 let api;
@@ -11,6 +12,7 @@ test.describe('Dashboard del organizador con datos desechables', () => {
   test.afterAll(async () => { await api?.dispose(); await cleanup(fixture); });
 
   test('crea un evento y muestra su operación y exportación', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
     const login = await api.post('/api/auth/login', { data: { email: fixture.admin.email, password: fixture.password } });
     expect(login.ok()).toBeTruthy();
     const token = (await login.json()).data.accessToken;
@@ -30,11 +32,10 @@ test.describe('Dashboard del organizador con datos desechables', () => {
     await page.getByLabel('Contraseña', { exact: true }).fill(fixture.password);
     await page.getByRole('button', { name: /iniciar sesión/i }).click();
     await expect(page).toHaveURL(/\/dashboard$/);
-    await expect(page.getByText(fixture.eventName, { exact: true })).toBeVisible();
+    await acceptTestTerms(page);
+    await expect(page.getByRole('table').getByText(fixture.eventName, { exact: true })).toBeVisible();
     await page.goto(`/event/${event.id}`);
     await expect(page.getByRole('heading', { name: 'Inscripciones', exact: true })).toBeVisible();
-    // At this width the desktop actions are visible, not the duplicate mobile menu.
-    await page.setViewportSize({ width: 1440, height: 900 });
     await expect(page.getByRole('button', { name: 'Exportar participantes', exact: true })).toBeVisible();
   });
 });

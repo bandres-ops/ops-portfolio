@@ -65,8 +65,18 @@ const extendSubscription = async (client, subscription) => {
   if (!Number.isInteger(count) || count < 1 || count > 120 || !['days', 'weeks', 'months', 'years'].includes(type)) {
     throw new AppError('Intervalo de suscripción inválido.', 409, 'SAAS_SUBSCRIPTION_INTERVAL_INVALID');
   }
-  await client.query(`UPDATE subscriptions SET current_period_end=current_period_end+($2::text||' '||$3)::interval,
+  await client.query(`UPDATE subscriptions SET
+    current_period_start=CASE WHEN status IN ('pending_payment','pending') OR current_period_end <= NOW()
+      THEN NOW() ELSE current_period_start END,
+    current_period_end=(CASE WHEN status IN ('pending_payment','pending') THEN NOW()
+      ELSE GREATEST(current_period_end,NOW()) END)+($2::text||' '||$3)::interval,
+    status='active',
     updated_at=NOW() WHERE id=$1 AND organization_id=$4`, [subscription.id, count, type, subscription.organization_id]);
+  await client.query(`UPDATE organizations o SET active_plan_id=$1 WHERE id=$2
+    AND NOT EXISTS (SELECT 1 FROM subscriptions newer WHERE newer.organization_id=o.id
+      AND newer.status='active' AND newer.current_period_end > NOW()
+      AND newer.created_at > (SELECT created_at FROM subscriptions WHERE id=$3))`,
+  [subscription.plan_id, subscription.organization_id, subscription.id]);
   await client.query(`INSERT INTO subscription_history(organization_id,subscription_id,change_type)
     VALUES($1,$2,'renewal')`, [subscription.organization_id, subscription.id]);
 };

@@ -1,3 +1,4 @@
+const { currentOrganizationPlanJoins } = require('./currentPlanSql');
 const db = require('../../config/database');
 const { mergePlanLimits, selectHighestPlan } = require('./featureEntitlementService');
 
@@ -47,8 +48,7 @@ async function resolveEventBillingContext(eventId, client = db) {
     -- Billing belongs to the event's tenant. admin_id is the historical
     -- person/creator reference and must not determine the organization's plan.
     JOIN organizations o ON e.organization_id = o.id
-    JOIN plans base_plan ON o.active_plan_id = base_plan.id
-    LEFT JOIN subscriptions sub ON sub.organization_id = o.id AND sub.status = 'active'
+    ${currentOrganizationPlanJoins}
     LEFT JOIN plans sub_plan ON sub.plan_id = sub_plan.id
     LEFT JOIN event_entitlements ent ON ent.event_id = e.id
       AND ent.organization_id = e.organization_id
@@ -97,7 +97,7 @@ async function resolveEventBillingContext(eventId, client = db) {
  * @param {string} organizationId - UUID de la organización
  * @returns {Promise<Object>} Contexto comercial efectivo
  */
-async function resolveOrganizationBillingContext(organizationId) {
+async function resolveOrganizationBillingContext(organizationId, client = db) {
   const query = `
     SELECT 
       o.plan_overrides as org_plan_overrides,
@@ -110,13 +110,12 @@ async function resolveOrganizationBillingContext(organizationId) {
       sub_plan.allows_free_events as sub_allows_free_events,
       sub_plan.limits as sub_limits
     FROM organizations o
-    JOIN plans base_plan ON o.active_plan_id = base_plan.id
-    LEFT JOIN subscriptions sub ON sub.organization_id = o.id AND sub.status = 'active'
+    ${currentOrganizationPlanJoins}
     LEFT JOIN plans sub_plan ON sub.plan_id = sub_plan.id
     WHERE o.id = $1
   `;
 
-  const { rows } = await db.query(query, [organizationId]);
+  const { rows } = await client.query(query, [organizationId]);
   if (!rows || rows.length === 0) {
     throw new Error('Organization not found for billing resolution');
   }

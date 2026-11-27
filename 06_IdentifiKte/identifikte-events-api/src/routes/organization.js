@@ -1,11 +1,9 @@
 const express = require('express');
 const router = express.Router();
 const { requireAuth, requireRole } = require('../middleware/auth');
-const apicache = require('apicache');
 const { auditAction } = require('../middleware/audit');
 const { getFeatureEntitlements, getBranding, updateBranding, verifyCustomDomain } = require('../controllers/organizationController');
 const { getOrganizationDashboard, getOrganizationLogs, exportData } = require('../controllers/metricsController');
-const cache = apicache.middleware;
 const { getSettings, updateSettings, verifyDomain, getLogs } = require('../controllers/organizationEmailController');
 const { checkPlanFeature } = require('../middleware/checkLimits');
 const { CLASSIFICATIONS, createStoredFile } = require('../services/storedFileService');
@@ -43,6 +41,11 @@ const { list: listConnectorExecutions, get: getConnectorExecution, enqueue: enqu
 router.use(requireAuth);
 // tenantContext is now applied globally via app.js
 router.use(requireRole('admin', 'superadmin', 'owner', 'saas_owner'));
+router.use((_req, res, next) => {
+  res.set('Cache-Control', 'private, no-store');
+  res.vary('Authorization');
+  next();
+});
 
 router.get('/feature-entitlements', getFeatureEntitlements);
 router.get('/participant-profiles/:profileId/credentials', requireRole('owner', 'admin'), validateRequest(listParticipantCredentialsValidation), listCredentials);
@@ -182,8 +185,8 @@ router.get('/billing/cases/:caseId', financialController.getOrganizationCase);
 router.post('/billing/cases/:caseId/messages', financialController.addOrganizationCaseMessage);
 
 // Metrics Dashboard & Export
-router.get('/metrics/dashboard', cache('15 minutes'), getOrganizationDashboard);
-router.get('/metrics/logs', cache('1 minutes'), getOrganizationLogs);
+router.get('/metrics/dashboard', getOrganizationDashboard);
+router.get('/metrics/logs', getOrganizationLogs);
 router.get('/metrics/export', checkPlanFeature('ADVANCED_EXPORTS', { when: (req) => req.query.format === 'xlsx' }), exportData);
 
 const oauthController = require('../controllers/oauthController');

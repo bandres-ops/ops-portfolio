@@ -52,7 +52,7 @@ const formatMixedPlatformMetric = ({ metric }) =>
   (metric.currentByCurrency || [])
     .map(
       (row) =>
-        `${new Intl.NumberFormat('es-AR', {
+        row.amount == null ? `A consultar ${row.currency}` : row.currency === 'UNKNOWN' ? `${row.amount} · moneda sin registrar` : `${new Intl.NumberFormat('es-AR', {
           style: 'currency',
           currency: row.currency,
           maximumFractionDigits: metric.activeSubscriptions !== undefined ? 2 : 0,

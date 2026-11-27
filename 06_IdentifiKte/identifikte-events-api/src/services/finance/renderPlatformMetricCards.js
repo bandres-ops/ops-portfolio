@@ -1,4 +1,4 @@
-const { formatMixedPlatformMetric } = require('./platformWorkbookFormatting');
+const { platformMetricDisplay } = require('./platformMetricDisplay');
 const { XLSX_COLORS } = require('./platformWorkbookFormatting');
 const { styleCell } = require('./platformWorkbookFormatting');
 const renderPlatformMetricCards = ({ report, summary }) => {
@@ -12,10 +12,10 @@ const renderPlatformMetricCards = ({ report, summary }) => {
     ],
     [
       'E8:G11',
-      'Comisiones confirmadas',
-      report.metrics.commissionsCollected,
+      report.commissions ? 'Comisiones generadas · todos los medios' : 'Comisiones confirmadas',
+      report.commissions?.earned || report.metrics.commissionsCollected,
       null,
-      'Conciliadas con MP; no implica liquidación',
+      report.commissions ? 'Incluye estimaciones históricas identificadas; no equivale a cobro' : 'Conciliadas con MP; no implica liquidación',
     ],
     [
       'H8:J11',
@@ -26,22 +26,6 @@ const renderPlatformMetricCards = ({ report, summary }) => {
     ],
     ['K8:M11', 'Organizaciones activas', report.platform.activeOrganizations, null, 'Cuentas con actividad'],
   ];
-  const metricDisplay = (label, metric, fallbackCurrency) => {
-    if (metric?.activeSubscriptions === 0)
-      return metric.expiredSubscriptions > 0 ? 'Sin suscripciones vigentes' : 'Sin suscripciones de pago';
-    if (metric?.verifiedSubscriptions === 0 && metric?.unverifiedSubscriptions > 0)
-      return 'Sin cobros verificables';
-    if (metric?.mixedCurrencies) return formatMixedPlatformMetric({ metric });
-    const value = typeof metric === 'object' && metric !== null ? metric.current : metric;
-    const currency = typeof metric === 'object' && metric !== null ? metric.currency : fallbackCurrency;
-    return currency
-      ? new Intl.NumberFormat('es-AR', {
-          style: 'currency',
-          currency,
-          maximumFractionDigits: metric?.activeSubscriptions !== undefined ? 2 : 0,
-        }).format(value || 0)
-      : String(value || 0);
-  };
   metricCards.forEach(([range, label, value, currency, source]) => {
     const [start, end] = range.split(':');
     const startCell = summary.getCell(start);
@@ -50,7 +34,7 @@ const renderPlatformMetricCards = ({ report, summary }) => {
       richText: [
         { text: `${label}\n`, font: { size: 11, color: { argb: XLSX_COLORS.muted }, bold: true } },
         {
-          text: metricDisplay(label, value, currency),
+          text: platformMetricDisplay(value, currency),
           font: { size: 21, bold: true, color: { argb: XLSX_COLORS.primary } },
         },
         {

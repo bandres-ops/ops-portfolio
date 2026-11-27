@@ -13,7 +13,7 @@ const renderPlatformSummaryNotes = ({ summary }) => {
   });
   summary.mergeCells('B29:M29');
   summary.getCell('B29').value =
-    'El detalle completo y los datos fuente se incluyen en las pestañas Organizaciones, Mensual y Atención.';
+    'El detalle se incluye en Organizaciones, Mensual, Atención y Comisiones todos los medios (si está disponible).';
   styleCell(summary.getCell('B29'), {
     fill: XLSX_COLORS.background,
     font: { italic: true, color: { argb: XLSX_COLORS.muted } },

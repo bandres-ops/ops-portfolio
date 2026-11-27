@@ -10,9 +10,9 @@ const {
 const { getFinanceReport } = require('../controllers/financeController');
 const { buildFinanceExportBuffer } = require('../services/FinanceExportService');
 const StorageFactory = require('../services/storage/StorageFactory');
-const { recordWorkerPollSuccess } = require('../observability/workerHealth');
+const { recordWorkerPollSuccess, recordWorkerFailure } = require('../observability/workerHealth');
 const { CLASSIFICATIONS, createStoredFile } = require('../services/storedFileService');
-const { runWithGlobalContext } = require('../middleware/tenantContext');
+const { runWithGlobalContext, runWithTenantContext } = require('../middleware/tenantContext');
 const { hasFeature } = require('../services/billing/featureEntitlementService');
 const { runReconciliationBatch } = require('../services/paymentReconciliationService');
 
@@ -26,7 +26,10 @@ const processExportJob = async (job) => {
   try {
     if (job.job_type === EXPORT_JOB_TYPES.FINANCE_EXPORT) {
       const { organizationId, format, page, limit, filenameBase } = job.payload;
-      const effectiveOrganizationId = organizationId || job.organization_id;
+      if (!job.organization_id || (organizationId && organizationId !== job.organization_id)) {
+        throw new Error('Finance export organization does not match its queued job');
+      }
+      const effectiveOrganizationId = job.organization_id;
 
       // Re-check at execution time. Route middleware protects the request,
       // but a queued job must not become an entitlement bypass after a
@@ -35,17 +38,7 @@ const processExportJob = async (job) => {
         throw new Error('ADVANCED_EXPORTS entitlement is required');
       }
 
-      // 1. Fetch data
       const report = await getFinanceReport({ organizationId: effectiveOrganizationId });
-      
-      // 2. Generate file locally (simulate what sendFinanceExport did but into buffer)
-      // We will reuse the FinanceExportService logic. Wait, sendFinanceExport writes to a Response.
-      // We need to bypass the Response and just get the buffer.
-      // Let's require the internal build functions.
-      
-      // I will just require XLSX and do it.
-      // But we can't easily access buildFinanceWorkbook since it's not exported.
-      // So I will just update FinanceExportService later to export it, or I can just mock the response object.
       const exportFile = await buildFinanceExportBuffer({
         report,
         format,
@@ -66,9 +59,6 @@ const processExportJob = async (job) => {
       const filename = `${safeBase}-${stamp}.${format === 'xlsx' ? 'xlsx' : 'csv'}`;
       const storageKey = `exports/${job.id}/${filename}`;
       
-      // We need to pass the buffer as a stream or directly depending on the StorageFactory implementation.
-      // Assuming storage.upload supports Buffer directly or via a simple wrapper.
-      // Wait, StorageLocalAdapter in this project supports Buffers directly.
       const uploadedKey = await storage.uploadBuffer(fileBuffer, storageKey);
       await runWithGlobalContext({ actor: { type: 'worker', name: 'finance' }, reason: 'persist-finance-export-file' }, () => createStoredFile({
         organizationId: effectiveOrganizationId,
@@ -97,13 +87,13 @@ const processExportJob = async (job) => {
 
 const pollOnce = async ({ batchSize }) => {
   const reconciliationResults = await runReconciliationBatch();
-  const jobs = await claimExportJobs({
-    client: db,
-    limit: batchSize,
-  });
+  const jobs = await runWithGlobalContext(
+    { actor: { type: 'worker', name: 'finance' }, reason: 'claim-finance-export-jobs' },
+    () => claimExportJobs({ client: db, limit: batchSize })
+  );
 
   for (const job of jobs) {
-    await processExportJob(job);
+    await runWithTenantContext({ scope: 'tenant', organizationId: job.organization_id }, () => processExportJob(job));
   }
 
   return jobs.length + reconciliationResults.length;
@@ -112,56 +102,53 @@ const pollOnce = async ({ batchSize }) => {
 const startFinanceWorker = async ({
   pollIntervalMs = DEFAULT_POLL_INTERVAL_MS,
   batchSize = DEFAULT_BATCH_SIZE,
+  pollOnceFn = pollOnce,
+  registerSignalHandlers = true,
 } = {}) => {
   let stopping = false;
-
+  let timer;
+  let wake;
+  let done;
+  const wait = () => new Promise((resolve) => {
+    wake = resolve;
+    timer = setTimeout(resolve, pollIntervalMs);
+  }).finally(() => { timer = null; wake = null; });
   const stop = async () => {
     stopping = true;
+    clearTimeout(timer);
+    wake?.();
+    await done;
   };
-
   const loop = async () => {
     while (!stopping) {
       try {
-        const processedCount = await pollOnce({ batchSize });
+        const count = await pollOnceFn({ batchSize });
         recordWorkerPollSuccess('finance');
-
-        if (processedCount === 0) {
-          await new Promise((resolve) => setTimeout(resolve, pollIntervalMs));
-        }
+        if (!stopping && count === 0) await wait();
       } catch (error) {
+        recordWorkerFailure('finance', error);
         logger.error({ err: error }, 'Finance worker poll failed');
-        await new Promise((resolve) => setTimeout(resolve, pollIntervalMs));
+        if (!stopping) await wait();
       }
     }
   };
-
-  process.on('SIGINT', async () => {
-    logger.warn('Finance worker stopping');
-    await stop();
+  const shutdown = () => { void stop(); };
+  if (registerSignalHandlers) {
+    process.once('SIGINT', shutdown);
+    process.once('SIGTERM', shutdown);
+  }
+  done = loop().finally(() => {
+    if (registerSignalHandlers) {
+      process.removeListener('SIGINT', shutdown);
+      process.removeListener('SIGTERM', shutdown);
+    }
   });
-
-  process.on('SIGTERM', async () => {
-    logger.warn('Finance worker stopping');
-    await stop();
-  });
-
-  logger.info({ pollIntervalMs, batchSize }, 'Finance worker started');
-  await loop();
-
-  return { stop };
+  return { stop, done };
 };
 
 if (require.main === module) {
-  startFinanceWorker()
-    .catch((error) => {
-      logger.error({ err: error }, 'Finance worker crashed');
-      process.exitCode = 1;
-    })
-    .finally(async () => {
-      await db.pool.end();
-    });
+  startFinanceWorker().then((worker) => worker.done)
+    .catch((error) => { logger.error({ err: error }, 'Finance worker crashed'); process.exitCode = 1; })
+    .finally(() => db.pool.end());
 }
-
-module.exports = {
-  startFinanceWorker,
-};
+module.exports = { startFinanceWorker };

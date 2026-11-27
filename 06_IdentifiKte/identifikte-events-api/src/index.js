@@ -20,6 +20,7 @@ const { startEmailWorker } = require('./workers/emailWorker');
 const { startAutomationWorker } = require('./workers/automationWorker');
 const { startConnectorExecutionWorker } = require('./workers/connectorExecutionWorker');
 const { startPostEventReportWorker } = require('./workers/postEventReportWorker');
+const { startFinanceWorker } = require('./workers/financeWorker');
 const { recordValidStaffLocation, getCheckpointTransitionsForLocation } = require('./services/operationalAutomationService');
 const { emitCheckpointCrossings } = require('./services/checkpointRealtimeService');
 const { isFreshLocationSample } = require('./utils/locationFreshness');
@@ -40,6 +41,7 @@ let emailWorkerHandle = null;
 let automationWorkerHandle = null;
 let connectorExecutionWorkerHandle = null;
 let postEventReportWorkerHandle = null;
+let financeWorkerHandle = null;
 let cardPrintExpiryTimer = null;
 let shuttingDown = false;
 const SHUTDOWN_DEADLINE_MS = 15 * 1000;
@@ -100,6 +102,8 @@ const shutdown = (signal, error = null) => {
       recordWorkerStopped('connector-execution');
       await postEventReportWorkerHandle?.stop();
       recordWorkerStopped('post-event-report');
+      await financeWorkerHandle?.stop();
+      recordWorkerStopped('finance');
       if (cardPrintExpiryTimer) clearInterval(cardPrintExpiryTimer);
     } catch (workerError) {
       logger.error({ err: workerError }, 'Embedded email worker shutdown failed');
@@ -414,6 +418,16 @@ if (require.main === module) {
 
     if (shouldRunEmbeddedEmailWorker()) declareWorker('email', { critical: true });
     declareWorker('automation', { critical: true });
+    // Reconciliation can update payment/QR state; activation is an explicit operational decision.
+    const financeEnabled = ['true', '1', 'yes'].includes(String(process.env.RUN_FINANCE_WORKER || 'false').toLowerCase());
+    if (financeEnabled) {
+      declareWorker('finance', { critical: true });
+      void startFinanceWorker({ registerSignalHandlers: false }).then((worker) => {
+        financeWorkerHandle = worker;
+        registerWorker('finance', { critical: true });
+        worker.done.catch((error) => recordWorkerFailure('finance', error));
+      }).catch((error) => recordWorkerFailure('finance', error));
+    }
     if (!['false', '0', 'no'].includes(String(process.env.RUN_CONNECTOR_EXECUTION_WORKER ?? 'true').toLowerCase())) {
       declareWorker('connector-execution', { critical: true });
     }
@@ -426,6 +440,7 @@ if (require.main === module) {
       if (automationWorkerHandle) heartbeatWorker('automation');
       if (connectorExecutionWorkerHandle) heartbeatWorker('connector-execution');
       if (postEventReportWorkerHandle) heartbeatWorker('post-event-report');
+      if (financeWorkerHandle) heartbeatWorker('finance');
     }, 30 * 1000).unref();
 
     cardPrintExpiryTimer = setInterval(() => {

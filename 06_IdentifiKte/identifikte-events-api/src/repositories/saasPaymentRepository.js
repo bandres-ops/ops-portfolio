@@ -1,0 +1,74 @@
+const { AppError } = require('../middleware/errorHandler');
+
+const findPayment = async (client, id) => {
+  await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`saas-payment:${id}`]);
+  const result = await client.query("SELECT * FROM payments WHERE provider_payment_id=$1 AND provider='mercadopago' FOR UPDATE", [id]);
+  return result.rows[0] || null;
+};
+
+const findInvoice = async (client, id) => (await client.query('SELECT * FROM invoices WHERE id=$1 FOR UPDATE', [id])).rows[0];
+
+const recurringInvoice = async (client, payment, existing) => {
+  const subscriptionId = payment.external_reference;
+  if (!subscriptionId) return null;
+  const result = await client.query(`SELECT s.*, p.price AS expected_amount, p.interval_count, p.interval_type
+    FROM subscriptions s JOIN plans p ON p.id=s.plan_id WHERE s.id=$1 FOR UPDATE OF s`, [subscriptionId]);
+  const subscription = result.rows[0];
+  if (!subscription) return null;
+  if (existing) {
+    const invoice = await findInvoice(client, existing.invoice_id);
+    if (invoice?.subscription_id !== subscription.id) throw new AppError('La suscripción del pago no coincide.', 409, 'SAAS_PAYMENT_REFERENCE_MISMATCH');
+    return { invoice, subscription };
+  }
+  const inserted = await client.query(`INSERT INTO invoices
+    (organization_id,subscription_id,amount,currency,status,description)
+    VALUES($1,$2,$3,'ARS','draft','Renovación de Suscripción') RETURNING *`,
+  [subscription.organization_id, subscription.id, subscription.expected_amount]);
+  return { invoice: inserted.rows[0], subscription };
+};
+
+const storePayment = async (client, { invoice, payment, existing, status, metadata }) => {
+  let row = existing;
+  if (!row) {
+    const pending = await client.query(`SELECT id FROM payments WHERE invoice_id=$1
+      AND organization_id=$2 AND provider='mercadopago' AND status='pending' AND provider_payment_id IS NULL
+      ORDER BY created_at DESC LIMIT 1 FOR UPDATE`, [invoice.id, invoice.organization_id]);
+    row = pending.rows[0];
+  }
+  const values = [payment.transaction_amount, invoice.currency, String(payment.id), status, JSON.stringify(metadata)];
+  if (row) {
+    await client.query(`UPDATE payments SET amount=$1,currency=$2,provider_payment_id=$3,status=$4,
+      metadata=COALESCE(metadata,'{}'::jsonb)||$5::jsonb,updated_at=NOW()
+      WHERE id=$6 AND invoice_id=$7 AND organization_id=$8`, [...values, row.id, invoice.id, invoice.organization_id]);
+  } else {
+    await client.query(`INSERT INTO payments(amount,currency,provider_payment_id,status,metadata,invoice_id,organization_id,provider)
+      VALUES($1,$2,$3,$4,$5::jsonb,$6,$7,'mercadopago')`, [...values, invoice.id, invoice.organization_id]);
+  }
+};
+
+const updateInvoice = async (client, invoice, status, existing) => {
+  if (status === 'pending') return;
+  // A failed second checkout must not undo another payment's approval.
+  if (invoice.status === 'paid' && status !== 'paid') {
+    const reversesApprovedPayment = ['refunded', 'charged_back'].includes(status)
+      && ['paid', 'success', 'refunded'].includes(existing?.status);
+    if (!reversesApprovedPayment) return;
+  }
+  await client.query(`UPDATE invoices SET status=$2::varchar,
+    paid_at=CASE WHEN $2::varchar='paid' THEN COALESCE(paid_at,NOW()) ELSE paid_at END,updated_at=NOW()
+    WHERE id=$1 AND organization_id=$3`, [invoice.id, status, invoice.organization_id]);
+};
+
+const extendSubscription = async (client, subscription) => {
+  const count = Number(subscription.interval_count || 1);
+  const type = subscription.interval_type || 'months';
+  if (!Number.isInteger(count) || count < 1 || count > 120 || !['days', 'weeks', 'months', 'years'].includes(type)) {
+    throw new AppError('Intervalo de suscripción inválido.', 409, 'SAAS_SUBSCRIPTION_INTERVAL_INVALID');
+  }
+  await client.query(`UPDATE subscriptions SET current_period_end=current_period_end+($2::text||' '||$3)::interval,
+    updated_at=NOW() WHERE id=$1 AND organization_id=$4`, [subscription.id, count, type, subscription.organization_id]);
+  await client.query(`INSERT INTO subscription_history(organization_id,subscription_id,change_type)
+    VALUES($1,$2,'renewal')`, [subscription.organization_id, subscription.id]);
+};
+
+module.exports = { findPayment, findInvoice, recurringInvoice, storePayment, updateInvoice, extendSubscription };

@@ -64,8 +64,8 @@ const makeClient = ({ duplicate = false, paymentError = null } = {}) => {
         return { rows: [{ ...receipt, processing_status: 'processed' }] };
       }
       if (String(sql).includes('SELECT id FROM payments')) return { rows: [] };
-      if (String(sql).includes('FROM subscriptions')) return { rows: [{ id: 'subscription-1', organization_id: 'org-saas-1' }] };
-      if (String(sql).includes('INSERT INTO invoices')) return { rows: [{ id: 'invoice-saas-1' }] };
+      if (String(sql).includes('FROM subscriptions')) return { rows: [{ id: 'subscription-1', organization_id: 'org-saas-1', expected_amount: '1200.00', interval_count: 1, interval_type: 'months' }] };
+      if (String(sql).includes('INSERT INTO invoices')) return { rows: [{ id: 'invoice-saas-1', subscription_id: 'subscription-1', organization_id: 'org-saas-1', amount: '1200.00', currency: 'ARS', status: 'draft' }] };
       if (String(sql).includes('INSERT INTO payments')) return { rows: [] };
       return { rows: [] };
     }),
@@ -90,7 +90,7 @@ describe('SaaS Mercado Pago webhook', () => {
     const client = { query: vi.fn(async (sql) => {
       queries.push(String(sql));
       if (String(sql).includes('SELECT id FROM payments')) return { rows: [] };
-      if (String(sql).includes('FROM invoices WHERE')) return { rows: [{ id: 'invoice-remediated', organization_id: 'org-saas-1', currency: 'ARS', status: 'pending' }] };
+      if (String(sql).includes('FROM invoices WHERE')) return { rows: [{ id: 'invoice-remediated', organization_id: 'org-saas-1', amount: '1200.00', currency: 'ARS', status: 'pending' }] };
       if (String(sql).includes('SELECT id FROM payments') && String(sql).includes('invoice_id')) return { rows: [] };
       return { rows: [] };
     }) };
@@ -104,8 +104,8 @@ describe('SaaS Mercado Pago webhook', () => {
 
     const paymentWrite = client.query.mock.calls.find(([sql]) => String(sql).includes('INSERT INTO payments'));
     expect(paymentWrite[1]).toContain('ARS');
-    const invoiceWrite = client.query.mock.calls.find(([sql]) => String(sql).includes('UPDATE invoices SET currency'));
-    expect(invoiceWrite[1]).toContain('ARS');
+    const invoiceWrite = client.query.mock.calls.find(([sql]) => String(sql).includes('UPDATE invoices SET status'));
+    expect(invoiceWrite[1]).toContain('paid');
   });
 
   it('rejects provider currency that differs from the remediated invoice before recording payment', async () => {

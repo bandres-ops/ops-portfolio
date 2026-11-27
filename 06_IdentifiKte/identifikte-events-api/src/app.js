@@ -128,7 +128,8 @@ app.use('/api/superadmin', requireAuth, apiRateLimiter, tenantMiddleware, adminA
 app.use('/api/events', requireAuth, apiRateLimiter, tenantMiddleware, adminApiRateLimiter, adminRoutes);
 app.use('/api/public', apiRateLimiter, domainTenantResolver, publicRoutes);
 app.use('/api/owner', requireAuth, apiRateLimiter, tenantMiddleware, adminApiRateLimiter, ownerRoutes);
-app.use('/api/organization/billing', requireAuth, apiRateLimiter, tenantMiddleware, adminApiRateLimiter, billingRoutes);
+// The router authenticates private billing routes after its signed provider webhook.
+app.use('/api/organization/billing', apiRateLimiter, billingRoutes);
 app.use('/api/organization', requireAuth, apiRateLimiter, tenantMiddleware, adminApiRateLimiter, organizationRoutes);
 app.use('/api/notifications', requireAuth, apiRateLimiter, tenantMiddleware, adminApiRateLimiter, notificationsRoutes);
 app.use('/api/push/devices', requireAuth, apiRateLimiter, tenantMiddleware, adminApiRateLimiter, pushDevicesRoutes);

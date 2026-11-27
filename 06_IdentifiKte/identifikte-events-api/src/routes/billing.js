@@ -1,6 +1,8 @@
 const express = require('express');
 const router = express.Router();
 const { requireAuth, requireRole } = require('../middleware/auth');
+const { tenantMiddleware } = require('../middleware/tenantContext');
+const { adminApiRateLimiter } = require('../middleware/rateLimiters');
 const { auditAction } = require('../middleware/audit');
 const {
   getActiveSubscription,
@@ -22,7 +24,7 @@ const paymentsUnavailable = (_req, res, next) => PAYMENTS_ENABLED ? next()
 router.post('/mercadopago/webhook', webhookRateLimiter, paymentsUnavailable, saasWebhook);
 
 // All billing routes below require admin or superadmin role
-router.use(requireAuth);
+router.use(requireAuth, tenantMiddleware, adminApiRateLimiter);
 router.get('/pricing-context', requireRole('admin', 'superadmin', 'owner', 'saas_owner'), getPricingContext);
 router.use(requireRole('admin', 'superadmin', 'owner'));
 

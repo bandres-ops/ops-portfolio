@@ -4,6 +4,8 @@ const { ensureRegistrationQrCode } = require('../../registrationQrCode');
 const { queueRegistrationQrEmail } = require('../../registrationEmail');
 const { assertManualOperationsAllowed } = require('../../emergencyControlService');
 const { recordManualPaymentApproval } = require('../../financialLedgerService');
+const { quoteRegistrationCommission } = require('../../billing/organizationCommission');
+const { FINANCIALLY_PAID_STATUSES } = require('../../metricsDefinitions');
 const {
   buildEventFromRegistrationRow,
 } = require('../../controllerSupport/admin/buildEventFromRegistrationRow.js');
@@ -44,7 +46,7 @@ const executeMarkPaid = async (context, { reply, fail }) => {
 
     // Estrategia Superior: Early Return (Short-Circuit)
     // Evita I/O innecesario, previene MVCC bloat en PostgreSQL y garantiza idempotencia absoluta
-    if (currentRegistration.payment_status === 'paid') {
+    if (FINANCIALLY_PAID_STATUSES.includes(currentRegistration.payment_status)) {
       await client.query('ROLLBACK');
       return reply({
         success: true,
@@ -58,6 +60,7 @@ const executeMarkPaid = async (context, { reply, fail }) => {
     }
 
     // Capacity check is now delegated to PostgreSQL triggers to prevent race conditions
+    const commission = await quoteRegistrationCommission(currentRegistration, eventId, client);
 
     const result = await client.query(
       `UPDATE registrations
@@ -65,10 +68,12 @@ const executeMarkPaid = async (context, { reply, fail }) => {
            approved_by = $4, approved_at = NOW(), registration_source = COALESCE(registration_source, 'manual'),
            payment_method = COALESCE(payment_method, 'other'), manual_reason = COALESCE(manual_reason, 'OTRO'),
            manual_created_by = COALESCE(manual_created_by, $4), manual_created_at = COALESCE(manual_created_at, NOW()),
-           payment_provider = 'manual'
+           payment_provider = 'manual', identifikte_fee_amount = $5, identifikte_fee_percent = $6,
+           additional_data = COALESCE(additional_data,'{}'::jsonb) || $7::jsonb
        WHERE id = $2 AND event_id = $3
        RETURNING *`,
-      [notes, regId, eventId, context.user.id]
+      [notes, regId, eventId, context.user.id, commission.amount, commission.feePercent,
+        JSON.stringify({ organization_commission_snapshot: commission.snapshot })]
     );
 
     const paidRegistration = result.rows[0] || currentRegistration;

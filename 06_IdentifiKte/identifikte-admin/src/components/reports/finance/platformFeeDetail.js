@@ -7,5 +7,5 @@ export function platformFeeDetail(summary = {}, currency) {
   const rates = fees.unknownRate || !fees.rates.length ? 'porcentaje histórico no registrado'
     : fees.rates.map((rate) => `${Number(rate).toLocaleString('es-AR')}%`).join(' / ');
   const amounts = fees.totalsByCurrency.length ? fees.totalsByCurrency : [{ currency, amount: fees.amount }];
-  return `− ${rates} IdentifiKte · ${amounts.map((item) => formatMoney(item.amount, item.currency, 2)).join(' · ')}`;
+  return `− ${rates} IdentifiKte · ${amounts.map((item) => formatMoney(item.amount, item.currency, 2)).join(' · ')}${fees.estimatedCount ? ' (incluye estimaciones históricas)' : ''}`;
 }

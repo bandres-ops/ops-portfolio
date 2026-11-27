@@ -21,7 +21,7 @@ describe('recorded IdentifiKte commissions', () => {
   it('never sums currencies or replaces unknown historical amounts with zero', () => {
     const fees = buildRecordedFees([...rows, { currency: 'USD', fee_percent: null, amount_minor: '250', unknown_count: 1 }]);
     expect(fees).toMatchObject({ amount: null, complete: false, unknownRate: true });
-    expect(fees.totalsByCurrency).toEqual([{ currency: 'ARS', amount: 1300, unknownCount: 0 }, { currency: 'USD', amount: null, unknownCount: 1 }]);
+    expect(fees.totalsByCurrency).toEqual([{ currency: 'ARS', amount: 1300, unknownCount: 0, estimatedCount: 0, collected: 0 }, { currency: 'USD', amount: null, unknownCount: 1, estimatedCount: 0, collected: 0 }]);
   });
   it('exports the same recorded amount despite a different current plan percentage', async () => {
     const report = { summary: { totalIncome: 20000, platformFees: buildRecordedFees(rows), totalsByCurrency: [{ currency: 'ARS', totalIncome: 20000 }] }, monthly: [], events: [], ticketCategories: [] };

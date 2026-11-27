@@ -303,9 +303,11 @@ const recordManualPaymentApproval = ({ registration, event, actorId, client = db
   baseAmount: registration.base_amount ?? registration.ticket_price ?? 0,
   buyerTotal: registration.buyer_total ?? registration.ticket_price ?? 0,
   platformFee: registration.identifikte_fee_amount || 0,
+  platformFeeStatus: registration.identifikte_fee_amount > 0 ? 'requested' : null,
   entryType: LEDGER_ENTRY_TYPES.MANUAL_PAYMENT_APPROVAL,
   idempotencyKey: `manual:${registration.id}:payment_approved`,
   metadata: {
+    platform_commission_collection: 'organization_receivable',
     actor_id: actorId || null,
     registration_source: registration.registration_source || null,
     payment_method: registration.payment_method || null,

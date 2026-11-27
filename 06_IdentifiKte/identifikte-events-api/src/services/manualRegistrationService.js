@@ -4,6 +4,7 @@ const { queueRegistrationQrEmail } = require('./registrationEmail');
 const { recordManualPaymentApproval } = require('./financialLedgerService');
 const { assertManualOperationsAllowed } = require('./emergencyControlService');
 const { resolveRegistrationParticipant } = require('./registrationParticipantService');
+const { quoteOrganizationCommission } = require('./billing/organizationCommission');
 
 const normalizeManualRegistrationInput = (input = {}) => ({
   ...input,
@@ -35,6 +36,8 @@ const createManualRegistration = async ({ client, eventId, organizationId, actor
 
     const isComplimentary = input.classification === 'COMPLIMENTARY';
     const amount = Number(input.amount || 0);
+    const commission = await quoteOrganizationCommission({ eventId, amount, currency: 'ARS', client });
+    const additionalData = { ...input.additionalData, organization_commission_snapshot: commission.snapshot };
     const paymentProvider = 'manual';
     const source = isComplimentary ? 'complimentary' : 'manual';
     const paymentMethod = isComplimentary ? input.paymentMethod : input.paymentMethod;
@@ -56,12 +59,12 @@ const createManualRegistration = async ({ client, eventId, organizationId, actor
         identifikte_fee_percent, approved_by, approved_at, registration_source,
         payment_method, manual_reason, manual_created_by, manual_created_at, updated_at, participant_profile_id
       ) VALUES ($1, $2, $3, $4, $5, $6, $7, 'paid', $8, $9, NOW(), NOW(),
-        $10, 'ARS', $7, $7, 0, 0, $11, NOW(), $12, $13, $14, $11, NOW(), NOW(), $15)
+        $10, 'ARS', $7, $7, $16, $17, $11, NOW(), $12, $13, $14, $11, NOW(), NOW(), $15)
       RETURNING *`,
       [
         eventId, lockedEvent.organization_id, input.fullName, input.email.toLowerCase(), input.phone || null,
-        input.ticketType || null, amount, JSON.stringify(input.additionalData || {}), input.notes || null,
-        paymentProvider, actorId, source, paymentMethod, input.reason, participantProfile.id,
+        input.ticketType || null, amount, JSON.stringify(additionalData), input.notes || null,
+        paymentProvider, actorId, source, paymentMethod, input.reason, participantProfile.id, commission.amount, commission.feePercent,
       ]
     );
     const registration = insert.rows[0];

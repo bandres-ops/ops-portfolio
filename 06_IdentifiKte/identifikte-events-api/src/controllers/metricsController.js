@@ -2,6 +2,7 @@ const db = require('../config/database');
 const { getMetricsJSON } = require('../observability/metrics');
 const { tenantStore } = require('../middleware/tenantContext');
 const { AppError } = require('../middleware/errorHandler');
+const { safeSpreadsheetText } = require('../utils/spreadsheetText');
 const { paidRegistration, grossTicketValue } = require('../services/metricsDefinitions');
 
 const getSuperAdminDashboard = async (req, res, next) => {
@@ -151,7 +152,8 @@ const exportData = async (req, res, next) => {
     
     if (data.length > 0) {
       worksheet.columns = Object.keys(data[0]).map(key => ({ header: key, key: key }));
-      worksheet.addRows(data);
+      worksheet.addRows(data.map((row) => Object.fromEntries(Object.entries(row)
+        .map(([key, value]) => [key, typeof value === 'string' ? safeSpreadsheetText(value) : value]))));
     }
 
     if (format === 'xlsx') {

@@ -228,11 +228,7 @@ const sanitizeFilenamePart = (value) =>
 // Spreadsheet applications may evaluate user-controlled text beginning with
 // these characters as a formula. Prefixing only dangerous text keeps normal
 // values and numeric cells unchanged while making CSV and XLSX exports safe.
-const safeSpreadsheetText = (value) => {
-  if (value === null || value === undefined) return value;
-  const text = String(value);
-  return /^[=+\-@]/.test(text) ? `'${text}` : text;
-};
+const { safeSpreadsheetText } = require('../utils/spreadsheetText');
 
 const buildFinanceWorkbook = async (report, { eventPage = 1, eventLimit = MAX_EXPORT_ROWS } = {}) => {
   const workbook = new ExcelJS.Workbook();

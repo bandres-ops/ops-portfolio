@@ -85,6 +85,19 @@ const makeClient = ({ duplicate = false, paymentError = null } = {}) => {
 };
 
 describe('SaaS Mercado Pago webhook', () => {
+  it('does not activate or extend a plan from preapproval authorization alone', async () => {
+    const client = makeClient();
+    vi.spyOn(db.pool, 'connect').mockResolvedValue(client);
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({
+      id: 'mp-preapproval', external_reference: 'subscription-1', status: 'authorized',
+    }) }));
+    const res = response();
+    const next = vi.fn();
+    await saasWebhook(signedRequest({ id: 'authorization-only', type: 'subscription_preapproval', data: { id: 'mp-preapproval' } }), res, next);
+    expect(next).not.toHaveBeenCalled();
+    expect(client.queries).toContain('COMMIT');
+    expect(client.queries.some((sql) => /status\s*=\s*'active'|current_period_end\s*=|UPDATE organizations/.test(sql))).toBe(false);
+  });
   it('confirms an explicitly remediated ARS invoice with the provider ARS currency', async () => {
     const queries = [];
     const client = { query: vi.fn(async (sql) => {

@@ -3,6 +3,7 @@ const { AppError } = require('../../middleware/errorHandler');
 const { generateInvoice, getOrganizationPayerEmail } = require('./billingService');
 const MercadoPagoBillingAdapter = require('./mercadoPagoAdapter');
 const mpAdapter = new MercadoPagoBillingAdapter();
+const { reuseSubscriptionCheckout } = require('./subscriptionRenewal');
 
 /**
  * Get current active subscription for an organization.
@@ -43,20 +44,24 @@ const changePlan = async (organizationId, newPlanId) => {
 
   try {
     await client.query('BEGIN');
+    // Serialize even when no subscription row exists yet. A pending row is
+    // committed before contacting the provider and protects uncertain retries.
+    await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`subscription-checkout:${organizationId}`]);
 
     // 1. Get current subscription
     const currentSubResult = await client.query(
       `
-        SELECT s.*, p.price as current_price
+        SELECT s.*, p.price as current_price,
+          (s.current_period_end <= NOW()) AS period_has_expired
         FROM subscriptions s
         JOIN plans p ON s.plan_id = p.id
         WHERE s.organization_id = $1 AND s.status = 'active'
         ORDER BY s.created_at DESC LIMIT 1
-        FOR UPDATE
+        FOR UPDATE OF s
       `,
       [organizationId]
     );
-    const currentSub = currentSubResult.rows[0];
+    let currentSub = currentSubResult.rows[0];
 
     // 2. Get the new plan
     const newPlanResult = await client.query(
@@ -70,6 +75,16 @@ const changePlan = async (organizationId, newPlanId) => {
       throw new AppError('Plan no encontrado', 404);
     }
     const newPlan = newPlanResult.rows[0];
+
+    if (currentSub?.plan_id === newPlanId && currentSub.period_has_expired === true) {
+      const reused = await reuseSubscriptionCheckout(currentSub, newPlan, mpAdapter);
+      if (reused) {
+        await client.query('COMMIT');
+        transactionCommitted = true;
+        return reused;
+      }
+      currentSub = null;
+    }
 
     if (!currentSub && Number(newPlan.price) > 0) {
       const pendingResult = await client.query(

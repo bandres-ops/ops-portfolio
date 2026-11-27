@@ -52,4 +52,104 @@ export default defineConfig([
       'react-hooks/exhaustive-deps': 'error',
     },
   },
+  {
+    files: [
+      'src/hooks/useOperational*.js',
+      'src/components/operations/OperationalMapCanvas.jsx',
+      'src/components/operations/CheckpointEditor.jsx',
+      'src/components/operations/MapPopover.jsx',
+      'src/components/operations/StaffLocationPanel.jsx',
+      'src/components/operations/view/**/*.{js,jsx}',
+      'src/components/operations/layers/**/*.js',
+      'src/utils/requestOperationalLocations.js',
+      'src/utils/readOperationalLocationResults.js',
+      'src/utils/applyOperationalLiveSnapshot.js',
+      'src/utils/applyOperationalHistorySnapshot.js',
+      'src/utils/createOperationalAttendanceControl.js',
+      'src/utils/isInvalidOperationalCheckpoint.js',
+      'src/utils/operationalCheckpointData.js',
+      'src/utils/operationalAttendanceRows.js',
+    ],
+    rules: {
+      complexity: ['error', 20],
+      'max-lines': ['error', { max: 199 }],
+      'max-lines-per-function': ['error', { max: 199 }],
+      'react-hooks/exhaustive-deps': 'error',
+    },
+  },
+  {
+    files: ['src/pages/OperationalMapPage.jsx'],
+    rules: {
+      complexity: ['error', 20],
+      'max-lines': ['error', { max: 299 }],
+      'max-lines-per-function': ['error', { max: 299 }],
+      'react-hooks/exhaustive-deps': 'error',
+    },
+  },
+
+  {
+    files: [
+      'src/components/reports/finance/**/*.{js,jsx}',
+      'src/components/reports/FinancialReportCharts.jsx',
+      'src/components/reports/EventFinancialSummary.jsx',
+      'src/components/reports/OrganizationFinancialSummary.jsx',
+      'src/components/reports/FinancialReportFilters.jsx',
+      'src/components/reports/FinancialExportButton.jsx',
+      'src/hooks/useFinancialReport.js',
+      'src/hooks/useFinancialReportNavigation.js',
+      'src/utils/financialReportFormatting.js',
+    ],
+    rules: {
+      complexity: ['error', 20],
+      'max-lines': ['error', { max: 199 }],
+      'max-lines-per-function': ['error', { max: 199 }],
+    },
+  },
+  {
+    files: ['src/pages/FinancialDashboardPage.jsx'],
+    rules: {
+      complexity: ['error', 20],
+      'max-lines': ['error', { max: 299 }],
+      'max-lines-per-function': ['error', { max: 299 }],
+    },
+  },
+
+  {
+    files: [
+      'src/hooks/scanner/**/*.{js,jsx}',
+      'src/components/scanner/**/*.{js,jsx}',
+      'src/services/scanner/**/*.js',
+      'src/utils/scanner/**/*.js',
+      'src/services/offlineScannerSync.js',
+    ],
+    ignores: ['**/__tests__/**'],
+    rules: {
+      complexity: ['error', 20],
+      'max-lines': ['error', { max: 199 }],
+      'max-lines-per-function': ['error', { max: 199 }],
+      'react-hooks/exhaustive-deps': 'error',
+    },
+  },
+  {
+    files: ['src/pages/StaffScannerPage.jsx'],
+    rules: {
+      complexity: ['error', 20],
+      'max-lines': ['error', { max: 299 }],
+      'max-lines-per-function': ['error', { max: 299 }],
+    },
+  },
+  {
+    files: [
+      'src/components/automations/**/*.{js,jsx}',
+      'src/hooks/automations/**/*.js',
+      'src/utils/automations/**/*.js',
+    ],
+    ignores: ['**/__tests__/**'],
+    rules: {
+      complexity: ['error', 20],
+      'max-lines': ['error', { max: 199 }],
+      'max-lines-per-function': ['error', { max: 199 }],
+      'react-hooks/exhaustive-deps': 'error',
+    },
+  },
 ]);

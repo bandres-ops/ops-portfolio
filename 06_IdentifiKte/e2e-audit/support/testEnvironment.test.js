@@ -1,5 +1,7 @@
 const { afterEach, test } = require('node:test');
 const assert = require('node:assert/strict');
+const os = require('node:os');
+const path = require('node:path');
 const { configureTestEnvironment } = require('./testEnvironment');
 
 const keys = [
@@ -32,7 +34,8 @@ test('configures only the local ephemeral test database and fixed mock integrati
   assert.equal(process.env.PAYMENTS_ENABLED, 'true');
   assert.equal(process.env.USE_REDIS, 'false');
   assert.match(process.env.MERCADOPAGO_API_BASE_URL, /^http:\/\/127\.0\.0\.1:/);
-  assert.match(process.env.STORAGE_LOCAL_DIR, /^\/tmp\/identifikte-test-storage-/);
+  assert.equal(path.dirname(process.env.STORAGE_LOCAL_DIR), os.tmpdir());
+  assert.match(path.basename(process.env.STORAGE_LOCAL_DIR), /^identifikte-test-storage-/);
   assert.match(process.env.JWT_SECRET, /only$/);
 });
 
@@ -64,3 +67,4 @@ test('rejects a DATABASE_URL that differs from the validated test target', () =>
   process.env.DATABASE_URL = 'postgresql://testuser:pw@127.0.0.1:5432/other_database';
   assert.throws(configureTestEnvironment, /must match/);
 });
+

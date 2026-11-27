@@ -1,12 +1,13 @@
 const { defineConfig, devices } = require('@playwright/test');
+const desktop = { ...devices['Desktop Chrome'], channel: process.env.E2E_BROWSER_CHANNEL || undefined };
 
 module.exports = defineConfig({
   testDir: './tests',
-  testMatch: '**/critical-flows.spec.js',
-  fullyParallel: true,
+  testMatch: ['**/critical-flows.spec.js', '**/auth.spec.js', '**/admin-dashboard.spec.js'],
+  fullyParallel: false,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
-  workers: process.env.CI ? 1 : undefined,
+  workers: 1,
   reporter: process.env.CI ? [['line'], ['html', { open: 'never' }]] : 'list',
   use: {
     baseURL: process.env.E2E_ADMIN_URL || 'http://127.0.0.1:5175',
@@ -16,7 +17,13 @@ module.exports = defineConfig({
     screenshot: 'only-on-failure',
     video: 'retain-on-failure'
   },
-  projects: [{ name: 'critical', use: { ...devices['Desktop Chrome'] } }],
+  // Each fixture closes its database pool; separate projects prevent worker
+  // reuse across suites and keep their disposable database lifecycle isolated.
+  projects: [
+    { name: 'auth', testMatch: '**/auth.spec.js', use: desktop },
+    { name: 'dashboard', testMatch: '**/admin-dashboard.spec.js', use: desktop },
+    { name: 'critical', testMatch: '**/critical-flows.spec.js', use: desktop },
+  ],
   webServer: [
     {
       command: 'node support/mock-mercadopago.js',

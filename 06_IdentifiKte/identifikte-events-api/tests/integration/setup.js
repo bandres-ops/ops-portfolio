@@ -12,6 +12,7 @@ process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
 process.env.JWT_SECRET = process.env.TEST_JWT_SECRET || 'test-jwt-secret';
 
 process.env.JWT_REFRESH_SECRET = process.env.TEST_JWT_REFRESH_SECRET || 'test-refresh-secret';
+process.env.MFA_ENCRYPTION_KEY ||= 'integration-test-mfa-encryption-key-32-bytes-only';
 process.env.PERSISTED_CREDENTIALS_ENCRYPTION_KEY = process.env.TEST_PERSISTED_CREDENTIALS_ENCRYPTION_KEY || Buffer.alloc(32, 7).toString('base64');
 process.env.PERSISTED_CREDENTIALS_KEY_VERSION = 'test-v1';
 process.env.PERSISTED_CREDENTIALS_LEGACY_JWT_SECRET = process.env.JWT_SECRET;

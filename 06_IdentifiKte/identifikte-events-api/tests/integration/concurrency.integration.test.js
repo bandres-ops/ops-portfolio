@@ -178,7 +178,17 @@ describe('Concurrency and Race Conditions (Capacity)', () => {
       .set(adminHeaders)
       .send({ notes: 'test' });
     
-    const qrCode = paidRes.body.data.registration.qr_code;
+    expect(paidRes.body.data.registration.qr_code).toBeTruthy();
+    // Concurrent event entry uses a permanent credential, never the email's kit QR.
+    const linked = await db.query('SELECT participant_profile_id FROM registrations_base WHERE id=$1', [regId]);
+    const organizer = await request(app).post('/api/auth/login').send({
+      email: fixtures.admin.email, password: fixtures.password,
+    });
+    const issued = await request(app)
+      .post(`/api/organization/participant-profiles/${linked.rows[0].participant_profile_id}/credentials`)
+      .set(authHeaders(organizer.body.data.accessToken)).send({});
+    expect(issued.status).toBe(201);
+    const qrCode = issued.body.data.qrPayload;
     
     // Crear Staff
     const staffUser = await createUser({

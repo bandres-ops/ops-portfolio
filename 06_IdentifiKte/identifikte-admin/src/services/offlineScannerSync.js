@@ -4,8 +4,17 @@ import { getPendingOfflineScans, settleOfflineScan } from './offlineScannerStore
 const terminalResults = new Set(['invalid', 'already_used', 'unpaid', 'no_registration', 'kit_only']);
 // Only explicit, understood scan rejections are terminal. Authentication,
 // authorization, rate limits, missing configuration and unknown errors may recover.
-const terminalRequestErrors = new Set(['INVALID_QR_FORMAT', 'INVALID_QR_PAYLOAD', 'INVALID_OFFLINE_SCAN_TIME']);
+const terminalRequestErrors = new Set([
+  'INVALID_QR_FORMAT',
+  'INVALID_QR_PAYLOAD',
+  'INVALID_OFFLINE_SCAN_TIME',
+]);
 const inFlight = new Map();
+
+const isTerminalRequestError = (response) =>
+  response?.status === 400 &&
+  response.data?.success === false &&
+  terminalRequestErrors.has(response.data.error?.code);
 
 export function classifyOfflineScanResponse(response) {
   if (response?.status >= 200 && response.status < 300 && response.data?.success === true) {
@@ -17,23 +26,24 @@ export function classifyOfflineScanResponse(response) {
       return { status: 'conflict', message: result.message || `Resolución del servidor: ${result.status}` };
     }
   }
-  if (response?.status === 400 && response.data?.success === false
-    && terminalRequestErrors.has(response.data.error?.code)) {
+  if (isTerminalRequestError(response)) {
     return { status: 'conflict', message: response.data.error.message || response.data.error.code };
   }
   return null;
 }
 
-const scopeKey = (scope) => JSON.stringify({
-  organizationId: scope?.organizationId,
-  userId: scope?.userId,
-  eventId: scope?.eventId,
-});
+const scopeKey = (scope) =>
+  JSON.stringify({
+    organizationId: scope?.organizationId,
+    userId: scope?.userId,
+    eventId: scope?.eventId,
+  });
 
-async function processPendingScans(scope) {
+async function processPendingScans(scope, isCurrent) {
   const eventId = scope?.eventId;
   const scans = await getPendingOfflineScans(scope);
   for (const scan of scans) {
+    if (!isCurrent()) break;
     let response;
     try {
       response = await api.post(`/api/events/${eventId}/scanner/scan`, {
@@ -53,11 +63,10 @@ async function processPendingScans(scope) {
   }
 }
 
-export function syncPendingOfflineScans(scope) {
+export function syncPendingOfflineScans(scope, isCurrent = () => true) {
   const key = scopeKey(scope);
   if (inFlight.has(key)) return inFlight.get(key);
-  const task = processPendingScans(scope).finally(() => inFlight.delete(key));
+  const task = processPendingScans(scope, isCurrent).finally(() => inFlight.delete(key));
   inFlight.set(key, task);
   return task;
 }
-

@@ -47,6 +47,9 @@ describe('public upload entitlement ordering', () => {
 
   it('continues with a valid upload when the organization has FILE_UPLOADS', async () => {
     await db.query("UPDATE organizations SET active_plan_id = (SELECT id FROM plans WHERE plan_code = 'pro') WHERE id = $1", [fixtures.freeEvent.organization_id]);
+    await db.query(`INSERT INTO subscriptions (organization_id, plan_id, status, current_period_start, current_period_end)
+      SELECT $1, id, 'active', NOW() - INTERVAL '1 day', NOW() + INTERVAL '1 month'
+      FROM plans WHERE plan_code = 'pro'`, [fixtures.freeEvent.organization_id]);
     StorageFactory.reset();
     const image = await sharp({ create: { width: 1, height: 1, channels: 3, background: '#123456' } }).png().toBuffer();
 

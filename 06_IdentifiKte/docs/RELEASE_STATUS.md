@@ -1,55 +1,54 @@
 # IdentifiKte — Estado único de release
 
-Este es el único documento autorizado para registrar la decisión de release de IdentifiKte. Los runbooks, manuales, documentos de arquitectura y políticas operativas siguen siendo documentación técnica; no constituyen evidencia de aprobación de una release.
+Este archivo registra la decisión de release. Los resultados históricos no aprueban automáticamente un candidato nuevo.
 
 ## Identificación
 
 | Campo | Valor |
 |---|---|
-| Fecha de evaluación | 2026-11-03 |
-| Rama | `main` |
-| SHA aprobado | `1552663b92bc4d49ac8732722f2a9f8416aa15e2` |
-| SHA corto | `1552663b` |
-| Commit | `fix(api): keep public upload lookup parameterized` |
-| Decisión final | **NO-GO** |
+| Fecha de evaluación | 2026-11-26 (Argentina) |
+| Base auditada de `main` | `3df024ed07966e09aadde913f0602b2fcb27111d` |
+| Correcciones candidatas | Rama local `codex/audit-fixes-20261126`; pendientes de revisión y publicación |
+| Decisión | **NO-GO para afirmar preparación comercial completa** |
 
-El SHA fue verificado en GitHub. Una prueba sólo figura como aprobada cuando existe evidencia vinculable al SHA o evidencia operacional explícita e independiente, como un backup identificado por nombre y checksum.
+Las correcciones de esta evaluación no se han desplegado. No se modificaron participantes, pagos, credenciales QR ni bases de producción.
 
-## Gate de release
+## Correcciones y evidencia local
 
-| Gate | Estado | Evidencia y alcance | Acción necesaria |
-|---|---|---|---|
-| CI crítico | **PASS declarado** | El equipo confirmó CI verde para `1552663b`. El estado combinado consultable del commit muestra despliegues Vercel exitosos. | Conservar el enlace de la ejecución completa de Actions como evidencia de la release. |
-| Auditoría de dependencias | **PASS declarado** | El equipo confirmó la auditoría de dependencias verde. | Conservar el artefacto o enlace del workflow correspondiente al SHA. |
-| Docker | **PENDIENTE** | El workflow `ci.yml` presente en `1552663b` no contiene `docker-smoke` y el script actual de smoke Docker no existe en ese SHA. Por lo tanto, el resultado Docker posterior no acredita este commit aprobado. | Ejecutar build sin caché de API y panel desde el contexto correcto; arrancar ambos contenedores; comprobar HTTP, `/health/ready`, usuario no-root y módulo compartido. Aprobar un SHA que contenga ese gate. |
-| Backup | **PASS** | Backup `identifikte-backup-2026-11-02T19-41-58Z-41512331060-1.dump`: 1.438.789 bytes, 1.298 entradas, SHA-256 `ff4746cad04c18f70c8d0fa9604bba1b1f9afbb396367cf914952d35e35cee43`, estado `BACKUP_VALID`, almacenado en bucket privado R2. | Mantener ejecución programada y alerta de fallo. |
-| Restauración | **PENDIENTE** | Existe workflow de restauración hacia PostgreSQL efímero, pero no se aportó una ejecución exitosa de restore para el backup anterior. | Ejecutar restauración aislada, verificar checksum, esquema y consultas mínimas; registrar duración para RTO. No restaurar sobre producción. |
-| Pagos automatizados | **PASS limitado** | El CI cubre lógica de Mercado Pago, firma, idempotencia y webhooks mediante pruebas automatizadas. | Mantener estas pruebas como gate obligatorio. |
-| Pago sandbox real | **PENDIENTE** | No existe evidencia de una compra sandbox completa con preferencia, pago aprobado y pendiente, webhook, QR, duplicado y refund. | Ejecutar el recorrido completo en sandbox y adjuntar IDs no secretos y resultados. |
-| Prueba de carga | **PENDIENTE** | Existe configuración k6, pero no se aportó una ejecución aprobada para este SHA ni métricas de inscripción, login, scanner y webhook. | Ejecutar k6, registrar volumen, tasa de error, p95/p99 y límites aceptados. |
+| Área | Cambio | Validación |
+|---|---|---|
+| Aislamiento de organizaciones | Se eliminó la caché compartida de métricas autenticadas y se indicó `private, no-store`. | Regresión HTTP con dos organizaciones ficticias. |
+| Webhook SaaS | La notificación pública llega a la verificación de firma sin necesitar sesión del panel. Las operaciones privadas conservan autenticación y contexto de organización. | Regresión HTTP de firma rechazada, notificación firmada y ruta privada. |
+| Integridad de facturación | Se validan importe, moneda y referencias; un pago pendiente puede confirmarse; las notificaciones duplicadas no duplican cobros ni renovaciones; se conservan reembolsos y contracargos. | Pruebas unitarias y tres integraciones con PostgreSQL 16.11 desechable: ciclo de estados, importe incorrecto y aprobaciones simultáneas. |
+| Facturas ya pagadas | Un segundo intento rechazado o cancelado no deshace el pago confirmado de la factura. | Tres casos unitarios. |
+| Exportación | CSV y métricas XLSX neutralizan texto interpretable como fórmulas, conservando los valores numéricos. | Regresión de exportación CSV y pruebas financieras existentes. |
+| Expo | Adaptación verificada por versión y hash de `query-string` al decodificador ESM corregido; actualizaciones compatibles del SDK 57. | Cuatro pruebas de URLs/Unicode/codificación inválida, comprobación de dependencias y exportación web/Android/iOS aprobadas. No equivale a una prueba en dispositivos. |
+| Proceso financiero | Se preparó inicio opcional, contexto por organización, parada y reporte de fallos. | Pruebas de ciclo de vida. `RUN_FINANCE_WORKER` permanece desactivado por defecto. |
+| Cobertura automática | Nuevo trabajo de integraciones con pagos ficticios y validación de Expo. Pruebas de autenticación/dashboard con cuentas creadas en la base temporal. | 200 casos únicos de integración aprobados en 26 suites: 22 suites de la ejecución ampliada, dos suites afectadas revalidadas y dos grupos separados de pagos desactivados/RLS. Repetir CI sobre el candidato publicado. |
 
-## Riesgos aceptados
+Lint y build del servidor aprobados. Suite unitaria completa: **929 aprobadas y una bloqueada** al crear un enlace simbólico por permisos del entorno Windows. Las 33 pruebas específicas de las correcciones y las cuatro de Expo aprobaron. La prueba de enlaces se conserva y debe aprobarse en Linux/CI.
 
-Estos riesgos pueden aceptarse temporalmente para desarrollo o un piloto interno, pero no sustituyen los gates pendientes:
+La configuración de navegador descubre diez pruebas en tres proyectos aislados. La ejecución local quedó bloqueada al iniciar Edge antes de poder evaluar la interfaz; no se declara aprobada. Las suites de QR históricos requieren además su fixture original, que no se sustituye por los datos sintéticos de estas integraciones.
 
-1. Repositorio privado sin protección efectiva de `main` si el plan de GitHub no permite aplicar la política deseada.
-2. Producción en una única instancia de capacidad limitada, sin redundancia demostrada.
-3. Advertencias de tamaño de bundles frontend; no bloquean compilación, pero afectan rendimiento inicial.
-4. Deuda estructural en controladores y páginas grandes, con refactorización progresiva y no una reescritura total.
-5. Alertas operativas externas y RPO/RTO todavía no demostrados con una restauración cronometrada.
+## Gates pendientes
 
-No se aceptan como riesgo residual para una release comercial los siguientes puntos: Docker sin comprobación del SHA, restore no probado, pago sandbox incompleto y carga no medida.
+| Gate | Estado / acción necesaria |
+|---|---|
+| CI del candidato | Publicar y ejecutar lint, builds, unitarias, integraciones y navegador del mismo SHA. Resolver cualquier fallo antes de fusionar. |
+| Infraestructura | Evaluar capacidad, disponibilidad y conectividad Redis de la instancia Render gratuita. El chequeo de salud puntual exitoso no demuestra disponibilidad sostenida. No se cambió el plan ni se asumieron costos. |
+| Proceso financiero en producción | Verificar si existe otro ejecutor externo y aprobar una única estrategia de ejecución antes de activar reconciliación. Su activación puede actualizar estados financieros existentes; esta evaluación no la habilita. |
+| Dependencias | Expo pasó de ocho a tres avisos moderados, sin avisos altos/críticos. Persisten avisos moderados/bajos en otros módulos. No aplicar degradaciones ni cambios mayores automáticos para ocultarlos. |
+| Pago sandbox real | Aportar recorrido completo con proveedor sandbox: pendiente, aprobado, webhook, duplicado y reembolso. Los mocks no acreditan este gate. |
+| Carga y dispositivos | Ejecutar carga con umbrales explícitos y validar los clientes nativos en dispositivos. |
+| QR históricos | Conservar y ejecutar el fixture original pre-migración en su entorno aislado. No inventar equivalencia con QR emitidos ni regenerarlos para probar. |
+| Docker | Conservar un smoke verificable del SHA candidato con salud y usuario no-root. |
+
+## Backup y restauración
+
+La ejecución histórica [41512723995](https://github.com/bandres-ops/ops-portfolio/actions/runs/41512723995) sí restauró y verificó un backup en PostgreSQL efímero (`RESTORE_OK`). Esto corrige el documento anterior, que la marcaba pendiente. El tiempo de la operación de restauración registrado fue aproximadamente un segundo; no demuestra por sí solo el RTO de recuperación de todo el servicio.
+
+El backup histórico `identifikte-backup-2026-11-02T19-41-58Z-41512331060-1.dump` tuvo SHA-256 `ff4746cad04c18f70c8d0fa9604bba1b1f9afbb396367cf914952d35e35cee43`. Mantener backups programados, verificación y alertas. No restaurar sobre producción para completar estos controles.
 
 ## Decisión
 
-**NO-GO para release comercial del SHA `1552663b`.**
-
-El código puede continuar en desarrollo y pruebas controladas. La decisión cambia a **GO** únicamente cuando:
-
-- el SHA candidato incluya y supere el smoke test Docker;
-- la restauración efímera del backup termine correctamente;
-- el flujo de pago sandbox real sea aprobado de extremo a extremo;
-- la prueba de carga cumpla umbrales explícitos;
-- CI y auditoría de dependencias permanezcan verdes en ese mismo SHA.
-
-Al promover un nuevo candidato, se reemplazan en este archivo el SHA, las evidencias, los riesgos aceptados y la decisión. No se crean informes paralelos ni documentos de estado por fase.
+Mantener **NO-GO** hasta completar los gates del candidato y las decisiones operativas pendientes. Aprobar por separado los bloques de correcciones; no mezclar su publicación con la fusión de las fases 1–4, que continuaban abiertas al auditar `main`. La fase 5 ya estaba integrada en la base auditada.

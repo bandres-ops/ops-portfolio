@@ -1,39 +1,34 @@
 const { test, expect } = require('@playwright/test');
+const { bootstrap, cleanup } = require('../support/e2eData');
 
-test.describe('Autenticación y RBAC', () => {
+let fixture;
+test.describe('Autenticación con cuentas desechables', () => {
+  test.beforeAll(async () => { fixture = await bootstrap(); });
+  test.afterAll(async () => { await cleanup(fixture); });
 
-  test('Superadmin Login y Logout', async ({ page }) => {
-    // Navigate to Admin UI (Assuming admin runs on 5173 and has a /login route)
-    await page.goto('/login');
-
-    // Fill the login form
-    await page.fill('#email', 'guzman.brian@proton.me');
-    await page.fill('#password', 'Arepill0#');
-    
-    // Submit
-    await page.click('button[type="submit"]');
-
-    // Wait for navigation to dashboard
-    await page.waitForURL('/dashboard');
-    
-    // Verify dashboard renders
-    await expect(page.locator('h1')).toContainText('Dashboard');
-
-    // Test Logout (assuming a logout button exists)
-    await page.click('text="Cerrar sesion"');
-    await page.waitForURL('/login');
-    await expect(page.locator('button[type="submit"]')).toBeVisible();
+  test('protege el dashboard sin sesión', async ({ page }) => {
+    await page.goto('/dashboard');
+    await expect(page).toHaveURL(/\/login$/);
   });
 
-  test('Error de Autenticación con clave incorrecta', async ({ page }) => {
+  test('rechaza una contraseña incorrecta', async ({ page }) => {
     await page.goto('/login');
-    await page.fill('#email', 'guzman.brian@proton.me');
-    await page.fill('#password', 'wrongpassword');
-    await page.click('button[type="submit"]');
-    
-    // Should show error banner
-    await expect(page.locator('.login-error')).toBeVisible();
-    await expect(page.url()).toContain('/login');
+    await page.getByLabel('Correo electrónico').fill(fixture.admin.email);
+    await page.getByLabel('Contraseña', { exact: true }).fill('synthetic-incorrect-password');
+    await page.getByRole('button', { name: /iniciar sesión/i }).click();
+    await expect(page.getByRole('alert')).toBeVisible();
+    await expect(page).toHaveURL(/\/login$/);
   });
 
+  test('inicia y cierra la sesión del organizador', async ({ page }) => {
+    await page.goto('/login');
+    await page.getByLabel('Correo electrónico').fill(fixture.admin.email);
+    await page.getByLabel('Contraseña', { exact: true }).fill(fixture.password);
+    await page.getByRole('button', { name: /iniciar sesión/i }).click();
+    await expect(page).toHaveURL(/\/dashboard$/);
+    await page.getByRole('button', { name: 'Cerrar sesión', exact: true }).click();
+    await expect(page).toHaveURL(/\/login$/);
+    await page.goto('/dashboard');
+    await expect(page).toHaveURL(/\/login$/);
+  });
 });

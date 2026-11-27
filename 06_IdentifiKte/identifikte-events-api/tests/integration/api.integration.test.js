@@ -1271,8 +1271,8 @@ describe('Public registration', () => {
     const historicalRegistrationId = historicalResponse.body.data.registration.id;
 
     await db.query('UPDATE events_base SET start_date=$1, end_date=$2 WHERE id=$3', [
-      new Date(Date.now() - 2 * 60 * 60_000).toISOString().replace('T', ' ').replace('Z', ''),
-      new Date(Date.now() - 60_000).toISOString().replace('T', ' ').replace('Z', ''),
+      new Date(Date.now() - 48 * 60 * 60_000).toISOString().replace('T', ' ').replace('Z', ''),
+      new Date(Date.now() - 24 * 60 * 60_000).toISOString().replace('T', ' ').replace('Z', ''),
       expiredEvent.id,
     ]);
 
@@ -1457,7 +1457,7 @@ describe('Mercado Pago webhook', () => {
 });
 
 describe('QR generation and check-in', () => {
-  it('generates a QR on mark-paid and validates it on scan', async () => {
+  it('keeps the emailed QR for kits and validates a permanent credential on event scan', async () => {
     const adminLogin = await request(app).post('/api/auth/login').send({
       email: fixtures.admin.email,
       password: fixtures.password,
@@ -1482,13 +1482,33 @@ describe('QR generation and check-in', () => {
 
     await expect(fs.access(getQrImagePath(qrCode))).resolves.toBeUndefined();
 
+    const kitOnly = await request(app)
+      .post(`/api/events/${fixtures.paidEvent.id}/scanner/scan`)
+      .set(authHeaders(staffLogin.body.data.accessToken))
+      .send({ code: qrCode });
+    expect(kitOnly.status).toBe(200);
+    expect(kitOnly.body.data.status).toBe('kit_only');
+    const unchanged = await db.query('SELECT checked_in FROM registrations_base WHERE id=$1', [fixtures.pendingRegistration.id]);
+    expect(unchanged.rows[0].checked_in).toBe(false);
+
+    // Synthetic identity in the disposable test database; never real issued QR.
+    const identity = await db.query('INSERT INTO participant_identities(created_in_organization_id) VALUES($1) RETURNING id', [fixtures.admin.organization_id]);
+    const profile = await db.query(`INSERT INTO organization_participant_profiles(organization_id,participant_identity_id,full_name)
+      VALUES($1,$2,'Synthetic scanner participant') RETURNING id`, [fixtures.admin.organization_id, identity.rows[0].id]);
+    await db.query('UPDATE registrations_base SET participant_profile_id=$1 WHERE id=$2', [profile.rows[0].id, fixtures.pendingRegistration.id]);
+    const issued = await request(app)
+      .post(`/api/organization/participant-profiles/${profile.rows[0].id}/credentials`)
+      .set(authHeaders(adminLogin.body.data.accessToken)).send({});
+    expect(issued.status).toBe(201);
+    const permanentCode = issued.body.data.qrPayload;
+
     const auditWriteError = vi.spyOn(logger, 'error').mockImplementation(() => logger);
     let checkinAudit;
     try {
       const scanResponse = await request(app)
         .post(`/api/events/${fixtures.paidEvent.id}/scanner/scan`)
         .set(authHeaders(staffLogin.body.data.accessToken))
-        .send({ code: qrCode });
+        .send({ code: permanentCode });
 
       expect(scanResponse.status).toBe(200);
       expect(scanResponse.body.data.status).toBe('valid');
@@ -1518,8 +1538,9 @@ describe('QR generation and check-in', () => {
         organization_id: fixtures.paidEvent.organization_id,
       });
       expect(checkinAudit.timestamp).toBeInstanceOf(Date);
-      expect(checkinAudit.details).toMatchObject({ checkin_method: 'QR' });
+      expect(checkinAudit.details).toMatchObject({ checkin_method: 'QR_PERMANENT' });
       expect(JSON.stringify(checkinAudit)).not.toContain(qrCode);
+      expect(JSON.stringify(checkinAudit)).not.toContain(permanentCode);
       expect(auditWriteError.mock.calls.flat().some((entry) =>
         entry?.action === 'checkin_qr' && entry?.errorCode === 'AUDIT_WRITE_FAILED'
       )).toBe(false);

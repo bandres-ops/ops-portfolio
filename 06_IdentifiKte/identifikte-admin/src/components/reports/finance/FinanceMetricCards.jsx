@@ -1,7 +1,7 @@
 export default function FinanceMetricCards({ financeCards }) {
   return (
     <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      {financeCards.map(({ label, value, icon: Icon }) => (
+      {financeCards.map(({ label, value, detail, icon: Icon }) => (
         <div
           key={label}
           className="flex min-h-28 items-center gap-4 rounded-xl border border-border bg-surface px-5 py-4"
@@ -12,6 +12,7 @@ export default function FinanceMetricCards({ financeCards }) {
           <div>
             <p className="text-sm text-text-secondary">{label}</p>
             <p className="mt-1 text-3xl font-bold tracking-[-0.035em] text-text-primary">{value}</p>
+            {detail && <p className="mt-2 text-xs text-text-secondary">{detail}</p>}
           </div>
         </div>
       ))}

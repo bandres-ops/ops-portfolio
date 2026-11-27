@@ -2,8 +2,10 @@ const db = require('../../config/database');
 const financeRepository = require('../../repositories/FinanceRepository');
 const { getConsumedOptions } = require('../registrationCore');
 const { normalizeRegistrationFormSchema } = require('../registrationFormSchema');
-const { resolveEventBillingContext } = require('../billing/planResolutionService');
-const { buildFinanceReport, toNumber } = require('./financeCalculations');
+const { resolveEventBillingContext, resolveOrganizationBillingContext } = require('../billing/planResolutionService');
+const { buildFinanceReport } = require('./financeCalculations');
+const { getRecordedFees } = require('../../repositories/registrationFeeRepository');
+const { buildRecordedFees } = require('./recordedFees');
 const getFinanceReport = async ({ eventId = null, organizationId = null } = {}) => {
   const summaryResultRows = await financeRepository.getSummaryMetrics(eventId, organizationId);
   const monthlyResultRows = await financeRepository.getMonthlyMetrics(eventId, organizationId);
@@ -23,7 +25,7 @@ const getFinanceReport = async ({ eventId = null, organizationId = null } = {}) 
       /* Preserve unavailable/invalid add-on data without inventing amounts. */
     }
   }
-  return buildFinanceReport({
+  const report = buildFinanceReport({
     eventId,
     organizationId,
     summaryResultRows,
@@ -36,6 +38,8 @@ const getFinanceReport = async ({ eventId = null, organizationId = null } = {}) 
     projectedResultRows,
     consumedByRow,
   });
+  report.summary.platformFees = buildRecordedFees(await getRecordedFees({ eventId, organizationId }));
+  return report;
 };
 const getEventFinanceReport = async (eventId) => {
   const report = await getFinanceReport({ eventId });
@@ -55,29 +59,26 @@ const getEventFinanceReport = async (eventId) => {
 const getOwnerFinanceReport = async (organizationId) => {
   const report = await getFinanceReport({ organizationId });
   const orgRes = await db.query(
-    `SELECT o.currency, (p.limits->>'marketplace_fee_percent')::numeric AS fee_percent
+    `SELECT o.currency
        FROM organizations o
-       LEFT JOIN plans p ON o.active_plan_id = p.id
        WHERE o.id = $1`,
     [organizationId]
   );
   report.summary.defaultCurrency = orgRes.rows[0]?.currency || 'ARS';
-  report.summary.feePercent = orgRes.rows[0]?.fee_percent == null ? null : Number(orgRes.rows[0].fee_percent);
+  report.summary.feePercent = (await resolveOrganizationBillingContext(organizationId)).feePercent;
   return report;
 };
 const getOrganizationExportReport = async (organizationId) => {
   const report = await getFinanceReport({ organizationId });
   const organizationResult = await db.query(
-    `SELECT o.name, o.currency,
-        (p.limits->>'marketplace_fee_percent')::numeric AS fee_percent
+    `SELECT o.name, o.currency
        FROM organizations o
-       LEFT JOIN plans p ON p.id = o.active_plan_id
        WHERE o.id = $1`,
     [organizationId]
   );
   const organization = organizationResult.rows[0] || {};
   report.summary.defaultCurrency = organization.currency || 'ARS';
-  report.summary.feePercent = organization.fee_percent == null ? null : toNumber(organization.fee_percent);
+  report.summary.feePercent = (await resolveOrganizationBillingContext(organizationId)).feePercent;
 
   return { report, organization };
 };

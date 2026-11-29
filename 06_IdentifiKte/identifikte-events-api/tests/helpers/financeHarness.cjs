@@ -34,7 +34,7 @@ const row = (currency = 'ARS', amount = '100.01') => ({
   month_start: '2026-11-01',
   day_start: '2026-11-21',
 });
-const runFinanceScenario = async (scenario, { legacySource, legacyExportSource } = {}) => {
+const runFinanceScenario = async (scenario, { legacySource, legacyExportSource, currentFeePercent = 8 } = {}) => {
   const { trace, financeRepository, platformResults } = buildFinanceScenarioFixtures({
     scenario,
     row,
@@ -50,7 +50,17 @@ const runFinanceScenario = async (scenario, { legacySource, legacyExportSource }
   };
   const stubs = {
     database: db,
+    manualCommissionReport: {
+      loadManualCommissionReport: async ({ periodStart }) => ({ accounts: [], rows: [], periodStart }),
+      addManualCommissionReport: require('../../src/services/finance/manualCommissionCalculations').addManualCommissionReport,
+    },
     FinanceRepository: financeRepository,
+    registrationFeeRepository: {
+      getRecordedFees: async (scope) => {
+        trace.push(['recordedFees', scope]);
+        return scenario === 'empty' ? [] : [{ currency: 'ARS', fee_percent: '8', amount_minor: '800', unknown_count: 0 }];
+      },
+    },
     registrationCore: {
       getConsumedOptions: async (_db, eventId) => {
         trace.push(['consumed', eventId]);
@@ -62,6 +72,10 @@ const runFinanceScenario = async (scenario, { legacySource, legacyExportSource }
       calculateRegistrationTotal: () => 0,
     },
     planResolutionService: {
+      resolveOrganizationBillingContext: async (organizationId) => {
+        trace.push(['organizationBilling', organizationId]);
+        return { feePercent: currentFeePercent };
+      },
       resolveEventBillingContext: async (eventId) => {
         trace.push(['billing', eventId]);
         return { feePercent: 8 };

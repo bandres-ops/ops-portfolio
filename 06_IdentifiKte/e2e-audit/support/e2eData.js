@@ -139,6 +139,28 @@ const cleanup = async (fixture) => {
   await db.pool.end();
 };
 
-module.exports = { bootstrap, addStaffToEvent, cleanup };
+const addCommissionFixture = async (fixture) => {
+  const id = crypto.randomUUID();
+  const email = `e2e-commission-${id.slice(0, 8)}@example.test`;
+  await createUser({ id, email, fullName: 'E2E Commission Superadmin', role: 'superadmin', organizationId: fixture.organizationA });
+  const eventId = crypto.randomUUID();
+  await createEvent({ id: eventId, organizationId: fixture.organizationA, adminId: fixture.admin.id,
+    name: 'E2E Commission Event', slug: `commission-${eventId}` });
+  await db.query(`INSERT INTO registrations_base(event_id,organization_id,full_name,email,phone,ticket_type,
+    ticket_price,payment_status,currency,base_amount,buyer_total,identifikte_fee_percent,identifikte_fee_amount,additional_data)
+    VALUES($1,$2,'E2E Commission Participant',$3,'555','General',1000,'paid','ARS',1000,1000,10,100,
+      '{"organization_commission_snapshot":{}}'::jsonb)`, [eventId, fixture.organizationA, `participant-${id}@example.test`]);
+  const organization = await db.query('SELECT name FROM organizations WHERE id=$1', [fixture.organizationA]);
+  return { ...fixture, superadmin: { id, email }, commissionOrganizationName: organization.rows[0].name };
+};
+const addCardAuditFixture=async(fixture)=>{
+ const profileId=await db.withTenantTransaction(fixture.organizationA,async client=>{
+  const identity=(await client.query('INSERT INTO participant_identities(created_in_organization_id) VALUES($1) RETURNING id',[fixture.organizationA])).rows[0];
+  return (await client.query(`INSERT INTO organization_participant_profiles(organization_id,participant_identity_id,full_name,card_data)
+    VALUES($1,$2,'E2E Audit Person','{"document_number":"E2E_OLD_DOC"}'::jsonb) RETURNING id`,[fixture.organizationA,identity.id])).rows[0].id;
+ });
+ return profileId;
+};
+module.exports = { bootstrap, addStaffToEvent, cleanup, addCommissionFixture,addCardAuditFixture };
 
 

@@ -1,4 +1,5 @@
 const db = require('../config/database');
+const { assertCompatibleDocumentLink } = require('../services/identity/profileDocumentChecks');
 const { AppError } = require('../middleware/errorHandler');
 const { recordAuditLog, getRequestIp, getRequestUserAgent } = require('../services/auditLogger');
 
@@ -12,7 +13,7 @@ const linkRegistrationProfile = async (req, res, next) => {
 
     const linked = await db.withTenantTransaction(organizationId, async (client) => {
       const registrationResult = await client.query(
-        `SELECT r.id, r.event_id, r.organization_id, r.participant_profile_id, r.checked_in
+        `SELECT r.id, r.event_id, r.organization_id, r.participant_profile_id, r.checked_in,r.additional_data
          FROM registrations_base r
          JOIN events_base e ON e.id=r.event_id AND e.organization_id=r.organization_id
          WHERE r.id=$1 AND r.event_id=$2 AND r.organization_id=$3
@@ -39,12 +40,13 @@ const linkRegistrationProfile = async (req, res, next) => {
       }
 
       const profileResult = await client.query(
-        `SELECT id, full_name FROM organization_participant_profiles
-         WHERE id=$1 AND organization_id=$2 FOR KEY SHARE`,
+        `SELECT id, full_name,card_data FROM organization_participant_profiles
+         WHERE id=$1 AND organization_id=$2 FOR UPDATE`,
         [req.body.participantProfileId, organizationId]
       );
       const profile = profileResult.rows[0];
       if (!profile) throw new AppError('Perfil no encontrado en esta organización.', 404, 'PARTICIPANT_PROFILE_NOT_FOUND');
+      await assertCompatibleDocumentLink(client,organizationId,profile,registration);
 
       const update = await client.query(
         `UPDATE registrations_base

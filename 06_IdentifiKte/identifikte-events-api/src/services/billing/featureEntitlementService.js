@@ -1,3 +1,4 @@
+const { currentOrganizationPlanJoins } = require('./currentPlanSql');
 const db = require('../../config/database');
 const { AppError } = require('../../middleware/errorHandler');
 
@@ -130,8 +131,7 @@ const resolveLimits = async (organizationId, eventId = null, client = db) => {
            event_plan.plan_code AS event_plan_code,
            o.plan_overrides AS organization_overrides
     FROM organizations o
-    JOIN plans base_plan ON o.active_plan_id = base_plan.id
-    LEFT JOIN subscriptions sub ON sub.organization_id = o.id AND sub.status = 'active'
+    ${currentOrganizationPlanJoins}
     LEFT JOIN plans sub_plan ON sub.plan_id = sub_plan.id
     LEFT JOIN events_base e ON e.id = $2 AND e.organization_id = o.id
     LEFT JOIN event_entitlements entitlement ON entitlement.event_id = e.id

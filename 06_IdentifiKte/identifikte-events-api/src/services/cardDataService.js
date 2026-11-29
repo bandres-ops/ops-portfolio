@@ -1,6 +1,9 @@
 const { AppError } = require('../middleware/errorHandler');
 const { recordAuditLog } = require('./auditLogger');
 const { resolveCardPersonalData, resolveCardSettings } = require('../../../shared/cardData.cjs');
+const { documentConflict } = require('./identity/documentIdentity');
+const {buildCardDataChanges}=require('./audit/cardDataAuditChanges');
+const privateAudit=require('./audit/cardDataAuditService');
 const loadPersonalData = async ({ client, organizationId, profiles, requireConsistentName = false }) => {
   if (!profiles.length) return new Map();
   const registrations = await client.query(`SELECT participant_profile_id,full_name,additional_data FROM registrations
@@ -8,6 +11,9 @@ const loadPersonalData = async ({ client, organizationId, profiles, requireConsi
     ORDER BY updated_at DESC,created_at DESC,id DESC`, [organizationId, profiles.map(p => p.id)]);
   return new Map(profiles.map(profile => {
     const linked = registrations.rows.filter(row => row.participant_profile_id === profile.id);
+    if (requireConsistentName && documentConflict(linked)) {
+      throw new AppError('Hay DNI distintos en las inscripciones de este perfil. Revisá Identidad antes de emitir o imprimir. Una corrección del carnet no elimina el conflicto de origen.',409,'CARD_PRINT_PARTICIPANT_DOCUMENT_CONFLICT');
+    }
     const normalizeName = value => String(value || '').trim().replace(/\s+/g, ' ').toLowerCase();
     if (requireConsistentName && profile.card_data?._name_override !== true && linked.some(row => normalizeName(row.full_name) !== normalizeName(profile.full_name))) {
       throw new AppError('El nombre del perfil no coincide con sus inscripciones. Revisá los datos del carnet en Participantes antes de imprimir.', 409, 'CARD_PRINT_PARTICIPANT_NAME_MISMATCH');
@@ -16,12 +22,18 @@ const loadPersonalData = async ({ client, organizationId, profiles, requireConsi
   }));
 };
 const updatePersonalData = async ({ client, organizationId, profileId, actor, input }) => {
+  const profile=(await client.query('SELECT id,full_name,card_data FROM organization_participant_profiles WHERE id=$1 AND organization_id=$2 FOR UPDATE',[profileId,organizationId])).rows[0];
+  if(!profile)throw new AppError('Participante no encontrado.',404,'PARTICIPANT_PROFILE_NOT_FOUND');
+  const resolved=(await loadPersonalData({client,organizationId,profiles:[profile]})).get(profileId);
+  const changes=buildCardDataChanges(profile,resolved,input);
+  if(!changes.length)return{updated:true};
+  const auditRecord=privateAudit.prepare(organizationId,profileId,changes);
   const { full_name, ...cardData } = input;
   if (full_name) cardData._name_override = true;
   const result = await client.query(`UPDATE organization_participant_profiles SET full_name=COALESCE($3,full_name),card_data=(card_data || $4::jsonb) || jsonb_build_object('_revision',gen_random_uuid()::text),updated_at=NOW()
     WHERE id=$1 AND organization_id=$2 RETURNING id`, [profileId, organizationId, full_name || null, JSON.stringify(cardData)]);
   if (!result.rows[0]) throw new AppError('Participante no encontrado.', 404, 'PARTICIPANT_PROFILE_NOT_FOUND');
-  await recordAuditLog({ client, organizationId, userId: actor.id, role: actor.role, action: 'participant.card_data_updated', entity: 'participant_profile', entityId: profileId, details: { fields: Object.keys(input) } });
+  await privateAudit.save(client,auditRecord,actor);
   return { updated: true };
 };
 const getSettings = async ({ client, organizationId }) => {

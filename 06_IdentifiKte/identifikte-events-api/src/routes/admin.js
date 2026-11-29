@@ -115,6 +115,8 @@ const { getVehicles, getVehicle, getVehiclePositions, getVehicleHistory, getVehi
 const { getVehicleAlertRule, saveVehicleAlertRule } = require('../controllers/vehicleOfflineAlertController');
 
 router.use('/:eventId', requireAuth, requireEventAccess);
+router.get('/:eventId/readiness', requireRole('owner', 'admin', 'superadmin'), requirePermission(PERMISSIONS.EVENT_STATS_READ),
+  validateRequest({ params: require('../controllers/eventReadinessController').params }), require('../controllers/eventReadinessController').get);
 
 router.get('/:eventId/public-page', requireRole('owner', 'admin'), publicEventPage.getAdminPage);
 router.patch('/:eventId/public-page', requireRole('owner', 'admin'), auditAction({ action: 'public_event_page.draft_updated', entity: 'public_event_page', getEventId: (req) => req.params.eventId }), publicEventPage.saveDraft);

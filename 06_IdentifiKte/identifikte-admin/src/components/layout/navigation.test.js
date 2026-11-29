@@ -8,7 +8,7 @@ describe('contextual navigation', () => {
 
     expect(labels).toEqual([
       'Todos los eventos',
-      'Preparar', 'Página pública', 'Equipo', 'Automatizaciones', 'Configuración',
+      'Preparar', 'Revisión del evento', 'Página pública', 'Equipo', 'Automatizaciones', 'Configuración',
       'Gestionar', 'Inscripciones', 'Reportes', 'Auditoría', 'Comercios',
       'Operar', 'Operación en vivo',
     ]);
@@ -20,7 +20,10 @@ describe('contextual navigation', () => {
     const links = buildOrganizationNavigation();
     expect(links.find((link) => link.label === 'Reportes')?.to).toBe('/reports');
     expect(links.find((link) => link.label === 'Pagos online')?.to).toBe('/finance/payments');
+    expect(links.find((link) => link.label === 'Operaciones pendientes')?.to).toBe('/operations/pending');
     expect(links.find((link) => link.label === 'Participantes')?.to).toBe('/participants');
+    expect(links.find((link) => link.label === 'Revisión de identidad')?.to).toBe('/identity-review');
+    expect(links.find((link) => link.label === 'Historial de lotes')?.to).toBe('/card-print-history');
     expect(links.find((link) => link.label === 'Diseño de carnets')?.to).toBe('/card-templates');
   });
 

@@ -13,6 +13,7 @@ describe('ParticipantsPage', () => {
     sessionStorage.clear();
     api.get.mockReset().mockImplementation((url) => {
       if (url === '/api/organization/participants') return Promise.resolve({ data: { data: { participants: [{ id: 'profile-1', full_name: 'Ada Participante', email: 'ada@example.test', card_number: '000123', card_status: 'ISSUED' }], total: 1 } } });
+      if (url === '/api/organization/participants/profile-1/print-readiness') return Promise.resolve({data:{data:{canPrint:true,participant:{id:'profile-1',full_name:'Ada Participante',document_number:'12345678',card_data:{_revision:'verified-revision'}}}}});
       if (url === '/api/organization/participants/profile-1') return Promise.resolve({ data: { data: {
         participant: { id: 'profile-1', full_name: 'Ada Participante', email: 'ada@example.test' },
         card: { card_number: '000123', operational_status: 'ISSUED' },
@@ -25,6 +26,32 @@ describe('ParticipantsPage', () => {
       if (url === '/api/organization/card-templates/active') return Promise.resolve({ data: { data: null } });
       return Promise.resolve({ data: { data: {} } });
     });
+  });
+
+  it('reopens an explicitly requested history job without resuming another saved job or issuing credentials', async () => {
+    const requested='00000000-0000-4000-8000-000000000010';
+    sessionStorage.setItem('card-print-job-resume',JSON.stringify({organizationId:'org-1',jobId:'saved-other-job',profileIds:['profile-1']}));
+    api.post.mockReset();
+    const original=api.get.getMockImplementation();
+    api.get.mockImplementation((url,...args)=>url.endsWith('/'+requested)?Promise.resolve({data:{data:{id:requested,status:'READY',items:[{status:'READY'}]}}}):original(url,...args));
+    render(<MemoryRouter initialEntries={['/participants?printJobId='+requested]}><ParticipantsPage/></MemoryRouter>);
+    await screen.findByRole('button',{name:'Descargar PDF'});
+    expect(api.get.mock.calls.some(([url])=>url.includes('saved-other-job'))).toBe(false);
+    expect(api.post).not.toHaveBeenCalled();
+  });
+
+  it('analyzes only the affected people handed off by history, without preparing a new job automatically', async () => {
+    const profile='00000000-0000-4000-8000-000000000020';
+    const original=api.get.getMockImplementation();
+    api.get.mockImplementation((url,...args)=>url==='/api/organization/card-templates'?Promise.resolve({data:{data:{templates:[{id:'template',name:'Publicada',status:'ACTIVE',active_version_id:'version',active_version_number:1}]}}}):original(url,...args));
+    api.post.mockReset().mockResolvedValue({data:{data:{total:1,counts:{NEEDS_ISSUE:1}}}});
+    render(<MemoryRouter initialEntries={['/participants?profileIds='+profile]}><ParticipantsPage/></MemoryRouter>);
+    await screen.findByText('1/25 seleccionados');expect(api.post).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button',{name:'Generar carnets'}));
+    await screen.findByRole('option',{name:/Publicada/});
+    fireEvent.click(screen.getByRole('button',{name:'Analizar operaciones'}));
+    await waitFor(()=>expect(api.post).toHaveBeenCalledWith('/api/organization/card-print-jobs/preflight',{profileIds:[profile],templateId:'template',templateVersionId:'version'}));
+    expect(api.post.mock.calls.every(([url])=>url.endsWith('/preflight'))).toBe(true);
   });
 
   it('translates carnet states and connects the person to linked event, payment, and attendance', async () => {
@@ -97,7 +124,9 @@ describe('ParticipantsPage', () => {
   });
 
   it('does not record physical printing when opening the print or save PDF dialog', async () => {
-    const print = vi.spyOn(window, 'print').mockImplementation(() => {});
+    const print = vi.spyOn(window, 'print').mockImplementation(() => {
+      expect(screen.getByLabelText('Documento / DNI')).toHaveValue('12345678');
+    });
     api.post.mockReset().mockResolvedValue({ data: { data: { card: { card_number: '000123' }, credential: { id: 'credential' }, qrPayload: 'sample-qr', participant: { fullName: 'Ada' } } } });
     render(<MemoryRouter><ParticipantsPage /></MemoryRouter>);
     fireEvent.click(await screen.findByRole('button', { name: 'Ver participante Ada Participante' }));
@@ -105,9 +134,25 @@ describe('ParticipantsPage', () => {
     const button = await screen.findByRole('button', { name: 'Imprimir / guardar PDF' });
     await waitFor(() => expect(button).toBeEnabled());
     fireEvent.click(button);
-    expect(print).toHaveBeenCalledOnce();
+    await waitFor(() => expect(print).toHaveBeenCalledOnce());
+    expect(api.get).toHaveBeenCalledWith('/api/organization/participants/profile-1/print-readiness');
     expect(api.post.mock.calls.some(([url]) => url.endsWith('/printed'))).toBe(false);
     print.mockRestore();
+  });
+
+  it('refuses to open printing when the identity check finds conflicting documents', async () => {
+    const print=vi.spyOn(window,'print').mockImplementation(()=>{});
+    const original=api.get.getMockImplementation();
+    api.get.mockImplementation((url,...args)=>url.endsWith('/print-readiness')
+      ?Promise.reject({response:{data:{error:{message:'DNI distintos en el perfil.'}}}}):original(url,...args));
+    api.post.mockReset().mockResolvedValue({data:{data:{card:{card_number:'000123'},credential:{id:'credential'},qrPayload:'sample',participant:{fullName:'Ada'}}}});
+    render(<MemoryRouter><ParticipantsPage/></MemoryRouter>);
+    fireEvent.click(await screen.findByRole('button',{name:'Ver participante Ada Participante'}));
+    fireEvent.click(await screen.findByRole('button',{name:'Reemplazar / reemitir'}));
+    const button=await screen.findByRole('button',{name:'Imprimir / guardar PDF'});
+    await waitFor(()=>expect(button).toBeEnabled());fireEvent.click(button);
+    expect(await screen.findByRole('alert')).toHaveTextContent('DNI distintos en el perfil.');
+    expect(print).not.toHaveBeenCalled();print.mockRestore();
   });
 
   it('filters by the chosen event, resets pagination and clears the previous selection', async () => {

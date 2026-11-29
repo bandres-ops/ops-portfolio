@@ -5,6 +5,7 @@ const { addPlatformOrganizationsSheet } = require('./addPlatformOrganizationsShe
 const { addPlatformMonthlySheet } = require('./addPlatformMonthlySheet');
 const { addPlatformAttentionSheet } = require('./addPlatformAttentionSheet');
 const ExcelJS = require('exceljs');
+const { addPlatformCommissionsSheet } = require('./addPlatformCommissionsSheet');
 
 const buildPlatformReportWorkbook = (report) => {
   const workbook = new ExcelJS.Workbook();
@@ -21,6 +22,7 @@ const buildPlatformReportWorkbook = (report) => {
   addPlatformMonthlySheet({ workbook, report });
 
   addPlatformAttentionSheet({ workbook, report });
+  addPlatformCommissionsSheet({ workbook, report });
   return workbook;
 };
 module.exports = { buildPlatformReportWorkbook };

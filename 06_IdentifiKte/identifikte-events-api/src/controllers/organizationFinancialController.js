@@ -50,7 +50,7 @@ const getOrganizationFinancialSummary = async (req, res, next) => {
           OR snap.marketplace_fee_confirmed IS NULL
           OR (snap.marketplace_fee_status IS DISTINCT FROM 'confirmed'
             AND NOT (snap.marketplace_fee_status IN ('partially_reversed','reversed') AND snap.marketplace_fee_reversed IS NOT NULL))
-        )))::int AS platform_fee_unknown_count,
+        ))))::int AS platform_fee_unknown_count,
         COALESCE(SUM(r.identifikte_fee_amount) FILTER (WHERE LOWER(r.payment_status) IN ('paid','approved')), 0) AS platform_fee_requested,
         COUNT(*) FILTER (WHERE LOWER(r.payment_status) IN ('paid','approved') AND r.identifikte_fee_amount IS NULL)::int AS platform_fee_requested_unknown_count,
         COALESCE(SUM(snap.processor_fee) FILTER (WHERE LOWER(r.payment_status) IN ('paid','approved')

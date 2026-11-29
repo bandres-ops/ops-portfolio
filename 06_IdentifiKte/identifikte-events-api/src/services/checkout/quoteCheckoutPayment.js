@@ -8,6 +8,7 @@ const { normalizePriceMode } = require('../ticketPricing');
 const { calculateTicketPrice } = require('../ticketPricing');
 
 const { AppError } = require('../../middleware/errorHandler');
+const { resolveCheckoutCollection, resolveCheckoutFeePercent } = require('./checkoutCollectionPolicy');
 const quoteCheckoutPayment = async ({
   event,
   client,
@@ -27,29 +28,26 @@ const quoteCheckoutPayment = async ({
   // Ticket sales always use the seller OAuth account, never the platform
   // credential or an event-level legacy override.
   const tenantToken = decryptIfEncrypted(orgQuery.rows[0]?.mp_access_token);
-  const feePercent = Number(billingContext.feePercent ?? 0);
-  const manualPaymentsEnabled =
-    event.settings?.payment_methods?.manual?.enabled === true ||
-    event.settings?.allow_offline_payments === true;
-  const manualCollection = !tenantToken && manualPaymentsEnabled;
+  const feePercent = resolveCheckoutFeePercent(billingContext, baseAmount);
+  const { manualPaymentsEnabled, manualCollection } = resolveCheckoutCollection(event, tenantToken);
 
   const pricingMode = normalizePriceMode(
     selectedTicket?.pricing_mode || event.settings?.ticket_pricing_mode,
     { legacyDefault: true }
   );
-  // Offline payments have no Marketplace split. Never describe or store a
-  // manual transfer as if IdentifiKte had collected the platform commission.
-  const appliedFeePercent = manualCollection ? 0 : feePercent;
+  // Offline sales accrue the plan commission against the organization; no
+  // marketplace split or extra participant charge is implied by this snapshot.
+  const appliedFeePercent = feePercent;
   const priceBreakdown = calculateTicketPrice({
     baseAmount,
     feePercent: appliedFeePercent,
-    pricingMode,
+    pricingMode: manualCollection ? 'final_price' : pricingMode,
     currency: orgCurrency,
   });
   const platformFeeAmount = priceBreakdown.identifikteFeeAmount;
   const buyerTotal = priceBreakdown.buyerTotal;
   additionalData.ticket_pricing_snapshot = buildTicketPricingSnapshot({
-    pricingMode,
+    pricingMode: priceBreakdown.pricingMode,
     selectedTicket,
     coreValues,
     priceBreakdown,
@@ -59,6 +57,10 @@ const quoteCheckoutPayment = async ({
     buyerTotal,
     orgCurrency,
   });
+  additionalData.organization_commission_snapshot = {
+    version: 1, fee_percent: feePercent, amount: platformFeeAmount, currency: orgCurrency,
+    collection: manualCollection ? 'organization_receivable' : 'marketplace_requested', captured_at: new Date().toISOString(),
+  };
   assertCheckoutPaymentAllowed({ buyerTotal });
 
   if (buyerTotal > 0 && !tenantToken && !manualPaymentsEnabled) {

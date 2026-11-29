@@ -1,6 +1,9 @@
 import ParticipantCardDataForm from '../features/cards/ParticipantCardDataForm';
+import ParticipantCardAuditHistory from '../features/cards/ParticipantCardAuditHistory';
+import { useValidatedCardPrint } from '../features/cards/useValidatedCardPrint';
+import {parsePrintSelection,validPrintJobId,printPdfFilename} from '../features/cards/printHistoryLinks';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Search, Users, Printer, RefreshCw, CreditCard, CheckCircle2, Ban, FileDown, X } from 'lucide-react';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
@@ -9,13 +12,19 @@ import { basicCardLayout } from '../features/cards/cardLayout';
 import { Sidebar } from '../components/layout/Sidebar';
 import { cardHistoryLabel, cardStatusLabel, credentialStatusLabel, credentialTypeLabel, registrationAttendanceLabel, registrationPaymentLabel } from '../utils/cardStatusLabels';
 
-const errorMessage = (error) => error?.response?.data?.message || 'No pudimos completar la acción.';
+const errorMessage = (error) => error?.response?.data?.error?.message || error?.response?.data?.message || 'No pudimos completar la acción.';
 
 export default function ParticipantsPage() {
   const { user } = useAuth();
+  const [searchParams] = useSearchParams();
+  const requestedPrintJob=searchParams.get('printJobId');
+  const requestedPrintSelection=searchParams.get('profileIds');
   const [items, setItems] = useState([]);
   const [query, setQuery] = useState('');
-  const [eventId, setEventId] = useState('');
+  const [eventId, setEventId] = useState(() => {
+    const requested = searchParams.get('eventId') || '';
+    return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requested) ? requested : '';
+  });
   const [events, setEvents] = useState([]);
   const [unlinkedRegistrations, setUnlinkedRegistrations] = useState(0);
   const [listLoading, setListLoading] = useState(false);
@@ -28,7 +37,7 @@ export default function ParticipantsPage() {
   const [busy, setBusy] = useState(false);
   const [branding, setBranding] = useState(null);
   const [activeTemplate, setActiveTemplate] = useState(null);
-  const [batchIds, setBatchIds] = useState([]);
+  const [batchIds, setBatchIds] = useState(()=>parsePrintSelection(requestedPrintSelection));
   const [batchOpen, setBatchOpen] = useState(false);
   const [batchTemplates, setBatchTemplates] = useState([]);
   const [batchTemplateId, setBatchTemplateId] = useState('');
@@ -52,6 +61,10 @@ export default function ParticipantsPage() {
     const response = await api.get(`/api/organization/participants/${id}`);
     setSelected(response.data.data);
   }, []);
+  const requestedProfile=searchParams.get('profileId');
+  useEffect(()=>{
+    if(requestedProfile&&/^[0-9a-f-]{36}$/i.test(requestedProfile)) loadDetail(requestedProfile).catch(e=>setError(errorMessage(e)));
+  },[requestedProfile,loadDetail]);
   useEffect(() => { api.get('/api/organization/participant-events').then(response => setEvents(response.data.data.events || [])).catch(() => setError('No pudimos cargar los eventos para filtrar participantes.')); }, []);
   useEffect(() => { loadList().catch((e) => setError(errorMessage(e))); }, [loadList]);
   useEffect(() => { api.get('/api/organization/branding').then((response) => setBranding(response.data.data?.branding || null)).catch(() => {}); }, []);
@@ -59,7 +72,7 @@ export default function ParticipantsPage() {
   useEffect(() => {
     try {
       const saved = JSON.parse(sessionStorage.getItem('card-print-job-resume') || 'null');
-      if (saved && saved.organizationId === (user?.organizationId || user?.organization_id) && Array.isArray(saved.profileIds)) {
+      if (saved && !requestedPrintJob && !requestedPrintSelection && saved.organizationId === (user?.organizationId || user?.organization_id) && Array.isArray(saved.profileIds)) {
         setEventId(saved.eventId || ''); setBatchIds(saved.profileIds); setBatchIdempotencyKey(saved.idempotencyKey || ''); setBatchJob(saved.jobId ? { id: saved.jobId, status: 'RECOVERING' } : null); setBatchOpen(true);
         setBatchTemplateId(saved.templateId || ''); setBatchVersionId(saved.templateVersionId || '');
         api.get('/api/organization/card-templates').then(async (templatesResponse) => {
@@ -72,7 +85,7 @@ export default function ParticipantsPage() {
         }).catch(() => setBatchError('No se pudo recuperar el trabajo.'));
       }
     } catch { sessionStorage.removeItem('card-print-job-resume'); }
-  }, [user?.organizationId, user?.organization_id]);
+  }, [user?.organizationId, user?.organization_id,requestedPrintJob,requestedPrintSelection]);
 
   const refreshParticipants = async () => {
     await Promise.all([loadList(), selected?.participant?.id ? loadDetail(selected.participant.id) : Promise.resolve()]);
@@ -116,7 +129,7 @@ export default function ParticipantsPage() {
     try {
       const response = await api.get(`/api/organization/card-print-jobs/${batchJob.id}/download`, { responseType: 'blob' });
       const objectUrl = URL.createObjectURL(response.data); const link = document.createElement('a');
-      link.href = objectUrl; link.download = `identifikte-cards-${batchJob.id}.pdf`; link.click(); URL.revokeObjectURL(objectUrl);
+      link.href = objectUrl; link.download = printPdfFilename(batchJob.id,response.headers); link.click(); URL.revokeObjectURL(objectUrl);
       setBatchJob((current) => ({ ...current, downloaded: true }));
       await refreshParticipants();
     } catch (e) {
@@ -126,12 +139,13 @@ export default function ParticipantsPage() {
     }
     finally { setBatchBusy(false); }
   };
-  const reopenPrintJob = async jobId => {
+  const reopenPrintJob = useCallback(async jobId => {
     setBatchBusy(true); setBatchError('');
     try { const response = await api.get('/api/organization/card-print-jobs/' + jobId); setBatchJob(response.data.data); setBatchAnalysis(null); setBatchOpen(true); }
     catch (requestError) { setError(requestError?.response?.data?.error?.message || 'No pudimos recuperar el trabajo de impresión.'); }
     finally { setBatchBusy(false); }
-  };
+  },[]);
+  useEffect(()=>{if(validPrintJobId(requestedPrintJob))void reopenPrintJob(requestedPrintJob);},[requestedPrintJob,reopenPrintJob]);
   const completeBatch = async () => {
     setBatchBusy(true); setBatchError('');
     try {
@@ -158,9 +172,7 @@ export default function ParticipantsPage() {
     } catch (e) { setError(errorMessage(e)); }
     finally { setBusy(false); }
   };
-  const printCard = () => {
-    if (oneTimeCard) window.print();
-  };
+  const printCard = useValidatedCardPrint({selected,oneTimeCard,setSelected,setOneTimeCard,setBusy,setError});
 
   const lastDownloadJob = selected?.history?.find(item => item.metadata?.stage === 'PDF_DOWNLOADED' && item.metadata?.credential_id === selected?.activeCredential?.id && item.metadata?.job_id)?.metadata.job_id;
   return (
@@ -183,7 +195,9 @@ export default function ParticipantsPage() {
             {!selected ? <p className="text-sm text-text-secondary">Seleccioná un participante para ver su perfil y carnet.</p> : <>
               <div className="flex items-start justify-between gap-3"><div><h2 className="text-xl font-bold">{selected.participant.full_name}</h2><p className="mt-1 text-sm text-text-secondary">{[selected.participant.email, selected.participant.phone].filter(Boolean).join(' · ') || 'Sin datos de contacto'}</p></div><button type="button" onClick={() => { setSelected(null); setOneTimeCard(null); }} className="min-h-10 shrink-0 rounded-lg border border-border px-3 text-sm font-semibold text-text-primary hover:bg-surface-hover"><span className="xl:hidden">Volver a participantes</span><span className="hidden xl:inline">Cerrar perfil</span></button></div>
               <div className="my-5 rounded-xl border border-border p-4"><div className="text-xs font-bold uppercase tracking-wider text-text-secondary">Carnet</div>{selected.card ? <><p className="mt-2 font-mono text-lg">N.º {selected.card.card_number}</p><p className="text-sm">Estado físico: {cardStatusLabel(selected.card.operational_status)}</p><p className="text-sm">Credencial: {selected.activeCredential ? credentialStatusLabel(selected.activeCredential.status) : 'Sin credencial activa'}</p></> : <p className="mt-2 text-sm">{selected.existingCredentialRequiresReissue ? 'Hay una credencial previa. Reemitila explícitamente para imprimir un carnet.' : 'Sin carnet emitido.'}</p>}</div>
-              <ParticipantCardDataForm key={selected.participant.id} participant={selected.participant} onSaved={refreshParticipants} />
+              <Link to={'/card-print-history?personId='+selected.participant.id} className="mb-4 inline-block text-sm text-brand-primary underline">Ver lotes y páginas de esta persona</Link>
+              <ParticipantCardDataForm key={selected.participant.id + (selected.participant.card_data?._revision || '')} participant={selected.participant} onSaved={refreshParticipants} />
+              <ParticipantCardAuditHistory key={'audit-'+selected.participant.id} profileId={selected.participant.id} revision={selected.participant.card_data?._revision}/>
               {oneTimeCard && <div className="print-card mb-5 text-slate-900">{activeTemplate ? <div className="flex flex-col gap-3">{[{ name: 'front', label: 'Frente' }, ...(activeTemplate.back_layout ? [{ name: 'back', label: 'Reverso' }] : [])].map((side) => <div key={side.name}><p className="mb-1 text-xs text-text-secondary">{side.label}</p><CardLayoutRenderer layout={{ width_mm: Number(activeTemplate.width_mm), height_mm: Number(activeTemplate.height_mm), orientation: activeTemplate.orientation, bleed_mm: Number(activeTemplate.bleed_mm), safe_margin_mm: Number(activeTemplate.safe_margin_mm), front: activeTemplate.front_layout, back: activeTemplate.back_layout }} sideName={side.name} data={{ organization: { name: user?.organizationName || user?.organization?.name || 'Organización', logo: branding?.logo_url || null, branding }, participant: { ...selected.participant, fullName: selected.participant.full_name }, card: { cardNumber: oneTimeCard.card.card_number }, credential: { qr: oneTimeCard.qrPayload } }} /></div>)}</div> : <div className="flex flex-col gap-3">{['front', 'back'].map(side => <CardLayoutRenderer key={side} layout={basicLayout} sideName={side} data={{ organization: { name: user?.organizationName || user?.organization?.name || "Organización", logo: branding?.logo_url || null }, participant: { fullName: oneTimeCard.participant.full_name }, card: { cardNumber: oneTimeCard.card.card_number }, credential: { qr: oneTimeCard.qrPayload } }} />)}</div>}</div>}
               {oneTimeCard && <p className="mb-4 text-xs text-amber-700">El QR aparece una sola vez en esta sesión. Imprimí o guardá como PDF ahora. No se almacena; si se pierde, requiere reemplazar la credencial.</p>}
               <div className="flex flex-wrap gap-2">{!selected.card && !selected.existingCredentialRequiresReissue && <button disabled={busy} onClick={() => act('issue')} className="flex items-center gap-2 rounded-lg bg-brand-primary px-3 py-2 text-sm font-bold text-slate-950"><CreditCard size={16} />Emitir carnet</button>}{selected.existingCredentialRequiresReissue && <button disabled={busy} onClick={() => act('replace', { reason: 'Reemisión explícita para impresión de carnet' })} className="flex items-center gap-2 rounded-lg bg-amber-500 px-3 py-2 text-sm font-bold text-black"><RefreshCw size={16} />Reemitir explícitamente</button>}{selected.card && selected.card.operational_status !== 'CANCELLED' && <>{selected.activeCredential && !selected.card.physically_printed_at && <button disabled={busy} onClick={() => { if (window.confirm('¿Confirmás que el carnet físico ya está impreso? Abrir o descargar el PDF no confirma la impresión.')) act('printed'); }} className="rounded-lg border border-border px-3 py-2 text-sm">Marcar carnet impreso</button>}<button disabled={busy || oneTimeCard} onClick={() => act('replace', { reason: 'Reimpresión solicitada por administración' })} className="flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm"><RefreshCw size={16} />Reemplazar / reemitir</button><button disabled={busy || !oneTimeCard} onClick={printCard} className="flex items-center gap-2 rounded-lg bg-brand-primary px-3 py-2 text-sm font-bold text-slate-950 disabled:opacity-40"><Printer size={16} />Imprimir / guardar PDF</button><button disabled={busy || selected.card.operational_status === 'DELIVERED'} onClick={() => act('deliver')} className="flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm"><CheckCircle2 size={16} />Marcar entregado</button>{selected.activeCredential && <button disabled={busy} onClick={() => { if (window.confirm('¿Revocar la credencial QR? El carnet seguirá existiendo.')) act('credential/revoke', { reason: 'Revocación administrativa' }); }} className="flex items-center gap-2 rounded-lg border border-amber-500/40 px-3 py-2 text-sm text-amber-700">Revocar credencial</button>}<button disabled={busy} onClick={() => { if (window.confirm('¿Cancelar el carnet y revocar la credencial física activa?')) act('cancel', { reason: 'Cancelación administrativa' }); }} className="flex items-center gap-2 rounded-lg border border-red-500/40 px-3 py-2 text-sm text-red-600"><Ban size={16} />Cancelar carnet</button></>}{oneTimeCard && !selected.card && <button disabled={busy} onClick={printCard} className="flex items-center gap-2 rounded-lg bg-brand-primary px-3 py-2 text-sm font-bold text-slate-950"><Printer size={16} />Imprimir / guardar PDF</button>}</div>
@@ -200,7 +214,7 @@ export default function ParticipantsPage() {
       {batchOpen && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"><section role="dialog" aria-modal="true" aria-labelledby="batch-title" className="max-h-[90vh] w-full max-w-2xl overflow-auto rounded-2xl bg-surface p-5 text-text-primary shadow-xl"><header className="mb-4 flex items-start justify-between"><div><p className="text-xs font-bold uppercase tracking-wider text-brand-primary">Carnets · lote</p><h2 id="batch-title" className="text-xl font-bold">Generar carnets</h2><p className="text-sm text-text-secondary">Hasta 25 perfiles por trabajo. Tenés una hora para descargar el PDF preparado; el carnet no vence.</p></div><button onClick={() => setBatchOpen(false)} aria-label="Cerrar" className="rounded p-2"><X size={18} /></button></header>
         {batchError && <div role="alert" className="mb-3 rounded border border-red-500/30 p-3 text-sm">{batchError}</div>}
         {!batchJob && <><p className="mb-2 text-sm">Perfiles seleccionados: <strong>{batchIds.length}</strong></p><label className="mb-4 block text-sm">Plantilla publicada<select value={batchTemplateId} onChange={(event) => { const chosen = batchTemplates.find((item) => item.id === event.target.value); setBatchTemplateId(event.target.value); setBatchVersionId(chosen?.active_version_id || ''); setBatchAnalysis(null); }} className="mt-1 w-full rounded border border-border bg-background p-2"><option value="">Selecciona una plantilla</option>{batchTemplates.map((template) => <option key={template.id} value={template.id}>{template.name} · v{template.active_version_number}</option>)}</select></label><button onClick={analyzeBatch} disabled={batchBusy || !batchIds.length || !batchTemplateId} className="rounded bg-brand-primary px-4 py-2 font-semibold text-slate-950 disabled:opacity-40">Analizar operaciones</button></>}
-        {batchAnalysis && <div className="mt-4 rounded-xl border border-border p-4"><h3 className="font-semibold">Resumen de preflight</h3><ul className="mt-2 space-y-1 text-sm"><li>Total: {batchAnalysis.total}</li><li>Emitir: {batchAnalysis.counts.NEEDS_ISSUE || 0}</li><li>Reemplazar: {batchAnalysis.counts.NEEDS_REPLACE || 0}</li><li>Bloqueados: {(batchAnalysis.counts.BLOCKED_CANCELLED || 0) + (batchAnalysis.counts.BLOCKED_INVALID || 0)}</li></ul>{batchAnalysis.participants?.filter(item => !item.operation).map(item => <div key={item.profileId} className="mt-3 rounded-lg border border-amber-500/40 p-3 text-sm"><p>{item.fullName || 'Participante'}: {item.openJobId ? 'Ya tiene un lote de impresión abierto. Abrilo para descargarlo o continuar sin generar otra credencial.' : item.classification === 'BLOCKED_CANCELLED' ? 'El carnet está cancelado y no puede imprimirse.' : 'No está disponible para imprimir.'}</p>{item.openJobId && <button type="button" disabled={batchBusy} onClick={() => reopenPrintJob(item.openJobId)} className="mt-2 rounded border border-border px-3 py-2">Abrir lote existente</button>}</div>)}{batchAnalysis.replacementsRequireConfirmation && <label className="mt-3 flex gap-2 text-sm"><input type="checkbox" checked={batchConsent} onChange={(event) => setBatchConsent(event.target.checked)} />Confirmo reemplazar las credenciales indicadas; sus QR anteriores dejarán de validar.</label>}<button onClick={prepareBatch} disabled={batchBusy || !(batchAnalysis.counts.NEEDS_ISSUE || batchAnalysis.counts.NEEDS_REPLACE) || (batchAnalysis.replacementsRequireConfirmation && !batchConsent)} className="mt-4 rounded bg-amber-500 px-4 py-2 font-semibold text-black disabled:opacity-40">{batchBusy ? 'Preparando…' : 'Confirmar y preparar'}</button></div>}
+        {batchAnalysis && <div className="mt-4 rounded-xl border border-border p-4"><h3 className="font-semibold">Resumen de preflight</h3><ul className="mt-2 space-y-1 text-sm"><li>Total: {batchAnalysis.total}</li><li>Emitir: {batchAnalysis.counts.NEEDS_ISSUE || 0}</li><li>Reemplazar: {batchAnalysis.counts.NEEDS_REPLACE || 0}</li><li>Bloqueados: {(batchAnalysis.counts.BLOCKED_CANCELLED || 0) + (batchAnalysis.counts.BLOCKED_INVALID || 0) + (batchAnalysis.counts.BLOCKED_IDENTITY_DOCUMENT || 0)}</li></ul>{batchAnalysis.participants?.filter(item => !item.operation).map(item => <div key={item.profileId} className="mt-3 rounded-lg border border-amber-500/40 p-3 text-sm"><p>{item.fullName || 'Participante'}: {item.blockedReason || (item.openJobId ? 'Ya tiene un lote de impresión abierto. Abrilo para descargarlo o continuar sin generar otra credencial.' : item.classification === 'BLOCKED_IDENTITY_DOCUMENT' ? 'DNI distintos en las inscripciones vinculadas. Revisá Identidad antes de imprimir.' : item.classification === 'BLOCKED_CANCELLED' ? 'El carnet está cancelado y no puede imprimirse.' : 'No está disponible para imprimir.')}</p>{item.openJobId && <button type="button" disabled={batchBusy} onClick={() => reopenPrintJob(item.openJobId)} className="mt-2 rounded border border-border px-3 py-2">Abrir lote existente</button>}</div>)}{batchAnalysis.replacementsRequireConfirmation && <label className="mt-3 flex gap-2 text-sm"><input type="checkbox" checked={batchConsent} onChange={(event) => setBatchConsent(event.target.checked)} />Confirmo reemplazar las credenciales indicadas; sus QR anteriores dejarán de validar.</label>}<button onClick={prepareBatch} disabled={batchBusy || !(batchAnalysis.counts.NEEDS_ISSUE || batchAnalysis.counts.NEEDS_REPLACE) || (batchAnalysis.replacementsRequireConfirmation && !batchConsent)} className="mt-4 rounded bg-amber-500 px-4 py-2 font-semibold text-black disabled:opacity-40">{batchBusy ? 'Preparando…' : 'Confirmar y preparar'}</button></div>}
         {batchJob && <div className="mt-4 rounded-xl border border-border p-4"><h3 className="font-semibold">Trabajo {batchJob.status}</h3>{batchJob.downloaded && <p className="mt-2 text-sm">PDF descargado. La impresión física se confirma por separado en cada participante.</p>}<p className="mt-1 text-sm text-text-secondary">{batchJob.items?.filter((item) => item.status === 'READY').length || 0} listos · {batchJob.items?.filter((item) => item.status === 'FAILED').length || 0} fallidos · {batchJob.items?.filter((item) => item.status === 'BLOCKED').length || 0} bloqueados</p><p className="mt-2 text-xs text-amber-700">El PDF conserva texto, QR e íconos vectoriales y el logo original incrustado. Imprimí al 100 % del tamaño real, sin ajustar a página. Reintentar usa el mismo job y no emite de nuevo los elementos ya listos.</p>{['DRAFT','PREPARING','FAILED'].includes(batchJob.status) && <button onClick={prepareBatch} disabled={batchBusy} className="mt-3 rounded bg-brand-primary px-4 py-2 font-semibold text-slate-950 disabled:opacity-40">{batchBusy ? 'Preparando…' : 'Preparar / reintentar'}</button>}{['READY','COMPLETED'].includes(batchJob.status) && <><p className="mt-2 text-sm">{batchJob.status === 'READY' && batchJob.has_back && 'Imprime a doble faz; las páginas frente/reverso están intercaladas.'}</p><button onClick={downloadBatch} disabled={batchBusy} className="mt-3 rounded bg-brand-primary px-4 py-2 font-semibold text-slate-950 disabled:opacity-40">Descargar PDF</button>{batchJob.status === 'READY' && <button onClick={completeBatch} disabled={batchBusy || !batchJob.downloaded} className="ml-2 rounded border border-border px-4 py-2 disabled:opacity-40">Finalizar lote descargado</button>}</>}</div>}
         <p className="mt-4 text-xs text-text-secondary">El servidor elimina el material cifrado al vencer. Si vence, emitirás/reemplazarás mediante una nueva confirmación explícita.</p></section></div>}
       <style>{'@media print { body * { visibility: hidden !important; } .print-card, .print-card * { visibility: visible !important; } .print-card { position: fixed; inset: 10mm auto auto 10mm; } .print-card svg { max-width: none !important; } }'}</style>

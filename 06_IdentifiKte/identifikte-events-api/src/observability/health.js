@@ -3,6 +3,7 @@ const { redisClient, USE_REDIS } = require('../config/redis');
 const { snapshotRuntime, setHealthCheck } = require('./metrics');
 const { runWithTenantContext } = require('../middleware/tenantContext');
 const { snapshotWorkers, getWorkerReadiness } = require('./workerHealth');
+const { probeRedis } = require('./probeRedis');
 
 const checkDatabase = async () => {
   const startedAt = Date.now();
@@ -21,13 +22,8 @@ const checkRedis = async () => {
     if ((process.env.APP_ENV || process.env.NODE_ENV) === 'test') {
       return { name: 'redis', status: 'up', latencyMs: 0 };
     }
-    if (redisClient.isReady) {
-      const ping = await redisClient.ping();
-      if (ping === 'PONG') {
-        return { name: 'redis', status: 'up', latencyMs: Date.now() - startedAt };
-      }
-    }
-    throw new Error('Redis not ready');
+    await probeRedis(redisClient);
+    return { name: 'redis', status: 'up', latencyMs: Date.now() - startedAt };
   } catch (error) {
     return { name: 'redis', status: 'down', latencyMs: Date.now() - startedAt, error: 'unavailable' };
   }

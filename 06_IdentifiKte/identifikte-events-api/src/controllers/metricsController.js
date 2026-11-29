@@ -98,7 +98,7 @@ const getOrganizationLogs = async (req, res, next) => {
     const organizationId = context?.organizationId;
 
     const [auditLogs, emailLogs] = await Promise.all([
-      db.query('SELECT action, entity, user_id, created_at FROM audit_logs WHERE organization_id = $1 ORDER BY created_at DESC LIMIT 50', [organizationId]),
+      db.query('SELECT action, entity, user_id, timestamp AS created_at FROM audit_logs WHERE organization_id = $1 ORDER BY timestamp DESC LIMIT 50', [organizationId]),
       db.query('SELECT to_email, subject, provider, status, created_at FROM email_logs WHERE organization_id = $1 ORDER BY created_at DESC LIMIT 50', [organizationId]),
     ]);
 

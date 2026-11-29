@@ -1,0 +1,12 @@
+const express = require('express');
+const { requireRole } = require('../middleware/auth');
+const { validateRequest } = require('../middleware/validateRequest');
+const controller = require('../controllers/pendingOperationController');
+const schema = require('../validation/pendingOperationSchemas');
+const router = express.Router();
+router.use((_req,res,next)=>{ res.set('Cache-Control','private, no-store'); res.vary('Authorization'); next(); });
+router.use(requireRole('admin','owner','superadmin'));
+router.get('/',validateRequest({ query:schema.query }),controller.list);
+router.get('/:type/:id/assignees',validateRequest({ params:schema.params,query:schema.query }),controller.assignees);
+router.patch('/:type/:id',validateRequest({ params:schema.params,query:schema.query,body:schema.body }),controller.update);
+module.exports = router;

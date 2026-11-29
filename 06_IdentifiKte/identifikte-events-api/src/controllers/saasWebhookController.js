@@ -22,12 +22,10 @@ const handlePreapproval = async (client, preapprovalId) => {
   );
 
   if (preapproval.status === 'authorized') {
-    await client.query(
-      `UPDATE subscriptions SET status = 'active', provider_checkout_url = NULL, updated_at = NOW() WHERE id = $1 AND status IN ('pending_payment','pending')`,
-      [subscriptionId]
-    );
-    await client.query(`UPDATE organizations SET active_plan_id = $1 WHERE id = $2`, [subscription.plan_id, subscription.organization_id]);
-  } else if (preapproval.status === 'cancelled') {
+    // Authorization is an agreement to collect, not proof of a paid period.
+    // The validated payment webhook activates and extends the subscription.
+    return;
+  } else if (['cancelled', 'canceled'].includes(preapproval.status)) {
     await client.query(
       `UPDATE subscriptions SET cancel_at_period_end = true, updated_at = NOW() WHERE id = $1`,
       [subscriptionId]
@@ -49,7 +47,7 @@ const processWebhook = async (req, res, next) => {
   let client = null;
   let webhookReceiptId = null;
   try {
-    const topic = req.body.type || req.query.topic;
+    const topic = req.body?.type || req.query.topic || (req.body?.action === 'payment.created' ? 'payment' : null);
     const dataId = req.body?.data?.id || req.query.id;
 
     if (!dataId) {

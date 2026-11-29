@@ -96,6 +96,42 @@ class MercadoPagoBillingAdapter extends GatewayAdapter {
     };
   }
 
+  async getSubscription(providerSubscriptionId) {
+    const token = await this._getAccessToken();
+    const response = await fetch(`${MP_API_BASE_URL}/preapproval/${encodeURIComponent(providerSubscriptionId)}`, {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(CHECKOUT_REQUEST_TIMEOUT_MS),
+    });
+    if (!response.ok) throw new AppError('No se pudo verificar la suscripción en Mercado Pago.', 502, 'SAAS_PROVIDER_UNAVAILABLE');
+    return response.json();
+  }
+
+  async findSubscriptionByReference(subscriptionId) {
+    const token = await this._getAccessToken();
+    const matches = [];
+    // Historical rows may lack the provider ID. Scan a complete, bounded set
+    // before treating absence as proof; a partial search cannot allow a POST.
+    for (let offset = 0; offset < 300; offset += 100) {
+      const query = new URLSearchParams({ limit: '100', offset: String(offset) });
+      const response = await fetch(`${MP_API_BASE_URL}/preapproval/search?${query}`, {
+        headers: { Authorization: `Bearer ${token}` },
+        signal: AbortSignal.timeout(CHECKOUT_REQUEST_TIMEOUT_MS),
+      });
+      if (!response.ok) throw new AppError('No se pudo verificar la suscripción anterior.', 502, 'SAAS_PROVIDER_UNAVAILABLE');
+      const data = await response.json();
+      if (!Array.isArray(data.results) || !Number.isInteger(data.paging?.total)
+        || data.paging.total < 0 || data.paging.offset !== offset) break;
+      matches.push(...data.results.filter((item) => String(item.external_reference) === String(subscriptionId)));
+      if (offset + data.results.length >= data.paging.total) {
+        const live = matches.filter((item) => item.status !== 'cancelled');
+        if (live.length > 1) break;
+        return live[0] || matches[0] || null;
+      }
+      if (data.results.length < 100) break;
+    }
+    throw new AppError('La suscripción anterior necesita verificación para evitar un cobro duplicado.', 409, 'SUBSCRIPTION_CHECKOUT_PENDING_REVIEW');
+  }
+
   async charge(amount, currency = 'ARS', source = {}, context = {}) {
     const token = await this._getAccessToken();
     
@@ -282,23 +318,48 @@ class MercadoPagoBillingAdapter extends GatewayAdapter {
   async cancelSubscription(providerSubscriptionId) {
     if (!providerSubscriptionId) return true;
 
+    const current = await this.getSubscription(providerSubscriptionId);
+    if (String(current.id) !== String(providerSubscriptionId)) return false;
+    if (['cancelled', 'canceled'].includes(current.status)) return true;
+
     const token = await this._getAccessToken();
-    const response = await fetch(`${MP_API_BASE_URL}/preapproval/${providerSubscriptionId}`, {
+    const response = await fetch(`${MP_API_BASE_URL}/preapproval/${encodeURIComponent(providerSubscriptionId)}`, {
       method: 'PUT',
       headers: {
         Authorization: `Bearer ${token}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({ status: 'cancelled' }),
+      signal: AbortSignal.timeout(CHECKOUT_REQUEST_TIMEOUT_MS),
     });
 
     if (!response.ok) {
-      const data = await response.json();
-      console.error('Error canceling MP preapproval', data);
       return false;
     }
 
-    return true;
+    const data = await response.json();
+    return String(data.id) === String(providerSubscriptionId) && ['cancelled', 'canceled'].includes(data.status);
+  }
+
+  async updateSubscriptionAmount(providerSubscriptionId, terms) {
+    const token = await this._getAccessToken();
+    const response = await fetch(`${MP_API_BASE_URL}/preapproval/${encodeURIComponent(providerSubscriptionId)}`, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ auto_recurring: { transaction_amount: Number(terms.amount), currency_id: terms.currency,
+        frequency: Number(terms.interval_count), frequency_type: terms.interval_type } }),
+      signal: AbortSignal.timeout(CHECKOUT_REQUEST_TIMEOUT_MS),
+    });
+    if (!response.ok) throw new AppError('No se pudo actualizar el acuerdo de cobro.', 502, 'SAAS_PROVIDER_UNAVAILABLE');
+    const agreement = await response.json();
+    if (String(agreement.id) !== String(providerSubscriptionId)
+      || Number(agreement.auto_recurring?.transaction_amount) !== Number(terms.amount)
+      || agreement.auto_recurring?.currency_id !== terms.currency
+      || Number(agreement.auto_recurring?.frequency) !== Number(terms.interval_count)
+      || agreement.auto_recurring?.frequency_type !== terms.interval_type) {
+      throw new AppError('El proveedor no confirmó el nuevo importe.', 502, 'SUBSCRIPTION_CONTRACT_REVIEW');
+    }
+    return agreement;
   }
 }
 

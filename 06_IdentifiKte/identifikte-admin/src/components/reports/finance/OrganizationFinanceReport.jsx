@@ -12,6 +12,7 @@ import { PlusCircle } from 'lucide-react';
 import { ReceiptText } from 'lucide-react';
 import OnlinePaymentReconciliation from './OnlinePaymentReconciliation.jsx';
 import { FinancialPeriodFilters } from '../FinancialReportFilters';
+import { platformFeeDetail } from './platformFeeDetail.js';
 
 export default function OrganizationFinanceReport({ report, eventView = false, eventId }) {
   const [chartRange, setChartRange] = useState('monthly-12');
@@ -35,6 +36,7 @@ export default function OrganizationFinanceReport({ report, eventView = false, e
   const financeCards = [
     {
       label: 'Recaudación neta',
+      detail: platformFeeDetail(summary, currency),
       value: formatCurrencyBreakdown(actual, currency, summary.totalsByCurrency, 'totalIncome'),
       icon: DollarSign,
     },

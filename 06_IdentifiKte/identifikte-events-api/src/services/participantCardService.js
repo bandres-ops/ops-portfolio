@@ -121,6 +121,7 @@ const getParticipant = async ({ client, organizationId, profileId }) => {
 
 const issueCard = async ({ client, organizationId, profileId, actor, req }) => {
   const profile = await lockProfile(client, organizationId, profileId);
+  await loadPersonalData({client,organizationId,profiles:[profile],requireConsistentName:true});
   const existing = await client.query('SELECT id FROM participant_cards WHERE organization_id = $1 AND participant_profile_id = $2', [organizationId, profileId]);
   if (existing.rows[0]) throw new AppError('El participante ya tiene carnet.', 409, 'PARTICIPANT_CARD_EXISTS');
   const active = await client.query(`SELECT id FROM participant_credentials WHERE organization_id=$1 AND participant_profile_id=$2 AND credential_type='physical' AND status='active'`, [organizationId, profileId]);
@@ -138,6 +139,7 @@ const issueCard = async ({ client, organizationId, profileId, actor, req }) => {
 
 const replaceCard = async ({ client, organizationId, profileId, actor, req, reason = null }) => {
   const profile = await lockProfile(client, organizationId, profileId);
+  await loadPersonalData({client,organizationId,profiles:[profile],requireConsistentName:true});
   const result = await client.query(`SELECT * FROM participant_cards WHERE organization_id=$1 AND participant_profile_id=$2 FOR UPDATE`, [organizationId, profileId]);
   let card = result.rows[0];
   if (card?.operational_status === 'CANCELLED') throw new AppError('El carnet cancelado no puede reemitirse.', 409, 'PARTICIPANT_CARD_CANCELLED');
@@ -203,4 +205,9 @@ const revokeProfilePhysicalCredential = async ({ client, organizationId, profile
   return credential;
 };
 
-module.exports = { getParticipantEvents, getParticipants, getParticipant, issueCard, replaceCard, recordPrinted, deliverCard, cancelCard, revokeProfilePhysicalCredential };
+const checkPrint = async ({client,organizationId,profileId}) => {
+  const profile=await lockProfile(client,organizationId,profileId);
+  const personal=await loadPersonalData({client,organizationId,profiles:[profile],requireConsistentName:true});
+  return {canPrint:true,participant:{...profile,...personal.get(profileId)}};
+};
+module.exports = { getParticipantEvents, getParticipants, getParticipant, issueCard, replaceCard, recordPrinted, deliverCard, cancelCard, revokeProfilePhysicalCredential,checkPrint };

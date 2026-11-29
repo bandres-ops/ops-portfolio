@@ -25,7 +25,8 @@ const prepare = async (req, res, next) => {
 const download = async (req, res, next) => {
   try {
     const { organizationId, actor } = context(req);
-    const pdf = await service.downloadPdf({ organizationId, actor, jobId: req.params.jobId });
+    const {pdf,document} = await service.downloadDocument({ organizationId, actor, jobId: req.params.jobId });
+    res.set({'X-Card-Print-Document-Id':document.id,'X-Card-Print-Document-Sequence':String(document.sequence),'X-Card-Print-Document-SHA256':document.pdf_sha256});
     res.set({ 'Content-Type': 'application/pdf', 'Content-Length': pdf.byteLength, 'Content-Disposition': `attachment; filename="identifikte-cards-${req.params.jobId}.pdf"`, 'Cache-Control': 'private, no-store, no-cache, max-age=0', Pragma: 'no-cache', Expires: '0', 'X-Content-Type-Options': 'nosniff' });
     return res.status(200).send(pdf);
   } catch (error) { return next(error); }

@@ -9,7 +9,8 @@ import PageErrorBanner from '../../components/PageErrorBanner';
 import { Skeleton } from '../../components/ui/Skeleton';
 import PlanCards from './PlanCards';
 import OrgMercadoPagoSection from './OrgMercadoPagoSection';
-import { getSubscriptionPeriodDisplay } from '../../utils/subscriptionPeriod';
+import OrganizationCommissionAccount from '../../components/commissions/OrganizationCommissionAccount';
+import { getSubscriptionPeriodDisplay, getSubscriptionStatusLabel } from '../../utils/subscriptionPeriod';
 
 const dateFormatter = new Intl.DateTimeFormat('es-AR', { dateStyle: 'medium' });
 const planLabel = (subscription) => subscription?.plan_name || 'Sin plan';
@@ -124,14 +125,14 @@ export default function OrgBillingPage() {
         <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-4">
             <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-primary/15 text-base font-bold text-brand-primary">{planLabel(subscription).slice(0, 3)}</span>
-            <div><p className="text-base font-bold text-text-primary">{planLabel(subscription)} <span className="text-brand-primary">· {subscription?.status === 'active' ? 'Activo' : 'Pendiente'}</span></p><p className="mt-1 text-sm text-text-secondary">{periodEnd.date ? `${periodEnd.label}: ${periodEnd.date}` : 'Elegí un plan para activar la suscripción.'}</p></div>
+            <div><p className="text-base font-bold text-text-primary">{planLabel(subscription)} <span className="text-brand-primary">· {getSubscriptionStatusLabel(subscription)}</span></p><p className="mt-1 text-sm text-text-secondary">{periodEnd.date ? `${periodEnd.label}: ${periodEnd.date}` : 'Elegí un plan para activar la suscripción.'}</p></div>
           </div>
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="compact" onClick={() => setPlansOpen(true)}>Ver planes</Button>
             {subscription && <Button variant="danger" size="compact" onClick={handleCancelPlan} disabled={actionLoading || subscription.cancel_at_period_end}>{subscription.cancel_at_period_end ? 'Cancelación programada' : 'Cancelar plan'}</Button>}
           </div>
         </div>
-        {periodEnd.hasPassed && subscription?.status === 'active' && <p role="status" className="mt-4 border-l-2 border-warning pl-3 text-sm text-warning">La fecha de fin del período registrado ya pasó, pero la suscripción figura activa. Esta pantalla no confirma una renovación ni un corte del acceso. Revisá los comprobantes en Historial de facturación y consultá a soporte si el estado sigue sin actualizarse.</p>}
+        {periodEnd.hasPassed && subscription?.status === 'active' && <p role="status" className="mt-4 border-l-2 border-warning pl-3 text-sm text-warning">El período de la suscripción venció. Las funciones de este plan requieren una suscripción vigente; los permisos comprados por evento se conservan. Podés consultar tu cuenta y los comprobantes en Historial de facturación.</p>}
       </section>
 
       <section className="border-b border-border-subtle py-5 md:py-7">
@@ -152,6 +153,7 @@ export default function OrgBillingPage() {
         </div>
       </section>
 
+      <OrganizationCommissionAccount />
       <Dialog isOpen={plansOpen} onClose={() => setPlansOpen(false)} title="Planes" description="Compará los planes y elegí el que mejor se adapte a tu organización." size="full" className="max-w-6xl">
         <PlanCards plans={plans} subscription={subscription} actionLoading={actionLoading} onChangePlan={handleChangePlan} onContactSales={handleContactSales} />
       </Dialog>

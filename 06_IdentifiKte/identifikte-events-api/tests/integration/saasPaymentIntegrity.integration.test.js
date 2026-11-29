@@ -16,13 +16,13 @@ const snapshot = (status, amount = 1200) => ({
   date_last_updated: new Date().toISOString(),
   metadata: { is_saas_billing: true, invoice_id: invoice, organization_id: organizationId },
 });
-const notify = async (payment) => {
+const notify = async (payment, endpoint = '/api/organization/billing/mercadopago/webhook') => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => payment }));
   const requestId = crypto.randomUUID();
   const ts = Math.floor(Date.now() / 1000);
   const signature = crypto.createHmac('sha256', process.env.MERCADOPAGO_WEBHOOK_SECRET)
     .update(`id:${providerId()};request-id:${requestId};ts:${ts};`).digest('hex');
-  return request(app).post('/api/organization/billing/mercadopago/webhook')
+  return request(app).post(endpoint)
     .set('x-request-id', requestId).set('x-signature', `ts=${ts},v1=${signature}`)
     .send({ id: requestId, type: 'payment', data: { id: providerId() } });
 };
@@ -40,6 +40,16 @@ afterEach(() => vi.unstubAllGlobals());
 afterAll(() => db.pool.end());
 
 describe('signed SaaS webhook through the full HTTP and database boundary', () => {
+  it('preserves legacy success response but rejects its mismatched amounts transactionally', async () => {
+    const endpoint = '/api/public/saas/mercadopago/webhook';
+    expect((await notify(snapshot('approved', 1), endpoint)).status).toBe(409);
+    expect((await db.query('SELECT status FROM invoices WHERE id=$1', [invoice])).rows[0].status).toBe('draft');
+    const approved = await notify(snapshot('approved'), endpoint);
+    expect(approved.status).toBe(200);
+    expect(approved.text).toBe('OK');
+    expect((await notify(snapshot('approved'), endpoint)).status).toBe(200);
+    expect((await db.query('SELECT id FROM payments WHERE invoice_id=$1', [invoice])).rows).toHaveLength(1);
+  });
   it('accepts no panel session, updates pending once, and persists a refund without restoring paid', async () => {
     expect((await notify(snapshot('pending'))).status).toBe(200);
     expect((await notify(snapshot('approved'))).status).toBe(200);

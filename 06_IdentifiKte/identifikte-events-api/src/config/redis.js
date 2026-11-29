@@ -36,6 +36,8 @@ const redisClient = createClient({
   ...(resolvedRedisUrl ? { url: resolvedRedisUrl } : {}),
   socket: {
     connectTimeout: 5_000,
+    keepAlive: true,
+    keepAliveInitialDelay: 30_000,
     reconnectStrategy: (retries) => Math.min(250 * (2 ** Math.min(retries, 6)), 30_000),
   },
 });
@@ -56,6 +58,11 @@ redisClient.on('error', (err) => {
 
 const connectRedis = async () => {
   if (!USE_REDIS || redisClient.isReady) return redisClient;
+  if (redisClient.isOpen && !redisConnectionPromise) {
+    // The existing socket owns reconnects. Calling connect again would fail or
+    // leave rate-limit requests waiting indefinitely for an unavailable Redis.
+    throw new Error('Redis reconnecting');
+  }
   if (!redisConnectionPromise) {
     redisConnectionPromise = redisClient.connect().finally(() => {
       redisConnectionPromise = null;

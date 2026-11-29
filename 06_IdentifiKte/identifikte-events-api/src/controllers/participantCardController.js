@@ -24,6 +24,7 @@ module.exports = {
   listEvents: run(service.getParticipantEvents),
   listParticipants: run(service.getParticipants),
   getParticipant: run(service.getParticipant),
+  checkPrint: run(service.checkPrint),
   issueCard: run(service.issueCard, 201),
   replaceCard: run(service.replaceCard, 201),
   printCard: run(service.recordPrinted),

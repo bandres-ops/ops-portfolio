@@ -1504,6 +1504,11 @@ exports[`FinancialDashboardPage characterization > preserves the rendered report
                   >
                     $ 10.000 ARS
                   </p>
+                  <p
+                    class="mt-2 text-xs text-text-secondary"
+                  >
+                    Comisión IdentifiKte: importe histórico no disponible
+                  </p>
                 </div>
               </div>
               <div
@@ -2097,6 +2102,11 @@ exports[`FinancialDashboardPage characterization > preserves the rendered report
                   class="mt-1 text-3xl font-bold tracking-[-0.035em] text-text-primary"
                 >
                   $ 10.000 ARS
+                </p>
+                <p
+                  class="mt-2 text-xs text-text-secondary"
+                >
+                  Comisión IdentifiKte: importe histórico no disponible
                 </p>
               </div>
             </div>
@@ -3277,6 +3287,11 @@ exports[`FinancialDashboardPage characterization > preserves the rendered report
                     class="mt-1 text-3xl font-bold tracking-[-0.035em] text-text-primary"
                   >
                     $ 10.000 ARS
+                  </p>
+                  <p
+                    class="mt-2 text-xs text-text-secondary"
+                  >
+                    Comisión IdentifiKte: importe histórico no disponible
                   </p>
                 </div>
               </div>

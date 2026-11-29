@@ -7,6 +7,12 @@ const ROLE_SCOPES = ['admin', 'owner', 'superadmin'];
 export const eventNavigationTemplate = [
   { type: 'section', label: 'Preparar' },
   {
+    to: (eventId) => `/event/${eventId}/readiness`,
+    label: 'Revisión del evento',
+    icon: History,
+    show: (user) => ROLE_SCOPES.includes(user?.accessScope) && canUseEventSection(user, 'event.stats.read'),
+  },
+  {
     to: (eventId) => `/event/${eventId}/public-page`,
     label: 'Página pública',
     icon: Globe2,
@@ -92,9 +98,12 @@ export function buildOrganizationNavigation() {
   return [
     { to: '/dashboard', label: 'Mis Eventos', icon: Calendar },
     { type: 'section', label: 'Identidad' },
+    { to: '/identity-review', label: 'Revisión de identidad', icon: Users },
+    { to: '/card-print-history', label: 'Historial de lotes', icon: History },
     { to: '/participants', label: 'Participantes', icon: Users },
     { to: '/card-templates', label: 'Diseño de carnets', icon: CreditCard },
     { type: 'section', label: 'Análisis y pagos' },
+    { to: '/operations/pending', label: 'Operaciones pendientes', icon: History },
     { to: '/reports', label: 'Reportes', icon: BarChart3 },
     { to: '/finance/payments', label: 'Pagos online', icon: CreditCard },
     { type: 'section', label: 'Organización' },

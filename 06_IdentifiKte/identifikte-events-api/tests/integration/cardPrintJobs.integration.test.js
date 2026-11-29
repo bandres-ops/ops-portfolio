@@ -100,6 +100,17 @@ describe('tenant-scoped card print jobs and encrypted vault', () => {
     expect(downloaded.headers['cache-control']).toContain('no-store');
     expect(downloaded.headers['content-disposition']).not.toContain(secret);
     expect(downloaded.headers['content-disposition']).not.toContain(tokenPart);
+    const documentId=downloaded.headers['x-card-print-document-id'];
+    expect(documentId).toMatch(/^[0-9a-f-]{36}$/i);
+    expect(downloaded.headers['x-card-print-document-sequence']).toBe('1');
+    const indexed=(await auth().get(`/api/organization/card-print-history/${jobId}`)).body.data;
+    expect(indexed.documents[0].id).toBe(documentId);
+    expect(indexed.documents[0].entries[0]).toMatchObject({participant_profile_id:profileId,front_page:1,back_page:2});
+    expect(JSON.stringify(indexed)).not.toContain(secret);
+    const indexCount=(await testDb.pool.query('SELECT COUNT(*)::int AS n FROM card_print_documents WHERE job_id=$1',[jobId])).rows[0].n;
+    expect(indexCount).toBe(1);
+    const searchHistory=await auth().get('/api/organization/card-print-history?search='+encodeURIComponent(profileId));
+    expect(searchHistory.status).toBe(200);expect(searchHistory.body.data.total).toBeGreaterThan(0);
     const listAfterDownload = await auth().get('/api/organization/participants');
     const downloadedParticipant = listAfterDownload.body.data.participants.find(item => item.id === profileId);
     expect(downloadedParticipant.pdf_downloaded_at).toBeTruthy();
@@ -210,9 +221,13 @@ describe('tenant-scoped card print jobs and encrypted vault', () => {
     const created = await createJob([secondProfile]); expect(created.status, JSON.stringify(created.body)).toBe(201);
     const jobId = created.body.data.id;
     await auth().post(`/api/organization/card-print-jobs/${jobId}/prepare`).send({});
+    const beforeExpiryDownload=await auth().get(`/api/organization/card-print-jobs/${jobId}/download`);
+    expect(beforeExpiryDownload.status).toBe(200);
     await testDb.pool.query(`UPDATE card_print_jobs SET expires_at=NOW()-INTERVAL '2 seconds' WHERE id=$1`, [jobId]);
     const expired = await auth().get(`/api/organization/card-print-jobs/${jobId}`);
     expect(expired.body.data.status).toBe('EXPIRED');
+    const keptIndex=await auth().get(`/api/organization/card-print-history/${jobId}`);
+    expect(keptIndex.status).toBe(200);expect(keptIndex.body.data.documents).toHaveLength(1);
     expect((await testDb.pool.query('SELECT COUNT(*)::int AS count FROM card_print_job_vault WHERE job_id=$1', [jobId])).rows[0].count).toBe(0);
     expect((await testDb.pool.query('SELECT action,actor_id FROM card_print_job_history WHERE job_id=$1', [jobId])).rows).toEqual([{ action: 'EXPIRED', actor_id: null }]);
     expect((await auth().get(`/api/organization/card-print-jobs/${jobId}/download`)).status).toBe(410);
@@ -234,6 +249,7 @@ describe('tenant-scoped card print jobs and encrypted vault', () => {
     await testDb.pool.query(`INSERT INTO card_print_job_items(organization_id,job_id,participant_profile_id,operation,status)
       VALUES($1,$2,$3,'ISSUE','PENDING')`, [orgB.rows[0].id, jobB, profileB.rows[0].id]);
     expect((await auth().get(`/api/organization/card-print-jobs/${jobB}`)).status).toBe(404);
+    expect((await auth().get(`/api/organization/card-print-history/${jobB}`)).status).toBe(404);
     expect((await auth().post(`/api/organization/card-print-jobs/${jobB}/prepare`).send({})).status).toBe(404);
     expect((await auth().get(`/api/organization/card-print-jobs/${jobB}/download`)).status).toBe(404);
     expect((await auth().post('/api/organization/card-print-jobs/preflight').send({ profileIds: [profileId], templateId: templateB, templateVersionId: versionB })).status).toBe(404);

@@ -4,6 +4,7 @@ import { formatCount } from '../../../utils/financialReportFormatting.js';
 import { Ticket } from 'lucide-react';
 import { TrendingUp } from 'lucide-react';
 import { CalendarDays } from 'lucide-react';
+import { platformFeeDetail } from './platformFeeDetail.js';
 export function buildOrganizationMetricCards({
   report,
   currency,
@@ -14,6 +15,7 @@ export function buildOrganizationMetricCards({
   const metrics = [
     {
       label: 'Recaudación neta',
+      detail: platformFeeDetail(report?.summary, currency),
       value: formatCurrencyBreakdown(
         report?.summary?.totalIncome,
         currency,

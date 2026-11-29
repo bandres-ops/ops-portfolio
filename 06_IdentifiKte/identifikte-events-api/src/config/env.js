@@ -400,7 +400,7 @@ const corsOptions = {
 
   methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
   credentials: true,
-  exposedHeaders: ['Content-Disposition'],
+  exposedHeaders: ['Content-Disposition','X-Card-Print-Document-Id','X-Card-Print-Document-Sequence','X-Card-Print-Document-SHA256'],
 };
 
 const secureCookie = (() => {

@@ -7,7 +7,8 @@ const SUPPORTED_CURRENCIES = Object.freeze(['ARS', 'USD', 'EUR', 'MXN', 'CLP', '
 export const currencyFractionDigits = (currency = 'ARS') => {
   const normalized = String(currency || 'ARS').toUpperCase();
   if (!SUPPORTED_CURRENCIES.includes(normalized)) throw new RangeError(`La moneda ${normalized} no está habilitada para checkout.`);
-  return new Intl.NumberFormat('es-AR', { style: 'currency', currency: normalized }).resolvedOptions().maximumFractionDigits;
+  // Explicit checkout precision must not depend on runtime ICU metadata.
+  return ['CLP', 'COP'].includes(normalized) ? 0 : 2;
 };
 const scaleFor = (currency) => 10 ** fractionDigits(currency);
 const fractionDigits = (currency = 'ARS') => currencyFractionDigits(currency);

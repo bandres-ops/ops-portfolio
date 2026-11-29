@@ -123,6 +123,14 @@ describe('pure financial calculations', () => {
 });
 
 describe('finance service and HTTP contracts', () => {
+  it.each([0, 2.25])('resolves the current override %s without rewriting historical commission amounts', async (currentFeePercent) => {
+    const result = await runFinanceScenario('owner', { currentFeePercent });
+    expect(result.error).toBeUndefined();
+    expect(result.response.data.summary.feePercent).toBe(currentFeePercent);
+    expect(result.response.data.summary.platformFees).toMatchObject({ amount: 8, rates: [8], complete: true });
+    expect(result.trace).toContainEqual(['organizationBilling', 'org-1']);
+    expect(result.trace).toContainEqual(['recordedFees', { eventId: null, organizationId: 'org-1' }]);
+  });
   it.each(['event', 'owner', 'global', 'empty', 'event_mixed', 'owner_mixed', 'platform', 'platform_mixed'])(
     'builds %s using the repository boundary',
     async (scenario) => {

@@ -5,6 +5,7 @@ process.env.MERCADOPAGO_WEBHOOK_SECRET = 'test-saas-webhook-secret';
 
 const db = require('../../src/config/database');
 const { saasWebhook, handlePayment } = require('../../src/controllers/saasWebhookController');
+const { saasMercadoPagoWebhook } = require('../../src/controllers/saasBillingController');
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -64,7 +65,7 @@ const makeClient = ({ duplicate = false, paymentError = null } = {}) => {
         return { rows: [{ ...receipt, processing_status: 'processed' }] };
       }
       if (String(sql).includes('SELECT id FROM payments')) return { rows: [] };
-      if (String(sql).includes('FROM subscriptions')) return { rows: [{ id: 'subscription-1', organization_id: 'org-saas-1', expected_amount: '1200.00', interval_count: 1, interval_type: 'months' }] };
+      if (String(sql).includes('FROM subscriptions')) return { rows: [{ id: 'subscription-1', organization_id: 'org-saas-1', contract_terms: { amount: '1200.00', currency: 'ARS', interval_count: 1, interval_type: 'months' }, interval_count: 1, interval_type: 'months' }] };
       if (String(sql).includes('INSERT INTO invoices')) return { rows: [{ id: 'invoice-saas-1', subscription_id: 'subscription-1', organization_id: 'org-saas-1', amount: '1200.00', currency: 'ARS', status: 'draft' }] };
       if (String(sql).includes('INSERT INTO payments')) return { rows: [] };
       return { rows: [] };
@@ -85,6 +86,51 @@ const makeClient = ({ duplicate = false, paymentError = null } = {}) => {
 };
 
 describe('SaaS Mercado Pago webhook', () => {
+  it('keeps the legacy successful text response and shares atomic receipt processing', async () => {
+    const client = makeClient();
+    vi.spyOn(db.pool, 'connect').mockResolvedValue(client);
+    const res = { ...response(), send: vi.fn() };
+    const next = vi.fn();
+    await saasMercadoPagoWebhook(signedRequest({ id: 'legacy-1', type: 'payment', data: { id: payment.id } }), res, next);
+    expect(next).not.toHaveBeenCalled();
+    expect(res.send).toHaveBeenCalledWith('OK');
+    expect(client.queries).toContain('COMMIT');
+  });
+
+  it('does not acknowledge a legacy transient error as success', async () => {
+    const client = makeClient({ paymentError: new Error('provider unavailable') });
+    vi.spyOn(db.pool, 'connect').mockResolvedValue(client);
+    vi.spyOn(db, 'withPublicTransaction').mockImplementation(async (fn) => fn({ query: vi.fn() }));
+    const res = { ...response(), send: vi.fn() };
+    const next = vi.fn();
+    await saasMercadoPagoWebhook(signedRequest({ id: 'legacy-2', type: 'payment', data: { id: payment.id } }), res, next);
+    expect(next).toHaveBeenCalledWith(expect.any(Error));
+    expect(res.send).not.toHaveBeenCalled();
+    expect(client.queries).toContain('ROLLBACK');
+  });
+
+  it('rejects an invalid legacy signature before any transaction', async () => {
+    const connect = vi.spyOn(db.pool, 'connect');
+    const req = signedRequest({ type: 'payment', data: { id: payment.id } });
+    req.headers['x-signature'] = 'ts=1,v1=invalid';
+    const res = response();
+    await saasMercadoPagoWebhook(req, res, vi.fn());
+    expect(res.statusCode).toBe(403);
+    expect(connect).not.toHaveBeenCalled();
+  });
+  it('does not activate or extend a plan from preapproval authorization alone', async () => {
+    const client = makeClient();
+    vi.spyOn(db.pool, 'connect').mockResolvedValue(client);
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({
+      id: 'mp-preapproval', external_reference: 'subscription-1', status: 'authorized',
+    }) }));
+    const res = response();
+    const next = vi.fn();
+    await saasWebhook(signedRequest({ id: 'authorization-only', type: 'subscription_preapproval', data: { id: 'mp-preapproval' } }), res, next);
+    expect(next).not.toHaveBeenCalled();
+    expect(client.queries).toContain('COMMIT');
+    expect(client.queries.some((sql) => /status\s*=\s*'active'|current_period_end\s*=|UPDATE organizations/.test(sql))).toBe(false);
+  });
   it('confirms an explicitly remediated ARS invoice with the provider ARS currency', async () => {
     const queries = [];
     const client = { query: vi.fn(async (sql) => {

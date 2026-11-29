@@ -49,6 +49,7 @@ const EventDashboardPage = lazyWithRetry(() => import('./pages/EventDashboardPag
 const FinancialDashboardPage = lazyWithRetry(() => import('./pages/FinancialDashboardPage'));
 const OrganizationFinancePage = lazyWithRetry(() => import('./pages/OrganizationFinancePage'));
 const SuperadminFinancialIncidentsPage = lazyWithRetry(() => import('./pages/SuperadminFinancialIncidentsPage'));
+const CommissionPaymentsPage = lazyWithRetry(() => import('./pages/CommissionPaymentsPage'));
 const StaffManagementPage = lazyWithRetry(() => import('./pages/StaffManagementPage'));
 const StaffScannerPage = lazyWithRetry(() => import('./pages/StaffScannerPage'));
 const AttendanceControlsPage = lazyWithRetry(() => import('./pages/AttendanceControlsPage'));
@@ -62,6 +63,10 @@ const EventAuditLogsPage = lazyWithRetry(() => import('./pages/EventAuditLogsPag
 const EventAutomationsPage = lazyWithRetry(() => import('./pages/EventAutomationsPage'));
 const LiveOperationsPage = lazyWithRetry(() => import('./pages/LiveOperationsPage'));
 const ParticipantsPage = lazyWithRetry(() => import('./pages/ParticipantsPage'));
+const EventReadinessPage = lazyWithRetry(() => import('./pages/EventReadinessPage'));
+const PendingOperationsPage = lazyWithRetry(() => import('./pages/PendingOperationsPage'));
+const IdentityReviewPage = lazyWithRetry(() => import('./pages/IdentityReviewPage'));
+const CardPrintHistoryPage = lazyWithRetry(() => import('./pages/CardPrintHistoryPage'));
 const CardTemplatesPage = lazyWithRetry(() => import('./pages/CardTemplatesPage'));
 
 function LegacyAdvancedAnalyticsRedirect() {
@@ -341,6 +346,10 @@ function AppRoutes() {
           )}
         />
         <Route path="/superadmin/finance/incidents" element={<ProtectedRoute scope="superadmin"><SuperadminFinancialIncidentsPage /></ProtectedRoute>} />
+        <Route path="/superadmin/finance/commissions" element={<ProtectedRoute scope="superadmin"><CommissionPaymentsPage /></ProtectedRoute>} />
+        <Route path="/card-print-history" element={<ProtectedRoute scope={['admin', 'owner']}><CardPrintHistoryPage /></ProtectedRoute>} />
+        <Route path="/identity-review" element={<ProtectedRoute scope={['admin', 'owner']}><IdentityReviewPage /></ProtectedRoute>} />
+        <Route path="/operations/pending" element={<ProtectedRoute scope={['admin', 'owner', 'superadmin']}><PendingOperationsPage /></ProtectedRoute>} />
         <Route path="/finance/payments" element={<ProtectedRoute scope={['admin', 'owner']}><OrganizationFinancePage /></ProtectedRoute>} />
         <Route
           path="/reports"
@@ -415,6 +424,10 @@ function AppRoutes() {
               <EventAuditLogsPage />
             </ProtectedRoute>
           )}
+        />
+        <Route
+          path="/event/:eventId/readiness"
+          element={<ProtectedRoute scope={['owner', 'admin', 'superadmin']} permissions={['event.stats.read']}><EventReadinessPage /></ProtectedRoute>}
         />
         <Route
           path="/event/:eventId/staff"

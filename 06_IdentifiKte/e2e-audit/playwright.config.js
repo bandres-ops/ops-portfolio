@@ -3,7 +3,7 @@ const desktop = { ...devices['Desktop Chrome'], channel: process.env.E2E_BROWSER
 
 module.exports = defineConfig({
   testDir: './tests',
-  testMatch: ['**/critical-flows.spec.js', '**/auth.spec.js', '**/admin-dashboard.spec.js'],
+  testMatch: ['**/critical-flows.spec.js', '**/auth.spec.js', '**/admin-dashboard.spec.js', '**/commission-payments.spec.js'],
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
@@ -23,6 +23,7 @@ module.exports = defineConfig({
     { name: 'auth', testMatch: '**/auth.spec.js', use: desktop },
     { name: 'dashboard', testMatch: '**/admin-dashboard.spec.js', use: desktop },
     { name: 'critical', testMatch: '**/critical-flows.spec.js', use: desktop },
+    { name: 'commissions', testMatch: '**/commission-payments.spec.js', use: desktop },
   ],
   webServer: [
     {

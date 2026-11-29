@@ -1,4 +1,7 @@
 const { loadPersonalData } = require('./cardDataService');
+const { applyDocumentBlocks } = require('./identity/profileDocumentChecks');
+const { buildPrintDocumentIndex } = require('./cards/buildPrintDocumentIndex');
+const { recordPrintDocumentDownload } = require('./cards/recordPrintDocumentDownload');
 const crypto = require('crypto');
 const db = require('../config/database');
 const { AppError } = require('../middleware/errorHandler');
@@ -53,7 +56,7 @@ const classify = async ({ client, organizationId, profileIds }) => {
     WHERE p.organization_id=$1 AND p.id=ANY($2::uuid[])
     ORDER BY p.id`, [organizationId, profileIds]);
   if (result.rows.length !== profileIds.length) throw new AppError('Uno o más perfiles no están disponibles.', 404, 'PARTICIPANT_PROFILE_NOT_FOUND');
-  return result.rows.map((row) => {
+  const classified = result.rows.map((row) => {
     let classification; let operation = null;
     if (row.open_print_job_id) classification = 'BLOCKED_INVALID';
     else if (row.operational_status === 'CANCELLED') classification = 'BLOCKED_CANCELLED';
@@ -61,6 +64,7 @@ const classify = async ({ client, organizationId, profileIds }) => {
     else { classification = 'NEEDS_ISSUE'; operation = 'ISSUE'; }
     return { profileId: row.id, fullName: row.full_name, classification, operation, openJobId: row.open_print_job_id || null };
   });
+  return applyDocumentBlocks(client,organizationId,classified);
 };
 
 const preflight = async ({ organizationId, profileIds, templateId, templateVersionId }) => {
@@ -185,7 +189,7 @@ const prepare = async ({ organizationId, actor, jobId, req }) => {
           WHERE id=$4 AND organization_id=$5`, [issued.card.id, issued.credential.id, row.operation === 'ISSUE' ? 'ISSUED' : 'REPLACED', row.id, organizationId]);
         await client.query(`UPDATE card_print_job_items SET status='READY',updated_at=NOW() WHERE id=$1 AND organization_id=$2`, [row.id, organizationId]);
       }).catch(async (error) => {
-        const code = ['PARTICIPANT_CARD_CANCELLED','ACTIVE_PHYSICAL_CREDENTIAL_EXISTS','CARD_PRINT_VAULT_UNAVAILABLE'].includes(error?.code) ? error.code : 'ITEM_PREPARATION_FAILED';
+        const code = ['PARTICIPANT_CARD_CANCELLED','ACTIVE_PHYSICAL_CREDENTIAL_EXISTS','CARD_PRINT_VAULT_UNAVAILABLE','CARD_PRINT_PARTICIPANT_DOCUMENT_CONFLICT','CARD_PRINT_PARTICIPANT_NAME_MISMATCH'].includes(error?.code) ? error.code : 'ITEM_PREPARATION_FAILED';
         await db.withTenantTransaction(organizationId, (client) => client.query(`UPDATE card_print_job_items SET status='FAILED',error_code=$1,updated_at=NOW()
           WHERE id=$2 AND job_id=$3 AND organization_id=$4 AND status IN ('PENDING','FAILED')`, [code, item.id, jobId, organizationId]));
       });
@@ -208,7 +212,7 @@ const prepare = async ({ organizationId, actor, jobId, req }) => {
   }
 };
 
-const downloadPdf = async ({ organizationId, actor, jobId }) => {
+const downloadDocument = async ({ organizationId, actor, jobId }) => {
   let renderStage = 'load';
   try {
     keyFromEnvironment();
@@ -268,22 +272,11 @@ const downloadPdf = async ({ organizationId, actor, jobId }) => {
       WHERE i.job_id=$1 AND i.organization_id=$2 AND i.status IN ('READY','COMPLETED')`, [jobId, organizationId]));
     if (Number(activeCount.rows[0].count) !== material.expectedCount) await rejectChangedCredentials();
     renderStage = 'audit';
-    await db.withTenantTransaction(organizationId, async (client) => {
-      await writeAudit({ client, organizationId, actor, action: 'card_print_job.pdf_generated', jobId, details: { cards: material.items.length, pages: svgs.length } });
-      await writeAudit({ client, organizationId, actor, action: 'card_print_job.downloaded', jobId, details: { cards: material.items.length, pages: svgs.length } });
-      for (const item of material.items) {
-        await client.query(`INSERT INTO participant_card_history(card_id,organization_id,action,actor_id,metadata)
-          SELECT c.id,c.organization_id,'PRINTED',$3,$4::jsonb FROM participant_cards c
-          JOIN participant_credentials pc ON pc.id=$5 AND pc.organization_id=c.organization_id
-            AND pc.participant_profile_id=c.participant_profile_id AND pc.status='active'
-          WHERE c.id=$1 AND c.organization_id=$2 AND NOT EXISTS (
-            SELECT 1 FROM participant_card_history h WHERE h.card_id=c.id AND h.organization_id=c.organization_id
-              AND h.metadata->>'stage'='PDF_DOWNLOADED' AND h.metadata->>'credential_id'=$5::text
-              AND COALESCE(h.metadata->>'data_revision','')=COALESCE($4::jsonb->>'data_revision',''))`,
-        [item.participant_card_id, organizationId, actor.id, JSON.stringify({ stage: 'PDF_DOWNLOADED', credential_id: item.credential_id, job_id: jobId, data_revision: item.card_data?._revision || '' }), item.credential_id]);
-      }
-    });
-    return pdf;
+    const index=buildPrintDocumentIndex({items:material.items,hasBack:Boolean(layout.back),pdf,pageCount:svgs.length});
+    const indexedDocument=await db.withTenantTransaction(organizationId,client=>recordPrintDocumentDownload({
+      client,organizationId,jobId,actor,index,items:material.items,
+    }));
+    return {pdf,document:indexedDocument};
   } catch (error) {
     if (error.code === 'CARD_PRINT_JOB_EXPIRED' || error instanceof AppError) throw error;
     await db.withTenantTransaction(organizationId, async (client) => {
@@ -324,4 +317,5 @@ const expireDueJobs = async () => db.withGlobalTransaction(
   },
 );
 
-module.exports = { MAX_CARDS_PER_JOB, VAULT_TTL_MS, normalizeIds, preflight, createJob, getJob, prepare, downloadPdf, complete, expireDueJobs, fingerprint, classify };
+const downloadPdf=async options=>(await downloadDocument(options)).pdf;
+module.exports = { MAX_CARDS_PER_JOB, VAULT_TTL_MS, normalizeIds, preflight, createJob, getJob, prepare, downloadPdf,downloadDocument, complete, expireDueJobs, fingerprint, classify };

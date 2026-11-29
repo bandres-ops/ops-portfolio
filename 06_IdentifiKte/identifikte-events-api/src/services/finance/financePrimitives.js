@@ -48,6 +48,7 @@ const normalizeMonthLabel = (value) => {
   return monthLabelFormatter.format(date).replace('.', '');
 };
 const getOrganizationFeeBreakdown = (summary = {}, feePercent = 0) => {
+  if (summary.platformFees) return require('./recordedFeeBreakdown').recordedFeeBreakdown(summary, feePercent);
   const effectiveFeePercent = Math.max(0, toNumber(feePercent));
   const grossIncome = summary.totalIncome == null ? null : toNumber(summary.totalIncome);
   const currencyBuckets = summary.totalsByCurrency || [];

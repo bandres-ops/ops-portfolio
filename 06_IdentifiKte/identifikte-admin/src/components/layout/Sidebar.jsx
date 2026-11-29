@@ -35,6 +35,7 @@ const superadminNav = [
   { to: '/superadmin/organizations', label: 'Organizaciones', icon: Building2 },
   { to: '/superadmin/events', label: 'Todos los eventos', icon: Calendar },
   { type: 'section', label: 'Control y análisis' },
+  { to: '/operations/pending', label: 'Operaciones pendientes', icon: History },
   { to: '/superadmin/users', label: 'Administradores', icon: UserCog },
   { to: '/superadmin/reports', label: 'Reportes', icon: BarChart3 },
   { to: '/superadmin/finance/incidents', label: 'Incidencias financieras', icon: CreditCard },

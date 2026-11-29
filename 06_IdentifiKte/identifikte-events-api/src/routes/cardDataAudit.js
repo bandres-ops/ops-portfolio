@@ -1,0 +1,10 @@
+const express=require('express'),{z}=require('zod');
+const {requireRole}=require('../middleware/auth');
+const {validateRequest}=require('../middleware/validateRequest');
+const controller=require('../controllers/cardDataAuditController');
+const router=express.Router({mergeParams:true});
+router.use(requireRole('owner','admin'));
+const profile=z.object({profileId:z.string().uuid()});
+router.get('/',validateRequest({params:profile,query:z.object({page:z.coerce.number().int().min(1).max(100000).default(1)}).strict()}),controller.list);
+router.post('/:changeId/reveal',validateRequest({params:profile.extend({changeId:z.string().uuid()}),body:z.object({purpose:z.enum(['verify_correction','resolve_identity_conflict','respond_to_participant'])}).strict()}),controller.reveal);
+module.exports=router;

@@ -56,6 +56,8 @@ const { createEmergencyControl, getEmergencyControlState, revokeEmergencyControl
 const financialSupportController = require('../controllers/organizationFinancialController');
 
 router.use(requireAuth);
+router.use('/operations/pending', onlySuperadmin, require('./pendingOperations'));
+router.use('/commission-payments', require('./commissionPayments').superadmin);
 
 router.get('/emergency-controls', onlySuperadmin, getEmergencyControlState);
 router.post('/emergency-controls', onlySuperadmin, validateRequest(require('../validation/requestSchemas').emergencyControlValidation), auditAction({ action: 'activate_emergency_control', entity: 'emergency_control' }), createEmergencyControl);

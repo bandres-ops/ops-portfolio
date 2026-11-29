@@ -41,6 +41,10 @@ const { list: listConnectorExecutions, get: getConnectorExecution, enqueue: enqu
 router.use(requireAuth);
 // tenantContext is now applied globally via app.js
 router.use(requireRole('admin', 'superadmin', 'owner', 'saas_owner'));
+router.use('/commission-payments', require('./commissionPayments').organization);
+router.use('/operations/pending', require('./pendingOperations'));
+router.use('/identity-review', require('./identityReview'));
+router.use('/card-print-history', require('./cardPrintHistory'));
 router.use((_req, res, next) => {
   res.set('Cache-Control', 'private, no-store');
   res.vary('Authorization');
@@ -58,6 +62,8 @@ router.patch('/participants/:profileId/card-data', requireRole('owner', 'admin')
 router.get('/participant-events', requireRole('owner', 'admin'), participantCards.listEvents);
 router.get('/participants', requireRole('owner', 'admin'), validateRequest(require('../validation/requestSchemas').participantListValidation), participantCards.listParticipants);
 router.get('/participants/:profileId', requireRole('owner', 'admin'), validateRequest(require('../validation/requestSchemas').participantProfileValidation), participantCards.getParticipant);
+router.get('/participants/:profileId/print-readiness', requireRole('owner', 'admin'), validateRequest(require('../validation/requestSchemas').participantProfileValidation), participantCards.checkPrint);
+router.use('/participants/:profileId/card-data-history',require('./cardDataAudit'));
 router.post('/participants/:profileId/card/issue', requireRole('owner', 'admin'), validateRequest(require('../validation/requestSchemas').participantCardActionValidation), participantCards.issueCard);
 router.post('/participants/:profileId/card/replace', requireRole('owner', 'admin'), validateRequest(require('../validation/requestSchemas').participantCardActionValidation), participantCards.replaceCard);
 router.post('/participants/:profileId/card/printed', requireRole('owner', 'admin'), validateRequest(require('../validation/requestSchemas').participantCardActionValidation), participantCards.printCard);

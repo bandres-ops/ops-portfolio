@@ -11,7 +11,8 @@ const currencyFractionDigits = (currency = 'ARS') => {
   if (!SUPPORTED_CURRENCIES.includes(normalized)) {
     throw new AppError(`La moneda ${normalized} no está habilitada para checkout.`, 400, 'UNSUPPORTED_CHECKOUT_CURRENCY');
   }
-  return new Intl.NumberFormat('es-AR', { style: 'currency', currency: normalized }).resolvedOptions().maximumFractionDigits;
+  // Explicit checkout precision must not depend on runtime ICU metadata.
+  return ['CLP', 'COP'].includes(normalized) ? 0 : 2;
 };
 const currencyScale = (currency) => 10 ** currencyFractionDigits(currency);
 const roundCents = (value, currency = 'ARS') => {

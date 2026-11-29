@@ -76,7 +76,7 @@ describe('SaaS payment integrity', () => {
     let extensions = 0;
     const client = { query: vi.fn(async (sql, args) => {
       if (sql.includes('FROM payments') && sql.includes('provider_payment_id=$1')) return { rows: savedPayment ? [savedPayment] : [] };
-      if (sql.includes('FROM subscriptions')) return { rows: [{ id: 'sub-a', organization_id: 'org-a', expected_amount: '1200.00', interval_count: 3, interval_type: 'months' }] };
+      if (sql.includes('FROM subscriptions')) return { rows: [{ id: 'sub-a', organization_id: 'org-a', contract_terms: { amount: '1200.00', currency: 'ARS', interval_count: 3, interval_type: 'months' }, interval_count: 3, interval_type: 'months' }] };
       if (sql.includes('INSERT INTO invoices')) {
         created += 1;
         invoice = { id: 'renewal-invoice', subscription_id: 'sub-a', organization_id: 'org-a', currency: 'ARS', amount: args[2], status: 'draft' };
@@ -86,7 +86,7 @@ describe('SaaS payment integrity', () => {
       if (sql.includes('INSERT INTO payments') || sql.includes('UPDATE payments SET amount')) {
         savedPayment = { id: 'local-payment', invoice_id: invoice.id, organization_id: 'org-a', status: args[3], metadata: JSON.parse(args[4]) };
       }
-      if (sql.includes('UPDATE subscriptions')) {
+      if (sql.includes('current_period_end=')) {
         extensions += 1;
         expect(args.slice(1, 3)).toEqual([3, 'months']);
       }

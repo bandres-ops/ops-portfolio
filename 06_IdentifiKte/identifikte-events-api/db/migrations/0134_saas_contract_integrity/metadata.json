@@ -1,0 +1,4 @@
+{
+  "reversible": false,
+  "reason": "Preserve immutable SaaS terms, invoice plan changes and cancellation confirmation; no historical financial or participant data is rewritten."
+}

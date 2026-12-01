@@ -28,9 +28,20 @@ test.describe('Autenticación con cuentas desechables', () => {
     await page.getByRole('button', { name: /iniciar sesión/i }).click();
     await expect(page).toHaveURL(/\/dashboard$/);
     await acceptTestTerms(page, { dismissWelcome: true });
+    const logoutResponse = page.waitForResponse(response => response.url().endsWith('/api/auth/logout')
+      && response.request().method() === 'POST');
     await page.getByRole('button', { name: 'Cerrar sesión', exact: true }).click();
+    const revoked = await logoutResponse;
+    expect(revoked.ok()).toBeTruthy();
+    await revoked.finished();
     await expect(page).toHaveURL(/\/login$/);
-    await page.goto('/dashboard');
-    await expect(page).toHaveURL(/\/login$/);
+    // The original page may still complete its final location.replace. A new
+    // page shares the cookies and verifies durable logout without racing it.
+    const protectedPage = await page.context().newPage();
+    try {
+      await protectedPage.goto('/dashboard');
+      await expect(protectedPage).toHaveURL(/\/login$/);
+    } finally { await protectedPage.close(); }
   });
 });
+

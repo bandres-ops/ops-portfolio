@@ -15,7 +15,11 @@ const validateRequest = ({ body, params, query } = {}) => (req, res, next) => {
     }
 
     if (query) {
-      req.query = query.parse(req.query);
+      // Express 5 exposes query through a getter: assignment silently loses
+      // coercions and defaults. Shadow it with the validated request value.
+      Object.defineProperty(req, 'query', {
+        value: query.parse(req.query), writable: true, configurable: true, enumerable: true,
+      });
     }
 
     if (body) {

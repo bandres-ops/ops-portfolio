@@ -274,6 +274,7 @@ describe('attendee magic-link transaction and consumption', () => {
       `UPDATE organizations SET active_plan_id = (SELECT id FROM plans WHERE plan_code = 'pro') WHERE id = $1`,
       [fixtures.admin.organization_id]
     );
+    await helpers.grantCurrentSubscription(fixtures.admin.organization_id);
     const event = await createEvent({
       superadminId: fixtures.superadmin.id,
       adminId: fixtures.admin.id,

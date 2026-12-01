@@ -12,7 +12,7 @@ beforeEach(async()=>{
  token=await login(fixture.admin);staffToken=await login(fixture.staffUser);
  const identity=(await db.query('INSERT INTO participant_identities(created_in_organization_id) VALUES($1) RETURNING id',[fixture.admin.organization_id])).rows[0];
  profileId=(await db.query('INSERT INTO organization_participant_profiles(organization_id,participant_identity_id,full_name) VALUES($1,$2,$3) RETURNING id',[fixture.admin.organization_id,identity.id,fixture.pendingRegistration.full_name])).rows[0].id;
- second=await helpers.createRegistration({eventId:fixture.paidEvent.id,organizationId:fixture.admin.organization_id,fullName:fixture.pendingRegistration.full_name,email:fixture.pendingRegistration.email});
+ second=await helpers.createRegistration({eventId:fixture.freeEvent.id,organizationId:fixture.admin.organization_id,fullName:fixture.pendingRegistration.full_name,email:fixture.pendingRegistration.email});
  await db.query(`UPDATE registrations_base SET participant_profile_id=$1,additional_data=jsonb_build_object('document_number',CASE WHEN id=$2 THEN '123' ELSE '456' END) WHERE id=ANY($3::uuid[])`,[profileId,fixture.pendingRegistration.id,[fixture.pendingRegistration.id,second.id]]);
  await db.query(`INSERT INTO participant_credentials(organization_id,participant_profile_id,token_hash,issued_by) VALUES($1,$2,$3,$4)`,[fixture.admin.organization_id,profileId,crypto.randomBytes(32).toString('hex'),fixture.admin.id]);
 });

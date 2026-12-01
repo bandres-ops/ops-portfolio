@@ -31,6 +31,7 @@ describe('Checkout Concurrency and Idempotency (Financial Grade)', () => {
        RETURNING id`
     );
     organizationId = organization.rows[0].id;
+    await helpers.grantCurrentSubscription(organizationId);
     // Insert mock admin user
     await db.pool.query(
       `INSERT INTO users (id, full_name, email, password_hash, role, status, organization_id, email_verified_at)

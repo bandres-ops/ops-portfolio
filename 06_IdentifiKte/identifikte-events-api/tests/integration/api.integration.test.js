@@ -810,6 +810,7 @@ describe('RBAC', () => {
        SELECT 'Pro free event fixture', id FROM plans WHERE plan_code = 'pro'
        RETURNING id`
     );
+    await helpers.grantCurrentSubscription(proOrganization.rows[0].id);
     const proSuperadmin = await createUser({
       email: 'pro-free-event@example.test',
       password: fixtures.password,
@@ -1097,6 +1098,7 @@ describe('Public registration', () => {
       `UPDATE organizations SET active_plan_id = (SELECT id FROM plans WHERE plan_code = 'pro') WHERE id = $1`,
       [fixtures.admin.organization_id]
     );
+    await helpers.grantCurrentSubscription(fixtures.admin.organization_id);
     await db.query(`UPDATE events_base SET registration_mode = 'basic' WHERE id = $1`, [fixtures.freeEvent.id]);
     const eventResponse = await request(app).get(`/api/public/events/${fixtures.freeEvent.slug}`);
 
@@ -1147,6 +1149,7 @@ describe('Public registration', () => {
 
   it('persists removal of optional system fields, preserves historical answers and accepts new registrations without them', async () => {
     await db.query(`UPDATE organizations SET active_plan_id = (SELECT id FROM plans WHERE plan_code = 'pro') WHERE id = $1`, [fixtures.admin.organization_id]);
+    await helpers.grantCurrentSubscription(fixtures.admin.organization_id);
     await db.query(`UPDATE events_base SET registration_mode = 'custom' WHERE id = $1`, [fixtures.freeEvent.id]);
     const oldRegistration = await createRegistration({ eventId: fixtures.freeEvent.id, fullName: 'Historical Guest', email: 'historical@example.test', paymentStatus: 'paid', ticketPrice: 0 });
     await db.query(`UPDATE registrations SET additional_data = $1::jsonb WHERE id = $2`, [JSON.stringify({ document_number: 'OLD-123', medical_allergies: 'Dato histórico' }), oldRegistration.id]);
@@ -1258,6 +1261,7 @@ describe('Public registration', () => {
       `UPDATE organizations SET active_plan_id = (SELECT id FROM plans WHERE plan_code = 'pro') WHERE id = $1`,
       [fixtures.admin.organization_id]
     );
+    await helpers.grantCurrentSubscription(fixtures.admin.organization_id);
     const historicalResponse = await request(app)
       .post(`/api/public/events/${expiredEvent.slug}/registrations`)
       .send({

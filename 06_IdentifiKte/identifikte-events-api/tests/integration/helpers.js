@@ -300,6 +300,11 @@ const authHeaders = (token) => ({
 const getQrImagePath = (qrCode) => path.join(testStorageDir, getQrKey(qrCode));
 
 module.exports = {
+  grantCurrentSubscription: async (organizationId, planCode = 'pro') => {
+    return db.query(`INSERT INTO subscriptions(organization_id,plan_id,status,current_period_start,current_period_end)
+      SELECT $1,id,'active',NOW()-INTERVAL '1 day',NOW()+INTERVAL '1 month' FROM plans WHERE plan_code=$2`,
+    [organizationId, planCode]);
+  },
   prepareDatabase,
   assertTestDatabaseTarget,
   resetDatabase,

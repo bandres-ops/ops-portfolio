@@ -11,7 +11,7 @@ export default function IdentityReviewPage(){
  return <div className="flex min-h-screen bg-background text-text-primary"><Sidebar/><main className="min-w-0 flex-1 p-4 sm:p-8"><div className="mx-auto max-w-5xl space-y-5">
   <header><Link to="/participants" className="text-sm text-brand-primary underline">Volver a participantes</Link><h1 className="mt-3 text-2xl font-bold">Revisión de identidad</h1><p className="mt-2 text-sm text-text-secondary">Compará DNI de inscripciones vinculadas y posibles duplicados. El correo y el nombre compartidos no prueban identidad.</p></header>
   <section className="flex flex-wrap items-end gap-4 rounded-xl border border-border p-4">
-   <label className="text-sm">Casos<select value={kind} onChange={event=>{setKind(event.target.value);setPage(1);}} className="mt-1 block rounded border border-border bg-background p-2"><option value="">Todos</option><option value="document_conflict">Conflictos de DNI</option><option value="possible_duplicate">Posibles duplicados</option></select></label>
+   <label className="text-sm">Casos<select aria-label="Casos" value={kind} onChange={event=>{setKind(event.target.value);setPage(1);}} className="mt-1 block rounded border border-border bg-background p-2"><option value="">Todos</option><option value="document_conflict">Conflictos de DNI</option><option value="possible_duplicate">Posibles duplicados</option></select></label>
    <label className="flex gap-2 text-sm"><input type="checkbox" checked={includeReviewed} onChange={event=>{setIncludeReviewed(event.target.checked);setPage(1);}}/>Incluir revisados como personas distintas</label>
    <button onClick={reload} disabled={loading} className="rounded bg-brand-primary px-4 py-2 text-background">Actualizar revisión</button>
   </section>

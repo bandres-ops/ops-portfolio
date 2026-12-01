@@ -13,6 +13,9 @@ describe('pending operations inbox',()=>{
  beforeEach(()=>vi.clearAllMocks());
  it('shows age, priority, responsible party and the existing source action',async()=>{
    api.get.mockResolvedValue(response); mount(); await screen.findByText('Conciliación de pago');
+   expect(screen.getByRole('combobox',{name:'Tipo',exact:true})).toBeInTheDocument();
+   expect(screen.getByRole('combobox',{name:'Prioridad',exact:true})).toBeInTheDocument();
+   expect(screen.getByRole('combobox',{name:'Responsable',exact:true})).toBeInTheDocument();
    expect(screen.getByText('1 día')).toBeInTheDocument(); expect(screen.getByText('Prioridad alta')).toBeInTheDocument();
    expect(screen.getByText('Sin asignar',{selector:'dd'})).toBeInTheDocument();
    expect(screen.getByRole('link',{name:'Revisar conciliación'})).toHaveAttribute('href','/finance/payments');

@@ -12,6 +12,7 @@ describe('identity review page',()=>{
  beforeEach(()=>vi.clearAllMocks());
  it('shows source documents and protected correction actions without merging profiles',async()=>{
    api.get.mockResolvedValue(response());mount();await screen.findByText('DNI distintos en un mismo perfil');
+   expect(screen.getByRole('combobox',{name:'Casos',exact:true})).toBeInTheDocument();
    expect(screen.getByText(/emisión y la impresión quedan bloqueadas/)).toBeInTheDocument();
    expect(screen.getByRole('link',{name:'Ver perfil y datos del carnet'})).toHaveAttribute('href','/participants?profileId=a');
    expect(screen.queryByText('Revisé el caso: son personas distintas')).not.toBeInTheDocument();

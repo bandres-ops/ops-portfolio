@@ -1,6 +1,6 @@
-import cardArtwork from '../../../../shared/cardArtwork.cjs';
-import cardGeometry from '../../../../shared/cardLayoutGeometry.cjs';
-import cardData from '../../../../shared/cardData.cjs';
+import cardArtwork from '@identifikte/card-artwork';
+import cardGeometry from '@identifikte/card-geometry';
+import cardData from '@identifikte/card-data';
 import { z } from 'zod';
 
 const { cardFieldLabels } = cardData;

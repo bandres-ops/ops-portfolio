@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import api from '../../services/api';
-import cardData from '../../../../shared/cardData.cjs';
+import cardData from '@identifikte/card-data';
 
 export default function CardSettingsForm({ onSaved }) {
   const [settings, setSettings] = useState(structuredClone(cardData.defaultCardSettings));

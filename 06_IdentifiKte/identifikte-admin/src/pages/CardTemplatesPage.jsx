@@ -1,5 +1,5 @@
-import cardArtwork from '../../../shared/cardArtwork.cjs';
-import cardData from '../../../shared/cardData.cjs';
+import cardArtwork from '@identifikte/card-artwork';
+import cardData from '@identifikte/card-data';
 import CardSettingsForm from '../features/cards/CardSettingsForm';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';

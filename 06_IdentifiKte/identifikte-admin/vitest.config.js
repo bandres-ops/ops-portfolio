@@ -1,6 +1,8 @@
 import { defineConfig } from 'vitest/config';
+import { sharedCardAliases } from './sharedCardAliases.js';
 
 export default defineConfig({
+  resolve: { alias: sharedCardAliases },
   test: {
     root: __dirname,
     include: ['src/**/*.{test,spec}.{js,jsx,ts,tsx}'],

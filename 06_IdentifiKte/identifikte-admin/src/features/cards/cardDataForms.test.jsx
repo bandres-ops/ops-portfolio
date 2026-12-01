@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import CardSettingsForm from './CardSettingsForm';
 import ParticipantCardDataForm from './ParticipantCardDataForm';
 import api from '../../services/api';
-import cardData from '../../../../shared/cardData.cjs';
+import cardData from '@identifikte/card-data';
 vi.mock('../../services/api', () => ({ default: { get: vi.fn(), put: vi.fn(), patch: vi.fn() } }));
 describe('card data forms', () => {
   beforeEach(() => { vi.clearAllMocks(); api.get.mockResolvedValue({ data: { data: structuredClone(cardData.defaultCardSettings) } }); });

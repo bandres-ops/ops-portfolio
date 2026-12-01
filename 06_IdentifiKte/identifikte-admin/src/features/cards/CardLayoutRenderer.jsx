@@ -1,7 +1,7 @@
-import cardArtwork from '../../../../shared/cardArtwork.cjs';
+import cardArtwork from '@identifikte/card-artwork';
 import { createElement, useId } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import cardLayoutGeometry from '../../../../shared/cardLayoutGeometry.cjs';
+import cardLayoutGeometry from '@identifikte/card-geometry';
 
 const { getVisibleElements, getCardFrame, getElementGeometry, getTextLayout, resolveElementValue } = cardLayoutGeometry;
 

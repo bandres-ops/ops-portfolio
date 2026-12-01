@@ -32,7 +32,7 @@ test.describe('Dashboard del organizador con datos desechables', () => {
     await page.getByLabel('Contraseña', { exact: true }).fill(fixture.password);
     await page.getByRole('button', { name: /iniciar sesión/i }).click();
     await expect(page).toHaveURL(/\/dashboard$/);
-    await acceptTestTerms(page);
+    await acceptTestTerms(page, { dismissWelcome: true });
     await expect(page.getByRole('table').getByText(fixture.eventName, { exact: true })).toBeVisible();
     await page.goto(`/event/${event.id}`);
     await expect(page.getByRole('heading', { name: 'Inscripciones', exact: true })).toBeVisible();

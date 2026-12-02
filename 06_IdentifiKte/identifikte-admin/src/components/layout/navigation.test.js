@@ -21,10 +21,10 @@ describe('contextual navigation', () => {
     expect(links.find((link) => link.label === 'Reportes')?.to).toBe('/reports');
     expect(links.find((link) => link.label === 'Pagos online')?.to).toBe('/finance/payments');
     expect(links.find((link) => link.label === 'Operaciones pendientes')?.to).toBe('/operations/pending');
-    expect(links.find((link) => link.label === 'Participantes')?.to).toBe('/participants');
-    expect(links.find((link) => link.label === 'Revisión de identidad')?.to).toBe('/identity-review');
-    expect(links.find((link) => link.label === 'Historial de lotes')?.to).toBe('/card-print-history');
-    expect(links.find((link) => link.label === 'Diseño de carnets')?.to).toBe('/card-templates');
+    const identity = links.find((link) => link.label === 'Identidad');
+    expect(identity?.type).toBe('group');
+    expect(identity.children.map(({ to }) => to)).toEqual(['/participants', '/identity-review', '/card-print-history', '/card-templates']);
+    expect(links.some((link) => link.to === '/participants')).toBe(false);
   });
 
   it('keeps old attendance links and translates real event states without implying the event is live', () => {

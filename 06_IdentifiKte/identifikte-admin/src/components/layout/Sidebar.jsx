@@ -28,6 +28,7 @@ import {
 import { useNotifications } from '../../context/NotificationContext';
 import { buildEventNavigation, buildOrganizationNavigation, eventContextStatusLabel } from './navigation';
 import { getEventTemporalStatusLabel } from '../../utils/eventCompletion';
+import SidebarNavigationGroup from './SidebarNavigationGroup';
 
 const superadminNav = [
   { type: 'section', label: 'Plataforma' },
@@ -254,6 +255,7 @@ export const Sidebar = ({ eventId, className = '' }) => {
           {!isCollapsed && !isSuperadmin && <p className="mb-2 px-2 text-[10px] font-bold tracking-[0.13em] text-text-muted">NAVEGACIÓN</p>}
           <div className="space-y-1">
             {nav.map((item) => {
+              if (item.type === 'group') return <SidebarNavigationGroup key={`${item.label}-${location.pathname}-${isCollapsed}-${isMobileOpen}`} item={item} isCollapsed={isCollapsed} />;
               if (item.type === 'section') {
                 return !isCollapsed ? <div key={`section-${item.label}`} aria-hidden="true" className="mb-1 mt-5 border-t border-white/[0.075] px-3 pt-3 text-[9px] font-bold uppercase tracking-[0.16em] text-text-muted first:mt-0 first:border-0 first:pt-1">{item.label}</div> : null;
               }

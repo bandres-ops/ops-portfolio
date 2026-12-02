@@ -97,11 +97,12 @@ export function buildEventNavigation(eventId, user) {
 export function buildOrganizationNavigation() {
   return [
     { to: '/dashboard', label: 'Mis Eventos', icon: Calendar },
-    { type: 'section', label: 'Identidad' },
-    { to: '/identity-review', label: 'Revisión de identidad', icon: Users },
-    { to: '/card-print-history', label: 'Historial de lotes', icon: History },
-    { to: '/participants', label: 'Participantes', icon: Users },
-    { to: '/card-templates', label: 'Diseño de carnets', icon: CreditCard },
+    { type: 'group', label: 'Identidad', icon: Users, children: [
+      { to: '/participants', label: 'Participantes', icon: Users },
+      { to: '/identity-review', label: 'Revisión de identidad', icon: Users },
+      { to: '/card-print-history', label: 'Carnets y lotes', icon: History },
+      { to: '/card-templates', label: 'Diseño de carnets', icon: CreditCard },
+    ] },
     { type: 'section', label: 'Análisis y pagos' },
     { to: '/operations/pending', label: 'Operaciones pendientes', icon: History },
     { to: '/reports', label: 'Reportes', icon: BarChart3 },

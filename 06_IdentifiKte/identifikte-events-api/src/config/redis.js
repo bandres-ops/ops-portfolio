@@ -35,7 +35,7 @@ const resolvedRedisUrl = configuredRedisUrl || (isProductionLike ? null : 'redis
 const redisClient = createClient({
   ...(resolvedRedisUrl ? { url: resolvedRedisUrl } : {}),
   socket: {
-    connectTimeout: 5_000,
+    connectTimeout: 15_000,
     keepAlive: true,
     keepAliveInitialDelay: 30_000,
     reconnectStrategy: (retries) => Math.min(250 * (2 ** Math.min(retries, 6)), 30_000),
@@ -64,7 +64,10 @@ const connectRedis = async () => {
     throw new Error('Redis reconnecting');
   }
   if (!redisConnectionPromise) {
-    redisConnectionPromise = redisClient.connect().finally(() => {
+    // Let synchronous application imports finish before starting the socket's
+    // timeout. Concurrent callers still share one connection attempt.
+    redisConnectionPromise = new Promise((resolve) => setImmediate(resolve))
+      .then(() => redisClient.connect()).finally(() => {
       redisConnectionPromise = null;
     });
   }

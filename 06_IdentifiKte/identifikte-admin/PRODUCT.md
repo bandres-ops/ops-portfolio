@@ -39,7 +39,7 @@ IdentifiKte is a multi-tenant SaaS for **end-to-end event management**. It takes
 
 ## Brand Commitments
 
-- **Name / wordmark:** `identifikte`, rendered with a **lowercase "k" and no blue** (an older build colored the "k" blue; that is retired). The current wordmark treatment is preserved.
+- **Name / wordmark:** `identifikte`, **all lowercase and a single color — no green, no blue, no accent on any letter** (an older build colored the "k" blue; that is retired, and the word carries no color highlight at all).
 - **Palette preserved:** brand green `#22b982` (with hover/active/soft/text variants) over a layered **dark** surface system; **Manrope** typeface.
 - **Voice:** professional, in Spanish.
 

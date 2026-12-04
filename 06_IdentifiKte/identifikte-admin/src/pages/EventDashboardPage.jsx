@@ -20,7 +20,6 @@ import RegistrationDetailsModal from '../components/data/RegistrationDetailsModa
 import PaymentConfirmationModal from '../components/data/PaymentConfirmationModal';
 import ManualRegistrationModal from '../components/registrations/ManualRegistrationModal';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { PageHeader } from '../components/ui/PageHeader';
 import { FilterDrawer, FilterChip } from '../components/ui/FilterDrawer';
 import {
   filterRegistrationsByAddon,
@@ -426,25 +425,60 @@ export default function EventDashboardPage() {
       <main className="flex-1 min-w-0 p-5 md:p-8 overflow-y-auto relative z-10 custom-scrollbar">
         
         {/* ── Header ── */}
-        <div data-tour="step-7">
-          <PageHeader
-            title="Inscripciones"
-            subtitle="Gestioná asistentes, cobros y acreditaciones del evento."
-            className="md:flex-wrap xl:flex-nowrap"
-            actionsClassName="w-full md:justify-start xl:w-auto xl:flex-none"
-            actions={<RegistrationHeaderActions
-              canCreateManualRegistration={canCreateManualRegistration}
-              canUpdateRegistrations={canUpdateRegistrations}
-              canReadRegistrations={canReadRegistrations}
-              fileInputRef={fileInputRef}
-              handleImport={handleImport}
-              handleExportParticipants={handleExportParticipants}
-              isUploading={isUploading}
-              exportingKey={exportingKey}
-              onRegister={() => setIsManualRegistrationOpen(true)}
-            />}
-        />
-        </div>
+        {/* ── Hero: panel de operación (Plano operativo) ── */}
+        <section data-tour="step-7" className="relative mb-6 overflow-hidden rounded-2xl border border-border bg-surface">
+          <div aria-hidden="true" className="plano-grid pointer-events-none absolute inset-0 opacity-60" />
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(130%_120%_at_0%_0%,rgba(34,185,130,0.10),transparent_55%)]" />
+          <div className="relative p-5 md:p-7">
+            <div className="flex min-w-0 flex-col gap-4 md:flex-row md:items-start md:justify-between">
+              <div className="min-w-0">
+                <p className="eyebrow flex items-center gap-2 text-brand-text before:h-px before:w-6 before:bg-brand-primary before:content-['']">
+                  Operación del evento{event?.name ? ` · ${event.name}` : ''}
+                </p>
+                <h1 className="mt-2 text-[1.75rem] font-extrabold leading-none tracking-tight text-text-primary sm:text-[2.25rem]">Inscripciones</h1>
+                <p className="mt-2 max-w-2xl text-sm leading-6 text-text-secondary">Gestioná asistentes, cobros y acreditaciones del evento.</p>
+              </div>
+              <div className="w-full shrink-0 md:w-auto">
+                <RegistrationHeaderActions
+                  canCreateManualRegistration={canCreateManualRegistration}
+                  canUpdateRegistrations={canUpdateRegistrations}
+                  canReadRegistrations={canReadRegistrations}
+                  fileInputRef={fileInputRef}
+                  handleImport={handleImport}
+                  handleExportParticipants={handleExportParticipants}
+                  isUploading={isUploading}
+                  exportingKey={exportingKey}
+                  onRegister={() => setIsManualRegistrationOpen(true)}
+                />
+              </div>
+            </div>
+
+            {stats && (
+              <div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Resumen de inscripciones">
+                {[
+                  { label: 'Inscripciones pagadas', value: stats.paid ?? 0, icon: Users, zone: 'var(--color-zone-b)', valueClass: 'text-text-primary', bar: null, foot: 'en total' },
+                  { label: 'Acreditados', value: stats.checked_in ?? 0, icon: ShieldCheck, zone: 'var(--color-zone-a)', valueClass: 'text-brand-text', bar: (Number(stats.paid) > 0 ? Math.round((Number(stats.checked_in) / Number(stats.paid)) * 100) : 0), foot: `${Number(stats.paid) > 0 ? Math.round((Number(stats.checked_in) / Number(stats.paid)) * 100) : 0}% de las pagadas` },
+                  { label: 'Cobrados del total', value: `${payRate}%`, icon: CreditCard, zone: 'var(--color-zone-a)', valueClass: 'text-brand-text', bar: Number(payRate) || 0, foot: 'de las inscripciones' },
+                  { label: 'Cupos disponibles', value: Number(stats.capacity) > 0 ? availablePlaces : '—', icon: Ticket, zone: 'var(--color-zone-c)', valueClass: 'text-text-primary', bar: (Number(stats.capacity) > 0 ? Math.min(100, Math.round((Number(stats.paid) / Number(stats.capacity)) * 100)) : null), foot: Number(stats.capacity) > 0 ? `de ${Number(stats.capacity).toLocaleString('es-AR')} de aforo` : 'sin cupo definido' },
+                ].map(({ label, value, icon: Icon, zone, valueClass, bar, foot }) => (
+                  <div key={label} className="relative overflow-hidden rounded-xl border border-border-subtle bg-surface-elevated/70 p-4">
+                    <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px]" style={{ background: zone }} />
+                    <Icon size={16} className="absolute right-4 top-4 opacity-70" style={{ color: zone }} aria-hidden="true" />
+                    <p className="eyebrow pr-6">{label}</p>
+                    <p className={`financial-value mt-2 text-[2.25rem] font-bold leading-none ${valueClass}`}>{value}</p>
+                    {bar != null && (
+                      <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-border-subtle">
+                        <span className="block h-full rounded-full" style={{ width: `${Math.max(0, Math.min(100, bar))}%`, background: zone }} />
+                      </div>
+                    )}
+                    <p className="mt-2 text-xs text-text-muted">{foot}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+
         {event?.slug && <PublicEventLinkPanel
           slug={event.slug}
           status={event.status}
@@ -454,27 +488,6 @@ export default function EventDashboardPage() {
           onDismiss={createdEvent ? () => navigate(location.pathname, { replace: true, state: null }) : undefined}
           className="mb-5"
         />}
-
-        {stats && (
-          <section className="mb-7 overflow-hidden rounded-xl border border-border bg-surface" aria-label="Resumen de inscripciones">
-            <div className="grid divide-y divide-border-subtle sm:grid-cols-2 sm:divide-x sm:divide-y-0 xl:grid-cols-4">
-              {[
-                { label: 'inscripciones pagadas', value: stats.paid ?? 0, icon: Users, tone: 'text-text-secondary' },
-                { label: 'acreditados (sobre pagadas)', value: stats.checked_in ?? 0, icon: ShieldCheck, tone: 'text-brand-primary' },
-                { label: 'cobrados del total', value: `${payRate}%`, icon: CreditCard, tone: 'text-brand-primary' },
-                { label: 'cupos disponibles', value: Number(stats.capacity) > 0 ? availablePlaces : '—', icon: Ticket, tone: 'text-text-secondary' },
-              ].map(({ label, value, icon: Icon, tone }) => (
-                <div key={label} className="flex min-h-24 items-center gap-4 px-6 py-5">
-                  <Icon size={32} strokeWidth={1.8} className={tone} aria-hidden="true" />
-                  <div>
-                    <p className="text-3xl font-bold tracking-[-0.04em] text-text-primary">{value}</p>
-                    <p className="mt-0.5 text-sm text-text-secondary">{label}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
 
         {/* ── Toolbar & filters ── */}
         <div className="mb-5 flex flex-col gap-3 xl:flex-row xl:items-center">
@@ -578,11 +591,11 @@ export default function EventDashboardPage() {
                   <thead className="sticky top-0 z-10 bg-surface shadow-sm">
                     <tr>
                       <th className="w-14 border-b border-border px-5 py-3"><input type="checkbox" aria-label="Seleccionar todas las inscripciones visibles" checked={allVisibleSelected} onChange={toggleVisibleSelection} className="h-5 w-5 rounded border-border bg-input-background accent-brand-primary" /></th>
-                      <th className="w-[30%] border-b border-border px-5 py-3 text-xs font-semibold text-text-secondary">Persona</th>
-                      <th className="w-[18%] border-b border-border px-5 py-3 text-xs font-semibold text-text-secondary">Estado de pago</th>
-                      <th className="w-[17%] border-b border-border px-5 py-3 text-xs font-semibold text-text-secondary">Acreditación</th>
-                      <th className="w-[16%] border-b border-border px-5 py-3 text-xs font-semibold text-text-secondary">Origen</th>
-                      <th className="w-[16%] border-b border-border px-5 py-3 text-xs font-semibold text-text-secondary">Fecha</th>
+                      <th className="eyebrow w-[30%] border-b border-border px-5 py-3 text-left">Persona</th>
+                      <th className="eyebrow w-[18%] border-b border-border px-5 py-3 text-left">Estado de pago</th>
+                      <th className="eyebrow w-[17%] border-b border-border px-5 py-3 text-left">Acreditación</th>
+                      <th className="eyebrow w-[16%] border-b border-border px-5 py-3 text-left">Origen</th>
+                      <th className="eyebrow w-[16%] border-b border-border px-5 py-3 text-left">Fecha</th>
                       <th className="w-16 border-b border-border px-5 py-3"><span className="sr-only">Acciones</span></th>
                     </tr>
                   </thead>

@@ -45,10 +45,11 @@ and the cramming returns. Density is earned by alignment, not by packing.
 
 ## Brand
 
-- **Wordmark:** `identifikte` — **lowercase**, the **"k" in brand green**
-  (`--color-brand-primary`). **No blue.** The old blue-"k" (`--brand-k-blue`,
-  `#00AEEF`) is retired and removed. Rendered by `.brand-wordmark` /
-  `<BrandLogo>`; also used in `AuthShell` and the Sidebar footer.
+- **Wordmark:** `identifikte` — **all lowercase, a single color, no accent on
+  any letter.** No green, no blue. The old blue-"k" (`--brand-k-blue`,
+  `#00AEEF`) is retired and removed; `.brand-k` is now a no-op (`color:
+  inherit`). Rendered by `.brand-wordmark` / `<BrandLogo>`; also used in
+  `AuthShell` and the Sidebar.
 
 ## Palette (preserved — colors unchanged)
 

@@ -29,6 +29,7 @@ import { useNotifications } from '../../context/NotificationContext';
 import { buildEventNavigation, buildOrganizationNavigation, eventContextStatusLabel } from './navigation';
 import { getEventTemporalStatusLabel } from '../../utils/eventCompletion';
 import SidebarNavigationGroup from './SidebarNavigationGroup';
+import { BrandLogo } from '../ui/BrandLogo';
 
 const superadminNav = [
   { type: 'section', label: 'Plataforma' },
@@ -212,11 +213,18 @@ export const Sidebar = ({ eventId, className = '' }) => {
 
         {/* ── Brand ── */}
         <div className={`relative flex items-center px-5 pb-4 pt-6 ${isCollapsed ? 'justify-center px-3' : 'gap-2'}`}>
-          <img 
-            src={isCollapsed ? "/identifikte-isotipo.svg" : "/identifikte-logo-blanco.svg"} 
-            alt="Identifikte"
-            className={isCollapsed ? "h-8 w-8 shrink-0 drop-shadow-[0_0_14px_rgba(37,230,179,0.22)]" : "h-7 w-auto shrink-0 drop-shadow-md"}
-          />
+          {isCollapsed ? (
+            <img
+              src="/identifikte-isotipo.svg"
+              alt="identifikte"
+              className="h-8 w-8 shrink-0 drop-shadow-[0_0_14px_rgba(37,230,179,0.22)]"
+            />
+          ) : (
+            <span className="flex min-w-0 items-center gap-2">
+              <img src="/identifikte-isotipo.svg" alt="" aria-hidden="true" className="h-7 w-7 shrink-0 drop-shadow-md" />
+              <BrandLogo className="text-[21px] text-white" />
+            </span>
+          )}
           {!isCollapsed && (
             <button
               type="button"

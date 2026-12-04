@@ -54,8 +54,8 @@ test.describe('Dashboard del organizador con datos desechables', () => {
     await expect(page.getByRole('button', { name: 'Actualizar revisión' })).toBeVisible();
     await expect(page.getByLabel('Casos', { exact: true })).toBeVisible();
     await page.goto('/card-print-history');
-    await expect(page.getByRole('heading', { name: 'Historial de lotes de carnets', exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Actualizar historial' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Carnets y lotes', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Actualizar', exact: true })).toBeVisible();
     const auditProfile=await addCardAuditFixture(fixture);
     await page.goto('/participants?profileId='+auditProfile);
     await page.getByText('Editar datos del carnet',{exact:true}).click();

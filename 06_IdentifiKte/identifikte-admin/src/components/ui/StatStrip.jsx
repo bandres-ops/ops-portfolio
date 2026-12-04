@@ -44,7 +44,7 @@ export const StatStrip = ({ items = [], className = '', compact = false }) => {
                 </div>
               )}
               <div className="min-w-0">
-                <div className={`${compact ? 'mb-0.5 text-xs' : 'mb-1 text-xs'} font-medium text-text-secondary whitespace-normal leading-4`}>
+                <div className={`eyebrow ${compact ? 'mb-1' : 'mb-1.5'} whitespace-normal`}>
                   {item.label}
                 </div>
                 <div className={`${compact ? 'text-xl sm:text-2xl' : 'text-2xl'} financial-value min-w-0 font-bold tracking-tight leading-tight ${colorMap[color]} break-normal whitespace-pre-line ${item.valueClassName || ''}`}>

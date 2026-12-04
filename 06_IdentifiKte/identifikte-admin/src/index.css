@@ -1,3 +1,4 @@
+@import url('https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Spline+Sans+Mono:wght@500;600&display=swap');
 @font-face { font-family: Manrope; src: url('/fonts/manrope-regular.ttf') format('truetype'); font-style: normal; font-weight: 400; font-display: swap; }
 @font-face { font-family: Manrope; src: url('/fonts/manrope-bold.ttf') format('truetype'); font-style: normal; font-weight: 700; font-display: swap; }
 @import "tailwindcss";
@@ -64,8 +65,18 @@
   --default-transition-duration: 200ms;
   --default-transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
 
+  /* ── Zone / region palette (plano operativo) ──
+     Committed color-by-region: each zone owns one color, carried across
+     plano, carnets and operación. */
+  --color-zone-a: #22b982;
+  --color-zone-b: #5b9cf6;
+  --color-zone-c: #f0a51b;
+  --color-zone-d: #9b6df2;
+
   /* ── Typography ── */
   --font-sans: Manrope, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display: Archivo, Manrope, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "Spline Sans Mono", ui-monospace, SFMono-Regular, "SF Mono", Consolas, "Liberation Mono", monospace;
 }
 
 /* ═══════════════════════════════════════════════════════
@@ -85,28 +96,28 @@
     letter-spacing: -0.006em;
   }
 
-  /* ── Brand ── */
+  /* ── Brand ──
+     Wordmark: `identifikte`, lowercase, the "k" in brand green. No blue. */
   :root {
     --brand-white: #F4F6F5;
-    --brand-k-blue: #00AEEF; /* Valor temporal, cambiar al azul real */
   }
 
   .brand-wordmark {
-    font-family: var(--font-sans);
+    font-family: var(--font-display);
     font-weight: 800;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
+    letter-spacing: -0.015em;
+    text-transform: lowercase;
     color: var(--brand-white);
     line-height: 1;
   }
 
   .brand-k {
-    color: var(--brand-k-blue);
+    color: var(--color-brand-primary);
   }
 
   /* ── Typography Scale ── */
-  h1 { font-size: clamp(1.625rem, 1.45rem + 0.7vw, 2rem); line-height: 1.2; font-weight: 700; letter-spacing: -0.035em; }
-  h2 { font-size: 1.3125rem; line-height: 1.3; font-weight: 700; letter-spacing: -0.025em; }
+  h1 { font-family: var(--font-display); font-size: clamp(1.625rem, 1.45rem + 0.7vw, 2rem); line-height: 1.15; font-weight: 800; letter-spacing: -0.03em; }
+  h2 { font-family: var(--font-display); font-size: 1.3125rem; line-height: 1.25; font-weight: 700; letter-spacing: -0.02em; }
   h3 { font-size: 1rem; line-height: 1.4; font-weight: 700; letter-spacing: -0.015em; }
   label { font-size: 0.8125rem; font-weight: 600; color: var(--color-text-secondary); }
   caption { font-size: 0.75rem; font-weight: 500; color: var(--color-text-muted); }
@@ -167,7 +178,35 @@
   .text-semantic-info { color: var(--color-info-text); }
   .text-semantic-warning { color: var(--color-warning-text); }
 
-  .table-number, .financial-value { font-variant-numeric: tabular-nums; }
+  /* Metrics and tabular figures speak in the mono voice — the plano-operativo
+     signature that reads as a professional operations platform. */
+  .table-number, .financial-value { font-family: var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+
+  /* Eyebrow / kicker: the mono micro-label above titles and on section heads. */
+  .eyebrow {
+    font-family: var(--font-mono);
+    font-weight: 600;
+    font-size: 0.6875rem;
+    line-height: 1;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--color-text-muted);
+  }
+
+  /* Plano grid: the faint structural grid of an operations plan. A visible
+     grid is the cure for the cramped, stacked feel of the old admin. */
+  .plano-grid {
+    background-image:
+      linear-gradient(color-mix(in srgb, var(--color-border-subtle) 60%, transparent) 1px, transparent 1px),
+      linear-gradient(90deg, color-mix(in srgb, var(--color-border-subtle) 60%, transparent) 1px, transparent 1px);
+    background-size: 34px 34px;
+  }
+
+  /* Zone accent helpers — one owned color per region. */
+  .zone-a { color: var(--color-zone-a); }
+  .zone-b { color: var(--color-zone-b); }
+  .zone-c { color: var(--color-zone-c); }
+  .zone-d { color: var(--color-zone-d); }
 
   /* ── IdentifiKte loading language ── */
   .identifikte-loader-mark { filter: drop-shadow(0 0 12px color-mix(in srgb, var(--color-brand-primary) 28%, transparent)); }

@@ -549,7 +549,7 @@ exports[`FinancialDashboardPage characterization > preserves the rendered report
                       class="min-w-0"
                     >
                       <div
-                        class="mb-0.5 text-xs font-medium text-text-secondary whitespace-normal leading-4"
+                        class="eyebrow mb-1 whitespace-normal"
                       >
                         Recaudación confirmada
                       </div>
@@ -602,7 +602,7 @@ exports[`FinancialDashboardPage characterization > preserves the rendered report
                       class="min-w-0"
                     >
                       <div
-                        class="mb-0.5 text-xs font-medium text-text-secondary whitespace-normal leading-4"
+                        class="eyebrow mb-1 whitespace-normal"
                       >
                         Entradas pagadas
                       </div>
@@ -655,7 +655,7 @@ exports[`FinancialDashboardPage characterization > preserves the rendered report
                       class="min-w-0"
                     >
                       <div
-                        class="mb-0.5 text-xs font-medium text-text-secondary whitespace-normal leading-4"
+                        class="eyebrow mb-1 whitespace-normal"
                       >
                         Ticket promedio cobrado
                       </div>
@@ -730,7 +730,7 @@ exports[`FinancialDashboardPage characterization > preserves the rendered report
                       class="min-w-0"
                     >
                       <div
-                        class="mb-0.5 text-xs font-medium text-text-secondary whitespace-normal leading-4"
+                        class="eyebrow mb-1 whitespace-normal"
                       >
                         Proyección a capacidad
                       </div>
@@ -777,7 +777,7 @@ exports[`FinancialDashboardPage characterization > preserves the rendered report
                       class="min-w-0"
                     >
                       <div
-                        class="mb-0.5 text-xs font-medium text-text-secondary whitespace-normal leading-4"
+                        class="eyebrow mb-1 whitespace-normal"
                       >
                         Pendientes de cobro
                       </div>
@@ -829,7 +829,7 @@ exports[`FinancialDashboardPage characterization > preserves the rendered report
                       class="min-w-0"
                     >
                       <div
-                        class="mb-0.5 text-xs font-medium text-text-secondary whitespace-normal leading-4"
+                        class="eyebrow mb-1 whitespace-normal"
                       >
                         Adicionales proyectados
                       </div>
@@ -893,7 +893,7 @@ exports[`FinancialDashboardPage characterization > preserves the rendered report
                     class="min-w-0"
                   >
                     <div
-                      class="mb-1 text-xs font-medium text-text-secondary whitespace-normal leading-4"
+                      class="eyebrow mb-1.5 whitespace-normal"
                     >
                       Recaudación actual
                     </div>
@@ -940,7 +940,7 @@ exports[`FinancialDashboardPage characterization > preserves the rendered report
                     class="min-w-0"
                   >
                     <div
-                      class="mb-1 text-xs font-medium text-text-secondary whitespace-normal leading-4"
+                      class="eyebrow mb-1.5 whitespace-normal"
                     >
                       Ingreso proyectado
                     </div>
@@ -992,7 +992,7 @@ exports[`FinancialDashboardPage characterization > preserves the rendered report
                     class="min-w-0"
                   >
                     <div
-                      class="mb-1 text-xs font-medium text-text-secondary whitespace-normal leading-4"
+                      class="eyebrow mb-1.5 whitespace-normal"
                     >
                       Ingresos por adicionales
                     </div>
@@ -1048,7 +1048,7 @@ exports[`FinancialDashboardPage characterization > preserves the rendered report
                     class="min-w-0"
                   >
                     <div
-                      class="mb-1 text-xs font-medium text-text-secondary whitespace-normal leading-4"
+                      class="eyebrow mb-1.5 whitespace-normal"
                     >
                       Pendientes de cobro
                     </div>
@@ -1101,7 +1101,7 @@ exports[`FinancialDashboardPage characterization > preserves the rendered report
                     class="min-w-0"
                   >
                     <div
-                      class="mb-1 text-xs font-medium text-text-secondary whitespace-normal leading-4"
+                      class="eyebrow mb-1.5 whitespace-normal"
                     >
                       Inscripciones pagadas
                     </div>
@@ -1154,7 +1154,7 @@ exports[`FinancialDashboardPage characterization > preserves the rendered report
                     class="min-w-0"
                   >
                     <div
-                      class="mb-1 text-xs font-medium text-text-secondary whitespace-normal leading-4"
+                      class="eyebrow mb-1.5 whitespace-normal"
                     >
                       Ticket Promedio
                     </div>

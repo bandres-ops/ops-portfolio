@@ -1,9 +1,9 @@
 import { CalendarDays, ShieldCheck, UsersRound } from 'lucide-react';
 
 export const AuthBrand = ({ compact = false }) => (
-  <div className="inline-flex items-center gap-3" aria-label="Identifikte">
+  <div className="inline-flex items-center gap-3" aria-label="identifikte">
     <img src="/identifikte-isotipo.svg" alt="" aria-hidden="true" className={compact ? 'h-10 w-10 object-contain' : 'h-14 w-14 object-contain'} />
-    <span className={`${compact ? 'text-[27px]' : 'text-[34px]'} font-bold tracking-[-0.045em] text-text-primary`}>Identifikte</span>
+    <span className={`brand-wordmark ${compact ? 'text-[27px]' : 'text-[34px]'} text-text-primary`}>identifi<span className="brand-k">k</span>te</span>
   </div>
 );
 

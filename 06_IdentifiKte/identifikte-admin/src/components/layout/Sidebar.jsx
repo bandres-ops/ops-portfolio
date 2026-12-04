@@ -368,7 +368,7 @@ export const Sidebar = ({ eventId, className = '' }) => {
         {!isCollapsed && (
           <div className="px-7 pb-7 pt-3">
             <span className="block h-px w-5 bg-brand-primary" />
-            <p className="mt-3 text-[10px] font-bold tracking-[0.18em] text-text-muted">IDENTIFIKTE</p>
+            <p className="brand-wordmark mt-3 text-sm text-text-secondary">identifi<span className="brand-k">k</span>te</p>
             <p className="mt-1 text-xs leading-4 text-text-muted">Eventos que conectan personas.</p>
           </div>
         )}

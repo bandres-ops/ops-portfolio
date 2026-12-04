@@ -11,11 +11,11 @@ export const PageHeader = ({ badge, title, subtitle, actions, className = '', ac
   <header className={`mb-6 flex min-w-0 flex-col justify-between gap-4 border-b border-border-subtle pb-5 sm:mb-8 sm:gap-5 sm:pb-6 md:flex-row md:items-start ${className}`}>
     <div className="min-w-0 flex-1">
       {badge && (
-        <span className="mb-2 inline-flex items-center rounded-full border border-brand-primary/20 bg-brand-primary/10 px-2.5 py-1 text-xs font-semibold text-brand-primary">
+        <span className="eyebrow mb-2 flex items-center gap-2 text-brand-text before:h-px before:w-5 before:bg-brand-primary before:content-['']">
           {badge}
         </span>
       )}
-      <h1 className="text-[1.625rem] font-bold tracking-tight text-text-primary sm:text-3xl">{title}</h1>
+      <h1 className="text-[1.625rem] font-extrabold tracking-tight text-text-primary sm:text-3xl">{title}</h1>
       {subtitle && (
         <p className="mt-1 max-w-2xl text-sm leading-6 text-text-secondary">{subtitle}</p>
       )}

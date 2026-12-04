@@ -30,6 +30,8 @@ export default function Wallet() {
   const [transferSuccess, setTransferSuccess] = useState(false);
   const toast = useToast();
   const [retryCount, setRetryCount] = useState(0);
+  const [openingId, setOpeningId] = useState(null);
+  const precachedRef = useRef(new Set());
 
   useEffect(() => {
     let active = true;
@@ -96,28 +98,82 @@ export default function Wallet() {
     return () => { active = false; };
   }, [retryCount, user?.id, navigate]);
 
+  const persistOfflineTicket = (ticket, qrPayload) => {
+    if (!qrPayload || !user?.id) return Promise.resolve();
+    return cacheOfflineTicket({
+      id: ticket.id,
+      event_id: ticket.event_id,
+      event_name: ticket.event_name,
+      ticket_type: ticket.ticket_type,
+      start_date: ticket.start_date,
+      end_date: ticket.end_date,
+      payment_status: ticket.payment_status,
+      checked_in: ticket.checked_in,
+      qr_payload: qrPayload,
+    }, { userId: user.id });
+  };
+
+  // Precache the QR of valid (paid) tickets in the background so the offline
+  // wallet is populated even for tickets the user never opened — otherwise the
+  // attendee hits an empty "sin conexión" screen at the venue door. Best-effort
+  // and online-only; validation of the QR still happens at the scanner.
+  useEffect(() => {
+    if (!user?.id) return undefined;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return undefined;
+
+    const pending = allTickets.filter(
+      (t) => t._status === 'upcoming' && !t.qr_payload && !precachedRef.current.has(t.id)
+    );
+    if (pending.length === 0) return undefined;
+
+    let cancelled = false;
+    (async () => {
+      for (const ticket of pending) {
+        if (cancelled) break;
+        precachedRef.current.add(ticket.id);
+        try {
+          const detail = await getEventDetail(ticket.id);
+          const qrPayload = detail?.registration?.eventQr || null;
+          if (!qrPayload) continue;
+          if (!cancelled) {
+            setAllTickets((current) => current.map((item) => (
+              item.id === ticket.id ? { ...item, qr_payload: qrPayload } : item
+            )));
+          }
+          await persistOfflineTicket(ticket, qrPayload);
+        } catch {
+          // Allow a retry on the next load if this one failed (e.g. flaky net).
+          precachedRef.current.delete(ticket.id);
+        }
+      }
+    })();
+
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [allTickets, user?.id]);
+
   const handleOpenQr = async (ticket) => {
+    if (openingId) return; // guard against double-tap
+    // Open instantly if the QR was already precached for offline use.
+    if (ticket.qr_payload) {
+      setSelectedTicket(ticket);
+      return;
+    }
+    setOpeningId(ticket.id);
     try {
       const detail = await getEventDetail(ticket.id);
       const qrPayload = detail?.registration?.eventQr || null;
       const enriched = { ...ticket, qr_payload: qrPayload };
       setSelectedTicket(enriched);
       setAllTickets((current) => current.map((item) => item.id === ticket.id ? enriched : item));
-      if (qrPayload && user?.id) {
-        cacheOfflineTicket({
-          id: ticket.id,
-          event_id: ticket.event_id,
-          event_name: ticket.event_name,
-          ticket_type: ticket.ticket_type,
-          start_date: ticket.start_date,
-          end_date: ticket.end_date,
-          payment_status: ticket.payment_status,
-          checked_in: ticket.checked_in,
-          qr_payload: qrPayload,
-        }, { userId: user.id }).catch(() => {});
+      if (qrPayload) {
+        precachedRef.current.add(ticket.id);
+        persistOfflineTicket(ticket, qrPayload).catch(() => {});
       }
     } catch {
       toast.error('No se pudo cargar el detalle de esta entrada.');
+    } finally {
+      setOpeningId(null);
     }
   };
 
@@ -453,11 +509,14 @@ export default function Wallet() {
 
                     <div className="flex flex-col gap-3 mt-auto">
                       {isValid && (
-                        <button 
+                        <button
                           onClick={() => handleOpenQr(ticket)}
-                          className="w-full flex items-center justify-center gap-2 bg-brand-primary text-[#0a0a0a] py-3.5 rounded-xl font-black text-sm hover:bg-brand-secondary transition-colors"
+                          disabled={openingId === ticket.id}
+                          className="w-full flex items-center justify-center gap-2 bg-brand-primary text-[#0a0a0a] py-3.5 rounded-xl font-black text-sm hover:bg-brand-secondary transition-colors disabled:opacity-60"
                         >
-                          <QrCode size={18} /> Ver QR de Ingreso
+                          {openingId === ticket.id
+                            ? <><Loader2 size={18} className="animate-spin" /> Cargando…</>
+                            : <><QrCode size={18} /> Ver QR de Ingreso</>}
                         </button>
                       )}
                       

@@ -18,28 +18,34 @@ export default defineConfig(({ mode }) => {
       filename: 'service-worker.js',
       includeAssets: ['identifikte-favicon.ico', 'identifikte-favicon.svg', 'identifikte-favicon-512.png'],
       manifest: {
+        id: '/',
         name: 'IdentifiKte',
         short_name: 'IdentifiKte',
         description: 'Gestión de Accesos y Eventos',
-        theme_color: '#000000',
-        background_color: '#000000',
+        lang: 'es',
+        start_url: '/',
+        scope: '/',
+        theme_color: '#111714',
+        background_color: '#111714',
         display: 'standalone',
         icons: [
           {
-            src: 'identifikte-favicon-512.png',
+            src: 'pwa-192x192.png',
             sizes: '192x192',
-            type: 'image/png'
-          },
-          {
-            src: 'identifikte-favicon-512.png',
-            sizes: '512x512',
-            type: 'image/png'
+            type: 'image/png',
+            purpose: 'any'
           },
           {
             src: 'identifikte-favicon-512.png',
             sizes: '512x512',
             type: 'image/png',
-            purpose: 'any maskable'
+            purpose: 'any'
+          },
+          {
+            src: 'maskable-icon-512x512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'maskable'
           }
         ]
       },

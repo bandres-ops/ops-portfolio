@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 300 300" role="img" aria-labelledby="title desc">
+  <title id="title">Favicon de Identifikte</title>
+  <desc id="desc">Símbolo blanco de identidad y acceso sobre fondo verde.</desc>
+  <rect width="300" height="300" rx="60" fill="#12C981"/>
+  <g fill="#FFFFFF">
+    <circle cx="150" cy="73" r="25"/>
+    <rect x="130" y="108" width="40" height="116" rx="20"/>
+    <path d="M48 86c0-8 9-13 16-9l54 32v112l-54 32c-7 4-16-1-16-9V86Z"/>
+    <path d="M252 86c0-8-9-13-16-9l-54 32v112l54 32c7 4 16-1 16-9V86Z"/>
+  </g>
+</svg>

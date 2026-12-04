@@ -4,13 +4,14 @@ import {
   ArrowUpDown,
   Calendar,
   CalendarDays,
+  Check,
   ChevronDown,
   ChevronRight,
-  DollarSign,
+  MoreHorizontal,
+  Pencil,
   Plus,
   Search,
   Trash2,
-  Users,
 } from 'lucide-react';
 import { Sidebar } from '../components/layout/Sidebar';
 import api from '../services/api';
@@ -25,7 +26,7 @@ import { EmptyState } from '../components/ui/EmptyState';
 import { PageLoader } from '../components/ui/PageLoader';
 import { ReportSelect } from '../components/ui/ReportSelect';
 import ConfirmDialog from '../components/staff/ConfirmDialog';
-import { StatStrip } from '../components/ui/StatStrip';
+import { DropdownMenu, DropdownItem } from '../components/ui/DropdownMenu';
 import { PageHeader } from '../components/ui/PageHeader';
 import { getOrganizationDashboardMetrics, formatDashboardRevenue } from '../utils/organizationDashboard';
 
@@ -76,25 +77,48 @@ function EventStatus({ status, onChange, disabled = false }) {
   );
 }
 
-function EventMark({ event }) {
+function EventMark({ event, size = 'md' }) {
   const logoUrl = event.settings?.logo_url || event.settings?.logoUrl;
   const [imageFailed, setImageFailed] = useState(false);
+  const dims = size === 'lg' ? 'h-12 w-12' : 'h-11 w-11';
+  const glyph = size === 'lg' ? 24 : 21;
 
   if (logoUrl && !imageFailed) {
     return (
       <img
         src={logoUrl}
         alt={`Logo de ${event.name}`}
-        className="h-14 w-14 shrink-0 rounded-xl border border-white/10 bg-surface-hover object-cover"
+        className={`${dims} shrink-0 rounded-lg border border-white/10 bg-surface-hover object-cover`}
         onError={() => setImageFailed(true)}
       />
     );
   }
 
   return (
-    <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-brand-primary/15 bg-brand-primary/10 text-brand-primary">
-      <CalendarDays size={26} strokeWidth={1.7} aria-hidden="true" />
+    <div className={`flex ${dims} shrink-0 items-center justify-center rounded-lg border border-brand-primary/15 bg-brand-primary/10 text-brand-primary`}>
+      <CalendarDays size={glyph} strokeWidth={1.7} aria-hidden="true" />
     </div>
+  );
+}
+
+function EventActionsMenu({ event, canApprove, onEdit, onApprove, onDelete }) {
+  return (
+    <DropdownMenu
+      align="right"
+      trigger={
+        <button
+          type="button"
+          aria-label={`Más acciones para ${event.name}`}
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-border text-text-secondary transition-colors hover:border-border-strong hover:bg-surface-hover hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+        >
+          <MoreHorizontal size={18} aria-hidden="true" />
+        </button>
+      }
+    >
+      {canApprove && <DropdownItem icon={<Check size={16} />} onClick={() => onApprove(event.id)}>Aprobar y activar</DropdownItem>}
+      <DropdownItem icon={<Pencil size={16} />} onClick={() => onEdit(event)}>Editar evento</DropdownItem>
+      <DropdownItem icon={<Trash2 size={16} />} onClick={() => onDelete(event)}>Eliminar evento</DropdownItem>
+    </DropdownMenu>
   );
 }
 
@@ -102,33 +126,31 @@ function EventRow({ event, user, onEdit, onManage, onApprove, onDelete, onStatus
   const canApprove = user?.accessScope === 'superadmin' && event.status === 'draft';
 
   return (
-    <tr className="border-b border-border-subtle last:border-b-0 transition-colors hover:bg-white/[0.018]">
-      <td className="px-5 py-4 md:px-6">
-        <div className="flex min-w-[240px] items-center gap-4">
+    <tr className="border-b border-border-subtle last:border-b-0 transition-colors hover:bg-surface-hover/60">
+      <td className="px-6 py-5">
+        <div className="flex min-w-[220px] items-center gap-3.5">
           <EventMark event={event} />
           <div className="min-w-0">
-            <p className="truncate text-sm font-semibold text-text-primary md:text-[15px]">{event.name}</p>
+            <p className="truncate text-[15px] font-semibold leading-tight text-text-primary">{event.name}</p>
             <p className="mt-1 truncate text-xs text-text-secondary">{event.organization?.name || event.admin?.name || 'Organización'}</p>
           </div>
         </div>
       </td>
-      <td className="whitespace-nowrap px-5 py-4 text-sm text-text-secondary md:px-6">{formatEventDate(event.dates?.startDate)}</td>
-      <td className="whitespace-nowrap px-5 py-4 md:px-6"><EventStatus status={event.status} disabled={statusSaving} onChange={(status) => onStatusChange(event, status)} /></td>
-      <td className="whitespace-nowrap px-5 py-4 text-sm font-medium text-text-primary md:px-6">{event.stats?.totalRegistrations || 0}</td>
-      <td className="whitespace-nowrap px-5 py-4 text-sm text-text-secondary md:px-6">{formatActivityDate(event.activity?.at)}</td>
-      <td className="whitespace-nowrap px-5 py-4 md:px-6">
+      <td className="whitespace-nowrap px-6 py-5 text-sm text-text-secondary">{formatEventDate(event.dates?.startDate)}</td>
+      <td className="whitespace-nowrap px-6 py-5"><EventStatus status={event.status} disabled={statusSaving} onChange={(status) => onStatusChange(event, status)} /></td>
+      <td className="table-number whitespace-nowrap px-6 py-5 text-[15px] font-semibold text-text-primary">{(event.stats?.totalRegistrations || 0).toLocaleString('es-AR')}</td>
+      <td className="whitespace-nowrap px-6 py-5 text-sm text-text-secondary">{formatActivityDate(event.activity?.at)}</td>
+      <td className="whitespace-nowrap px-6 py-5">
         {Number(event.stats?.openIncidents || 0) > 0
-          ? <span className="inline-flex items-center gap-2 rounded-full border border-warning/25 bg-warning/10 px-2.5 py-1 text-xs font-semibold text-warning">{event.stats.openIncidents} {event.stats.openIncidents === 1 ? 'incidente abierto' : 'incidentes abiertos'}</span>
-          : <span className="text-sm text-text-muted">Sin alertas abiertas</span>}
+          ? <span className="inline-flex items-center gap-1.5 rounded-full bg-warning/10 px-2.5 py-1 text-xs font-semibold text-warning"><span className="h-1.5 w-1.5 rounded-full bg-warning" aria-hidden="true" />{event.stats.openIncidents} {event.stats.openIncidents === 1 ? 'incidente' : 'incidentes'}</span>
+          : <span className="text-sm text-text-muted">Sin alertas</span>}
       </td>
-      <td className="px-5 py-4 text-right md:px-6">
-        <div className="flex justify-end gap-2">
-          {canApprove && <Button variant="outline" size="compact" onClick={() => onApprove(event.id)}>Aprobar</Button>}
-          <Button variant="ghost" size="compact" onClick={() => onEdit(event)}>Editar</Button>
-          <Button variant="ghost" size="compact" className="text-danger hover:bg-semantic-error/10 hover:text-danger" onClick={() => onDelete(event)} aria-label={`Eliminar ${event.name}`}><Trash2 size={16} /></Button>
-          <Button variant="primary" size="compact" rightIcon={<ChevronRight size={15} aria-hidden="true" />} onClick={() => onManage(event.id)}>
+      <td className="px-6 py-5">
+        <div className="flex items-center justify-end gap-2">
+          <Button variant="outline" size="compact" rightIcon={<ChevronRight size={15} aria-hidden="true" />} onClick={() => onManage(event.id)}>
             Gestionar
           </Button>
+          <EventActionsMenu event={event} canApprove={canApprove} onEdit={onEdit} onApprove={onApprove} onDelete={onDelete} />
         </div>
       </td>
     </tr>
@@ -137,28 +159,25 @@ function EventRow({ event, user, onEdit, onManage, onApprove, onDelete, onStatus
 
 function EventMobileCard({ event, user, onEdit, onManage, onApprove, onDelete, onStatusChange, statusSaving }) {
   const canApprove = user?.accessScope === 'superadmin' && event.status === 'draft';
+  const incidents = Number(event.stats?.openIncidents || 0);
   return (
-    <article className="border-b border-border-subtle p-4 last:border-b-0">
-      <div className="flex items-start gap-3">
-        <EventMark event={event} />
+    <article className="border-b border-border-subtle p-5 last:border-b-0">
+      <div className="flex items-start gap-3.5">
+        <EventMark event={event} size="lg" />
         <div className="min-w-0 flex-1">
-          <p className="line-clamp-2 text-sm font-semibold text-text-primary">{event.name}</p>
+          <p className="line-clamp-2 text-[15px] font-semibold leading-tight text-text-primary">{event.name}</p>
           <p className="mt-1 truncate text-xs text-text-secondary">{event.organization?.name || event.admin?.name || 'Organización'}</p>
-          <div className="mt-3"><EventStatus status={event.status} disabled={statusSaving} onChange={(status) => onStatusChange(event, status)} /></div>
         </div>
+        <EventActionsMenu event={event} canApprove={canApprove} onEdit={onEdit} onApprove={onApprove} onDelete={onDelete} />
       </div>
-      <dl className="mt-4 grid grid-cols-2 gap-3 border-y border-border-subtle py-3 text-xs">
+      <div className="mt-4"><EventStatus status={event.status} disabled={statusSaving} onChange={(status) => onStatusChange(event, status)} /></div>
+      <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-4 text-xs">
         <div><dt className="text-text-muted">Fecha</dt><dd className="mt-1 font-medium text-text-primary">{formatEventDate(event.dates?.startDate)}</dd></div>
-        <div><dt className="text-text-muted">Inscripciones</dt><dd className="mt-1 font-medium text-text-primary">{event.stats?.totalRegistrations || 0}</dd></div>
+        <div><dt className="text-text-muted">Inscripciones</dt><dd className="table-number mt-1 text-sm font-semibold text-text-primary">{(event.stats?.totalRegistrations || 0).toLocaleString('es-AR')}</dd></div>
         <div><dt className="text-text-muted">Último movimiento</dt><dd className="mt-1 font-medium text-text-primary">{formatActivityDate(event.activity?.at)}</dd></div>
-        <div><dt className="text-text-muted">Atención</dt><dd className={`mt-1 font-medium ${Number(event.stats?.openIncidents || 0) ? 'text-warning' : 'text-text-primary'}`}>{Number(event.stats?.openIncidents || 0) ? `${event.stats.openIncidents} incidente${event.stats.openIncidents === 1 ? '' : 's'} abierto${event.stats.openIncidents === 1 ? '' : 's'}` : 'Sin alertas abiertas'}</dd></div>
+        <div><dt className="text-text-muted">Atención</dt><dd className={`mt-1 font-medium ${incidents ? 'text-warning' : 'text-text-primary'}`}>{incidents ? `${incidents} incidente${incidents === 1 ? '' : 's'} abierto${incidents === 1 ? '' : 's'}` : 'Sin alertas abiertas'}</dd></div>
       </dl>
-      <div className="mt-4 flex gap-2">
-        {canApprove && <Button variant="outline" size="compact" className="flex-1" onClick={() => onApprove(event.id)}>Aprobar</Button>}
-        <Button variant="outline" size="compact" className="flex-1" onClick={() => onEdit(event)}>Editar</Button>
-        <Button variant="outline" size="compact" className="text-danger" onClick={() => onDelete(event)} aria-label={`Eliminar ${event.name}`}><Trash2 size={16} /></Button>
-        <Button variant="primary" size="compact" className="flex-1" onClick={() => onManage(event.id)}>Gestionar</Button>
-      </div>
+      <Button variant="outline" className="mt-5 w-full" rightIcon={<ChevronRight size={16} aria-hidden="true" />} onClick={() => onManage(event.id)}>Gestionar evento</Button>
     </article>
   );
 }
@@ -274,20 +293,30 @@ export default function SuperAdminPage() {
       <Sidebar />
       <main className="relative z-10 min-w-0 flex-1 overflow-y-auto p-4 pt-[calc(env(safe-area-inset-top)+4.75rem)] sm:p-6 sm:pt-6 md:p-8">
         <div className="w-full">
-          <PageHeader badge="SUPERADMIN · PLATAFORMA" title="Eventos de la plataforma" subtitle="Consultá la actividad de los eventos y entrá a cada operación." actions={<Button variant="primary" leftIcon={<Plus size={18} aria-hidden="true" />} onClick={() => setIsCreateOpen(true)} data-tour="step-4">Crear evento</Button>} />
+          <PageHeader title="Eventos de la plataforma" subtitle="Consultá la actividad de los eventos y entrá a cada operación." actions={<Button variant="primary" leftIcon={<Plus size={18} aria-hidden="true" />} onClick={() => setIsCreateOpen(true)} data-tour="step-4">Crear evento</Button>} />
 
           <PageErrorBanner message={pageError} onRetry={loadData} />
 
-          {metrics && <StatStrip compact className="mb-8" items={[
-            { label: 'Eventos activos', value: metrics.activeEvents.toLocaleString('es-AR'), icon: CalendarDays, color: 'success' },
-            { label: 'Próximos 30 días', value: metrics.upcoming30Days.toLocaleString('es-AR'), icon: Calendar, color: 'info' },
-            { label: 'Inscripciones registradas', value: metrics.totalRegistrations.toLocaleString('es-AR'), icon: Users, color: 'default', meta: search.trim() ? 'En los eventos coincidentes' : 'En toda la organización' },
-            { label: 'Ingresos brutos registrados', value: formatDashboardRevenue(metrics), valueClassName: 'text-[clamp(.7rem,3.4vw,1.35rem)]', icon: DollarSign, color: 'metric', meta: `Por moneda · pagos aprobados${search.trim() ? ' en eventos coincidentes' : ' en la organización'}` },
-          ]} />}
+          {metrics && (
+            <section aria-label="Resumen de la plataforma" className="mb-10 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-border-subtle bg-border-subtle lg:grid-cols-4">
+              {[
+                { label: 'Eventos activos', value: metrics.activeEvents.toLocaleString('es-AR') },
+                { label: 'Próximos 30 días', value: metrics.upcoming30Days.toLocaleString('es-AR') },
+                { label: 'Inscripciones registradas', value: metrics.totalRegistrations.toLocaleString('es-AR'), meta: search.trim() ? 'En los eventos coincidentes' : 'En toda la organización' },
+                { label: 'Ingresos brutos registrados', value: formatDashboardRevenue(metrics), valueClassName: 'text-lg', meta: `Por moneda · pagos aprobados${search.trim() ? ' en coincidencias' : ''}` },
+              ].map((metric) => (
+                <div key={metric.label} className="bg-surface px-5 py-5 sm:px-6">
+                  <p className="text-xs font-medium text-text-secondary">{metric.label}</p>
+                  <p className={`financial-value mt-2.5 whitespace-pre-line font-bold leading-none text-text-primary ${metric.valueClassName || 'text-[1.75rem]'}`}>{metric.value}</p>
+                  {metric.meta && <p className="mt-2 text-xs leading-4 text-text-muted">{metric.meta}</p>}
+                </div>
+              ))}
+            </section>
+          )}
 
           <section aria-labelledby="events-list-title">
             <div className="mb-5 flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
-              <h2 id="events-list-title" className="text-2xl font-bold tracking-[-0.025em] text-text-primary">Eventos</h2>
+              <h2 id="events-list-title" className="text-2xl font-bold tracking-[-0.025em] text-text-primary">Eventos{!loading && displayedEvents.length > 0 && <span className="table-number ml-2.5 text-lg font-semibold text-text-muted">{displayedEvents.length}</span>}</h2>
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                 <div className="flex max-w-full self-start overflow-x-auto rounded-xl border border-border bg-surface-sunken p-1 [scrollbar-width:thin]" role="group" aria-label="Filtrar eventos">
                   {FILTERS.map((filter) => (
@@ -306,18 +335,18 @@ export default function SuperAdminPage() {
             {loading ? <PageLoader text="Cargando eventos..." /> : displayedEvents.length === 0 ? (
               <EmptyState icon={Calendar} title="No hay eventos para mostrar" message={search ? 'Probá con otra búsqueda.' : 'Creá tu primer evento para empezar a gestionar inscripciones.'} action={<Button variant="primary" leftIcon={<Plus size={16} />} onClick={() => setIsCreateOpen(true)}>Crear evento</Button>} />
             ) : (
-              <div className="overflow-hidden rounded-xl border border-border bg-surface">
+              <div className="overflow-hidden rounded-2xl border border-border-subtle bg-surface">
                 <div className="hidden overflow-x-auto md:block">
-                  <table className="w-full min-w-[900px] border-collapse text-left">
-                    <thead className="border-b border-border-subtle bg-white/[0.018] text-xs font-semibold text-text-secondary">
+                  <table className="w-full min-w-[860px] border-collapse text-left">
+                    <thead className="border-b border-border-subtle text-[11px] font-semibold uppercase tracking-wider text-text-muted">
                       <tr>
-                        <th scope="col" className="px-6 py-4">Evento</th>
-                        <th scope="col" className="px-6 py-4">Fecha</th>
-                        <th scope="col" className="px-6 py-4">Estado</th>
-                        <th scope="col" className="px-6 py-4">Inscripciones</th>
-                        <th scope="col" className="px-6 py-4">Último movimiento</th>
-                        <th scope="col" className="px-6 py-4">Atención</th>
-                        <th scope="col" className="px-6 py-4 text-right">Acción</th>
+                        <th scope="col" className="px-6 py-3.5 font-semibold">Evento</th>
+                        <th scope="col" className="px-6 py-3.5 font-semibold">Fecha</th>
+                        <th scope="col" className="px-6 py-3.5 font-semibold">Estado</th>
+                        <th scope="col" className="px-6 py-3.5 font-semibold">Inscripciones</th>
+                        <th scope="col" className="px-6 py-3.5 font-semibold">Último movimiento</th>
+                        <th scope="col" className="px-6 py-3.5 font-semibold">Atención</th>
+                        <th scope="col" className="px-6 py-3.5 text-right font-semibold"><span className="sr-only">Acciones</span></th>
                       </tr>
                     </thead>
                     <tbody>{displayedEvents.map((event) => <EventRow key={event.id} event={event} user={user} onEdit={setEditingEvent} onManage={(eventId) => navigate(`/event/${eventId}`)} onApprove={handleApproveEvent} onDelete={setDeleteTarget} onStatusChange={handleStatusChange} statusSaving={statusSavingId === event.id} />)}</tbody>

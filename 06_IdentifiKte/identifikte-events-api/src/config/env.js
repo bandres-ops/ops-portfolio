@@ -137,6 +137,12 @@ const envSchema = z.object({
   ),
   MERCADOPAGO_CLIENT_ID: z.string().trim().optional(),
   MERCADOPAGO_CLIENT_SECRET: z.string().trim().optional(),
+  // Optional: validated for strength when provided. When absent, env.js derives a
+  // deterministic secret from JWT_SECRET (see below), so existing deploys keep working.
+  MAGIC_LINK_SECRET: z.preprocess(
+    (value) => (typeof value === 'string' ? value.trim() : undefined),
+    z.string().min(16, 'MAGIC_LINK_SECRET debe tener al menos 16 caracteres').optional()
+  ),
   SMTP_HOST: z.preprocess(
     (value) => (typeof value === 'string' && value.trim() ? value.trim() : undefined),
     z.string().min(1).optional()

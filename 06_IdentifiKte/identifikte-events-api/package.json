@@ -15,6 +15,7 @@
     "test:integration": "NODE_ENV=test vitest run tests/integration --no-file-parallelism --maxWorkers=1",
     "test:integration:release": "node scripts/testReleaseIntegration.js",
     "test:unit": "NODE_ENV=test vitest run tests/unit",
+    "test:coverage": "NODE_ENV=test vitest run tests/unit --coverage",
     "test:db:up": "docker compose -f docker-compose.test.yml up -d test_db test_redis",
     "test:db:down": "docker compose -f docker-compose.test.yml down",
     "build": "node scripts/build.js",
@@ -93,6 +94,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",
+    "@vitest/coverage-v8": "^5.0.3",
     "eslint": "^10.0.0",
     "globals": "^17.0.0",
     "nodemon": "^3.1.14",
@@ -101,4 +103,3 @@
     "vitest": "^5.0.3"
   }
 }
-

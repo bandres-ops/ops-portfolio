@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Check, Copy, ExternalLink, Share2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { useConfirm } from '../../context/ConfirmContext';
 
 const getPublicEventUrl = (slug) => {
   const configuredOrigin = String(import.meta.env.VITE_PUBLIC_APP_URL || '').trim().replace(/\/$/, '');
@@ -21,6 +22,7 @@ const getPublicEventUrl = (slug) => {
 export default function PublicEventLinkPanel({ slug, status, registrationMode, eventId, created = false, onDismiss, className = '', compact = false }) {
   const [copied, setCopied] = useState(false);
   const navigate = useNavigate();
+  const confirm = useConfirm();
   const url = getPublicEventUrl(slug);
   if (!url) return null;
   const isPublic = status === 'active' || status === 'finished';
@@ -30,7 +32,15 @@ export default function PublicEventLinkPanel({ slug, status, registrationMode, e
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
-      window.prompt('Copiá el enlace público del evento:', url);
+      await confirm({
+        title: 'Copiá el enlace público',
+        description: 'Seleccioná el enlace y copialo manualmente.',
+        prompt: true,
+        promptLabel: 'Enlace público del evento',
+        promptInitialValue: url,
+        confirmLabel: 'Listo',
+        cancelLabel: 'Cerrar',
+      });
     }
   };
   const share = async () => {

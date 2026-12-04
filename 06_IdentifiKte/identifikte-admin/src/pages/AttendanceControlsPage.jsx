@@ -6,6 +6,7 @@ import { Sidebar } from '../components/layout/Sidebar';
 import { LiveOperationsLayout } from '../components/operations/LiveOperationsLayout';
 import { PageHeader } from '../components/ui/PageHeader';
 import { useToast } from '../context/ToastContext';
+import { useConfirm } from '../context/ConfirmContext';
 import { useAuth } from '../context/AuthContext';
 import { createEventSocket } from '../services/socket';
 
@@ -14,6 +15,7 @@ const errorText = (error) => error?.response?.data?.error?.message || 'No se pud
 export default function AttendanceControlsPage({ embedded = false }) {
   const { eventId } = useParams();
   const toast = useToast();
+  const confirm = useConfirm();
   const { user } = useAuth();
   const [controls, setControls] = useState([]);
   const [selected, setSelected] = useState(null);
@@ -92,10 +94,30 @@ export default function AttendanceControlsPage({ embedded = false }) {
   };
 
   const mutate = (action, body = {}) => run(() => api.post(`/api/events/${eventId}/attendance-controls/${selected.id}/${action}`, body));
-  const setPresence = (person, present) => run(() => api.patch(`/api/events/${eventId}/attendance-controls/${selected.id}/roster/${person.id}/presence`, { present, reason: present ? undefined : window.prompt('Motivo de la corrección') || '' }));
-  const addLateRegistration = (candidate) => {
-    const reason = window.prompt(`Motivo para agregar a ${candidate.full_name}`);
-    if (!reason?.trim()) return;
+  const setPresence = async (person, present) => {
+    let reason;
+    if (!present) {
+      const result = await confirm({
+        title: 'Corregir a pendiente',
+        prompt: true,
+        promptLabel: 'Motivo de la corrección',
+        confirmLabel: 'Guardar',
+      });
+      if (result === null) return;
+      reason = result;
+    }
+    return run(() => api.patch(`/api/events/${eventId}/attendance-controls/${selected.id}/roster/${person.id}/presence`, { present, reason: present ? undefined : (reason || '') }));
+  };
+  const addLateRegistration = async (candidate) => {
+    const reason = await confirm({
+      title: 'Agregar al padrón',
+      description: `Agregar a ${candidate.full_name} al padrón de este control.`,
+      prompt: true,
+      promptLabel: 'Motivo',
+      promptRequired: true,
+      confirmLabel: 'Agregar',
+    });
+    if (reason === null) return;
     run(async () => {
       await api.post(`/api/events/${eventId}/attendance-controls/${selected.id}/roster`, { registrationId: candidate.id, reason: reason.trim() });
       setLateSearch('');
@@ -133,7 +155,7 @@ export default function AttendanceControlsPage({ embedded = false }) {
           <div className="mt-5 grid gap-3 sm:grid-cols-4">{[['Esperados', summary?.expected], ['Presentes', summary?.present], ['Pendientes', summary?.pending], ['Porcentaje', `${summary?.percentage || 0}%`]].map(([label, value]) => <div key={label} className="rounded-lg border border-border p-3"><p className="text-sm text-text-secondary">{label}</p><p className="text-2xl font-bold">{value ?? 0}</p></div>)}</div>
           <div className="mt-5 flex flex-wrap gap-2"><button onClick={() => { setStatus('PENDING'); setOffset(0); }} className={`rounded px-3 py-2 ${status === 'PENDING' ? 'bg-brand-primary text-white' : 'border border-border'}`}><Clock3 size={16} className="mr-1 inline" />Pendientes</button><button onClick={() => { setStatus('PRESENT'); setOffset(0); }} className={`rounded px-3 py-2 ${status === 'PRESENT' ? 'bg-brand-primary text-white' : 'border border-border'}`}><CheckCircle2 size={16} className="mr-1 inline" />Presentes</button><label className="ml-auto flex items-center gap-2 rounded border border-border px-3"><Search size={16} /><input value={search} onChange={(e) => { setSearch(e.target.value); setOffset(0); }} placeholder="Buscar participante" className="bg-transparent py-2 outline-none" /></label></div>
           {isAdmin && selected.status === 'OPEN' && <div className="mt-3 rounded-lg border border-border p-3"><label className="flex items-center gap-2"><Search size={16} /><input value={lateSearch} onChange={(e) => setLateSearch(e.target.value)} placeholder="Buscar inscripción para agregar al roster" className="w-full bg-transparent py-2 outline-none" /></label>{candidates.length > 0 && <div className="mt-2 divide-y divide-border">{candidates.map((candidate) => <button key={candidate.id} disabled={busy} onClick={() => addLateRegistration(candidate)} className="flex w-full items-center justify-between gap-3 py-2 text-left"><span><span className="block font-medium">{candidate.full_name}</span><span className="text-sm text-text-secondary">{candidate.ticket_type || 'Inscripción'}</span></span><span className="text-sm text-brand-primary">Agregar</span></button>)}</div>}{lateSearch.trim().length >= 2 && candidates.length === 0 && <p className="mt-2 text-sm text-text-secondary">No hay inscripciones elegibles disponibles para agregar.</p>}</div>}
-          <div className="mt-3 divide-y divide-border">{people.map((person) => <div key={person.id} className="flex flex-wrap items-center gap-3 py-3"><div className="min-w-0 flex-1"><p className="truncate font-medium">{person.full_name}</p><p className="text-sm text-text-secondary">{person.ticket_type || 'Inscripción'} · {person.attendance_status === 'PRESENT' ? `Presente${person.recorded_at ? ` · ${new Date(person.recorded_at).toLocaleString('es-AR')}` : ''}` : 'Pendiente de check-in'}</p></div>{isAdmin && selected.status !== 'DRAFT' && <><button disabled={busy || selected.status === 'CLOSED' && person.attendance_status === 'PENDING'} onClick={() => setPresence(person, person.attendance_status !== 'PRESENT')} className="rounded border border-border px-3 py-1.5 text-sm">{person.attendance_status === 'PRESENT' ? 'Corregir a pendiente' : 'Marcar presente'}</button>{selected.status === 'OPEN' && person.attendance_status === 'PENDING' && <button disabled={busy} onClick={() => { const reason = window.prompt('Motivo de exclusión'); if (reason?.trim()) run(() => api.post(`/api/events/${eventId}/attendance-controls/${selected.id}/roster/${person.id}/exclude`, { reason })); }} className="rounded border border-border px-3 py-1.5 text-sm">Excluir</button>}</>}{canReportFollowup && selected.status === 'OPEN' && person.attendance_status === 'PENDING' && <button disabled={busy} onClick={() => setReportingPerson(person)} className="inline-flex items-center gap-1 rounded border border-warning/40 px-3 py-1.5 text-sm text-warning"><AlertCircle size={14} />Reportar seguimiento</button>}</div>)}</div>
+          <div className="mt-3 divide-y divide-border">{people.map((person) => <div key={person.id} className="flex flex-wrap items-center gap-3 py-3"><div className="min-w-0 flex-1"><p className="truncate font-medium">{person.full_name}</p><p className="text-sm text-text-secondary">{person.ticket_type || 'Inscripción'} · {person.attendance_status === 'PRESENT' ? `Presente${person.recorded_at ? ` · ${new Date(person.recorded_at).toLocaleString('es-AR')}` : ''}` : 'Pendiente de check-in'}</p></div>{isAdmin && selected.status !== 'DRAFT' && <><button disabled={busy || selected.status === 'CLOSED' && person.attendance_status === 'PENDING'} onClick={() => setPresence(person, person.attendance_status !== 'PRESENT')} className="rounded border border-border px-3 py-1.5 text-sm">{person.attendance_status === 'PRESENT' ? 'Corregir a pendiente' : 'Marcar presente'}</button>{selected.status === 'OPEN' && person.attendance_status === 'PENDING' && <button disabled={busy} onClick={async () => { const reason = await confirm({ title: 'Excluir del padrón', prompt: true, promptLabel: 'Motivo de exclusión', promptRequired: true, confirmLabel: 'Excluir', confirmVariant: 'destructive' }); if (reason) run(() => api.post(`/api/events/${eventId}/attendance-controls/${selected.id}/roster/${person.id}/exclude`, { reason })); }} className="rounded border border-border px-3 py-1.5 text-sm">Excluir</button>}</>}{canReportFollowup && selected.status === 'OPEN' && person.attendance_status === 'PENDING' && <button disabled={busy} onClick={() => setReportingPerson(person)} className="inline-flex items-center gap-1 rounded border border-warning/40 px-3 py-1.5 text-sm text-warning"><AlertCircle size={14} />Reportar seguimiento</button>}</div>)}</div>
           <div className="mt-4 flex justify-between"><button disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - 50))} className="rounded border border-border px-3 py-2">Anterior</button><span className="self-center text-sm text-text-secondary">Filas {offset + 1}–{offset + people.length}</span><button disabled={people.length < 50} onClick={() => setOffset(offset + 50)} className="rounded border border-border px-3 py-2">Siguiente</button></div>
         </>}
       </section>

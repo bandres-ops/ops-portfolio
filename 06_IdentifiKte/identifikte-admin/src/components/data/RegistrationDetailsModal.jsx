@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { X, User, Shield, ExternalLink, Calendar, MapPin, Activity, CheckCircle, Clock } from 'lucide-react';
 import { MediaPreview } from '../ui/MediaPreview';
 import { useAuth } from '../../context/AuthContext';
+import { useConfirm } from '../../context/ConfirmContext';
 import { canUseEventSection } from '../../utils/access';
 import api from '../../services/api';
 import { getRegistrationPaymentOriginLabel } from '../../utils/registrationPaymentOrigin';
@@ -85,6 +86,7 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
   const [profileLinkError, setProfileLinkError] = useState('');
   const [profileLinkReason, setProfileLinkReason] = useState('');
   const { user } = useAuth();
+  const confirm = useConfirm();
 
   const isHighLevelAdmin = canUseEventSection(user, 'staff.read');
 
@@ -432,9 +434,19 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
     && Boolean(displayRegistration.provider_payment_id || displayRegistration.payment_id);
 
   const handleRefund = async () => {
-    const reason = window.prompt('Motivo del reembolso (mínimo 5 caracteres):');
-    if (!reason || reason.trim().length < 5) return;
-    if (!window.confirm('Se solicitará un reembolso total a Mercado Pago. ¿Confirmás esta acción?')) return;
+    const reason = await confirm({
+      title: 'Solicitar reembolso',
+      description: 'Se solicitará un reembolso total a Mercado Pago. Esta acción no se puede deshacer.',
+      prompt: true,
+      promptLabel: 'Motivo del reembolso',
+      promptPlaceholder: 'Mínimo 5 caracteres',
+      promptRequired: true,
+      promptMinLength: 5,
+      promptMultiline: true,
+      confirmLabel: 'Solicitar reembolso',
+      confirmVariant: 'destructive',
+    });
+    if (reason === null) return;
 
     setRefundLoading(true);
     setRefundError('');
@@ -463,8 +475,16 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
     if (!profileId || credentialSaving) return;
     let reason;
     if (reissue) {
-      if (!window.confirm('Se revocará el QR físico actual y se emitirá uno nuevo. ¿Continuar?')) return;
-      reason = window.prompt('Motivo de la reemisión (opcional):')?.trim() || null;
+      const result = await confirm({
+        title: 'Reemitir credencial',
+        description: 'Se revocará el QR físico actual y se emitirá uno nuevo.',
+        prompt: true,
+        promptLabel: 'Motivo de la reemisión (opcional)',
+        confirmLabel: 'Reemitir',
+        confirmVariant: 'destructive',
+      });
+      if (result === null) return;
+      reason = result.trim() || null;
     }
     setCredentialSaving(true);
     setCredentialsError('');
@@ -485,8 +505,16 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
   };
 
   const handleCredentialRevoke = async (credentialId) => {
-    const reason = window.prompt('Motivo de revocación (opcional):')?.trim() || null;
-    if (!window.confirm('La credencial dejará de ser válida inmediatamente. ¿Revocarla?')) return;
+    const result = await confirm({
+      title: 'Revocar credencial',
+      description: 'La credencial dejará de ser válida inmediatamente.',
+      prompt: true,
+      promptLabel: 'Motivo de revocación (opcional)',
+      confirmLabel: 'Revocar credencial',
+      confirmVariant: 'destructive',
+    });
+    if (result === null) return;
+    const reason = result.trim() || null;
     setCredentialSaving(true);
     setCredentialsError('');
     setOneTimeQrPayload('');

@@ -9,6 +9,7 @@ import CardLayoutRenderer from '../features/cards/CardLayoutRenderer';
 import { cardElementSchema, cardLayoutSchema, newElement, premiumDarkCardLayout, premiumLightCardLayout } from '../features/cards/cardLayout';
 import { resizeCardCanvas, resizeCardElement } from '../features/cards/cardLayoutEditing';
 import { useAuth } from '../context/AuthContext';
+import { useConfirm } from '../context/ConfirmContext';
 import { Sidebar } from '../components/layout/Sidebar';
 
 const message = (error) => {
@@ -65,6 +66,7 @@ const contrastRatio = (first, second) => {
 
 export default function CardTemplatesPage() {
   const { user } = useAuth();
+  const confirm = useConfirm();
   const [templates, setTemplates] = useState([]);
   const [template, setTemplate] = useState(null);
   const [layout, setLayout] = useState(null);
@@ -181,7 +183,12 @@ export default function CardTemplatesPage() {
     catch (e) { setError(message(e)); } finally { setBusy(false); }
   };
   const removeTemplate = async (item) => {
-    if (!window.confirm(`¿Eliminar la plantilla «${item.name}»? Esta acción no se puede deshacer.`)) return;
+    if (!(await confirm({
+      title: 'Eliminar plantilla',
+      description: `¿Eliminar la plantilla «${item.name}»? Esta acción no se puede deshacer.`,
+      confirmLabel: 'Eliminar',
+      confirmVariant: 'destructive',
+    }))) return;
     setBusy(true); setError(''); setNotice('');
     try {
       await api.delete(`/api/organization/card-templates/${item.id}`);
@@ -190,7 +197,11 @@ export default function CardTemplatesPage() {
     } catch (e) { setError(message(e)); } finally { setBusy(false); }
   };
   const archiveTemplate = async (item) => {
-    if (!window.confirm(`¿Archivar la plantilla «${item.name}»? Se conservarán su versión y los carnets asociados.`)) return;
+    if (!(await confirm({
+      title: 'Archivar plantilla',
+      description: `¿Archivar la plantilla «${item.name}»? Se conservarán su versión y los carnets asociados.`,
+      confirmLabel: 'Archivar',
+    }))) return;
     setBusy(true); setError(''); setNotice('');
     try {
       await api.post(`/api/organization/card-templates/${item.id}/archive`, {});
@@ -310,7 +321,7 @@ export default function CardTemplatesPage() {
               <label className="mt-3 flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2 text-sm">Elegir otro color<input type="color" aria-label="Elegir color de fondo personalizado" value={layout[sideName].background.color} onChange={(e) => setBackgroundColor(e.target.value)} className="h-9 w-12 cursor-pointer rounded border-0 bg-transparent" /></label>
             </section>
             <button type="button" onClick={() => { const back = sideName === 'front' ? 'back' : 'front'; if (back === 'back' && !layout.back) addDesignedBack(); setSideName(back); setSelectedId(null); }} className="min-h-10 w-full rounded-lg border border-border px-3 text-sm font-semibold">{sideName === 'front' ? (layout.back ? 'Ver reverso' : 'Diseñar el reverso') : 'Volver al frente'}</button>
-            {sideName === 'back' && <button type="button" onClick={() => { if (window.confirm('¿Quitar el reverso de esta plantilla?')) { applyLayout({ ...layout, back: null }); setSideName('front'); } }} className="w-full rounded-lg px-3 py-2 text-left text-sm text-danger">Quitar reverso</button>}
+            {sideName === 'back' && <button type="button" onClick={async () => { if (await confirm({ title: 'Quitar reverso', description: '¿Quitar el reverso de esta plantilla?', confirmLabel: 'Quitar reverso', confirmVariant: 'destructive' })) { applyLayout({ ...layout, back: null }); setSideName('front'); } }} className="w-full rounded-lg px-3 py-2 text-left text-sm text-danger">Quitar reverso</button>}
             {sideName === 'back' && !layout.back.elements.length && <button type="button" onClick={addDesignedBack} className="min-h-10 w-full rounded-lg bg-brand-primary px-3 text-sm font-semibold text-slate-950">Agregar diseño al reverso</button>}
             <label className="block text-sm font-semibold">Orientación del carnet<select value={layout.orientation} onChange={(e) => { const short = Math.min(layout.width_mm, layout.height_mm); const long = Math.max(layout.width_mm, layout.height_mm); setCanvasSize(e.target.value === 'PORTRAIT' ? short : long, e.target.value === 'PORTRAIT' ? long : short); }} className="mt-2 w-full rounded-lg border border-border bg-background p-2"><option value="LANDSCAPE">Horizontal</option><option value="PORTRAIT">Vertical</option></select></label>
             <details className="border-t border-border pt-4">

@@ -13,6 +13,7 @@ import { PageHeader } from '../components/ui/PageHeader';
 import { PageLoader } from '../components/ui/PageLoader';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { useConfirm } from '../context/ConfirmContext';
 import api from '../services/api';
 import { FEATURE_CODES } from '../services/featureEntitlementService';
 import { hasPermission } from '../utils/access';
@@ -22,6 +23,7 @@ const emptyForm = { id: '', name: '', description: '', lat: '', lng: '', radius:
 export function CheckpointsContent({ eventId, embedded = false }) {
   const { user } = useAuth();
   const toast = useToast();
+  const confirm = useConfirm();
   const canUpdate = hasPermission(user?.permissions, 'location.update');
   const [checkpoints, setCheckpoints] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -76,7 +78,13 @@ export function CheckpointsContent({ eventId, embedded = false }) {
   };
 
   const remove = async (id) => {
-    if (!canUpdate || !window.confirm('¿Eliminar este checkpoint?')) return;
+    if (!canUpdate) return;
+    if (!(await confirm({
+      title: 'Eliminar checkpoint',
+      description: '¿Eliminar este checkpoint?',
+      confirmLabel: 'Eliminar',
+      confirmVariant: 'destructive',
+    }))) return;
     try {
       const response = await api.get(`/api/events/${eventId}/operations/routes`);
       const routes = response.data?.data?.items || [];

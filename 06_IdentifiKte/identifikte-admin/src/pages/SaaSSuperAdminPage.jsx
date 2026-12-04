@@ -6,6 +6,7 @@ import { Input } from '../components/ui/Input';
 import { DropdownMenu, DropdownItem } from '../components/ui/DropdownMenu';
 import { EmptyState } from '../components/ui/EmptyState';
 import { useToast } from '../context/ToastContext';
+import { useConfirm } from '../context/ConfirmContext';
 import api from '../services/api';
 import { Sidebar } from '../components/layout/Sidebar';
 import {
@@ -153,6 +154,7 @@ export default function SaaSSuperAdminPage({ view = 'dashboard' }) {
   const [statusFilter, setStatusFilter] = useState('all');
   
   const toast = useToast();
+  const confirm = useConfirm();
 
   const loadData = async () => {
     try {
@@ -196,7 +198,11 @@ export default function SaaSSuperAdminPage({ view = 'dashboard' }) {
   };
 
   const assignInvoiceCurrency = async (invoice, currency) => {
-    const confirmed = window.confirm(`La factura ${invoice.id} registra ${invoice.amount} sin moneda. Esta acción no convierte el importe; solo identifica su denominación histórica correcta. ¿Asignar ${currency}?`);
+    const confirmed = await confirm({
+      title: 'Asignar moneda',
+      description: `La factura ${invoice.id} registra ${invoice.amount} sin moneda. Esta acción no convierte el importe; solo identifica su denominación histórica correcta. ¿Asignar ${currency}?`,
+      confirmLabel: `Asignar ${currency}`,
+    });
     if (!confirmed) return;
     try {
       await api.patch(`/api/superadmin/saas/billing/invoices/${invoice.id}/currency`, { currency });

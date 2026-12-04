@@ -1,6 +1,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import { AlertCircle, CheckCircle2, Search, Shield, Info, ChevronDown, ChevronRight, ChevronUp, Crown, UserRoundCheck, ScanLine, Eye, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
+import { useConfirm } from '../../context/ConfirmContext';
 import { Dialog } from '../../components/ui/Dialog';
 import { Input } from '../../components/ui/Input';
 import { Button } from '../../components/ui/Button';
@@ -22,6 +23,7 @@ function validate({ fullName, email }, isEdit) {
 
 export default function StaffModal({ isOpen, onClose, onSubmit, onResetPassword, initialData = null, isEdit = false }) {
   const toast = useToast();
+  const confirm = useConfirm();
   const [fullName, setFullName] = useState(initialData?.full_name || '');
   const [email, setEmail] = useState(initialData?.email || '');
   const [role, setRole] = useState(initialData?.role || 'checker');
@@ -75,9 +77,13 @@ export default function StaffModal({ isOpen, onClose, onSubmit, onResetPassword,
     setExpandedGroups(prev => ({ ...prev, [group]: !isGroupExpanded(group) }));
   };
 
-  const handleRoleChange = (newRole) => {
+  const handleRoleChange = async (newRole) => {
     if (JSON.stringify(permissions) !== JSON.stringify(DEFAULT_ROLE_PERMISSIONS[role])) {
-      if (!window.confirm('Cambiar el rol restablecerá los permisos personalizados. ¿Deseas continuar?')) {
+      if (!(await confirm({
+        title: 'Cambiar rol',
+        description: 'Cambiar el rol restablecerá los permisos personalizados. ¿Deseas continuar?',
+        confirmLabel: 'Cambiar rol',
+      }))) {
         return;
       }
     }

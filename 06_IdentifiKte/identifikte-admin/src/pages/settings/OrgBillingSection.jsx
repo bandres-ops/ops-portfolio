@@ -4,6 +4,7 @@ import { CalendarDays, CreditCard, FileText, Link2, Users } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
 import { Dialog } from '../../components/ui/Dialog';
 import { useToast } from '../../context/ToastContext';
+import { useConfirm } from '../../context/ConfirmContext';
 import api from '../../services/api';
 import PageErrorBanner from '../../components/PageErrorBanner';
 import { Skeleton } from '../../components/ui/Skeleton';
@@ -33,6 +34,7 @@ function UsageRow({ icon: Icon, label, value, progress = 0 }) {
 
 export default function OrgBillingPage() {
   const toast = useToast();
+  const confirm = useConfirm();
   const [searchParams, setSearchParams] = useSearchParams();
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
@@ -95,7 +97,13 @@ export default function OrgBillingPage() {
   };
 
   const handleCancelPlan = async () => {
-    if (!window.confirm('¿Querés cancelar la suscripción al terminar el ciclo actual?')) return;
+    if (!(await confirm({
+      title: 'Cancelar suscripción',
+      description: '¿Querés cancelar la suscripción al terminar el ciclo actual?',
+      confirmLabel: 'Cancelar suscripción',
+      cancelLabel: 'Volver',
+      confirmVariant: 'destructive',
+    }))) return;
     try {
       setActionLoading(true);
       await api.post('/api/organization/billing/subscription/cancel');

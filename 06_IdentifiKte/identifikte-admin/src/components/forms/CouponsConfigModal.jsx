@@ -4,10 +4,12 @@ import { Button } from '../ui/Button';
 import { X, Trash2, Plus, Tag, Calendar, Percent, DollarSign } from 'lucide-react';
 import api from '../../services/api';
 import { useToast } from '../../context/ToastContext';
+import { useConfirm } from '../../context/ConfirmContext';
 import { TableSkeleton } from '../ui/Skeleton';
 
 export default function CouponsConfigModal({ eventId, onClose }) {
   const toast = useToast();
+  const confirm = useConfirm();
   const [coupons, setCoupons] = useState([]);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
@@ -78,7 +80,12 @@ export default function CouponsConfigModal({ eventId, onClose }) {
   };
 
   const handleDelete = async (couponId) => {
-    if (!window.confirm('¿Seguro que deseas eliminar este cupón?')) return;
+    if (!(await confirm({
+      title: 'Eliminar cupón',
+      description: '¿Seguro que deseas eliminar este cupón?',
+      confirmLabel: 'Eliminar',
+      confirmVariant: 'destructive',
+    }))) return;
     try {
       await api.delete(`/api/events/${eventId}/coupons/${couponId}`);
       toast.success('Cupón eliminado');

@@ -43,6 +43,7 @@ import SectionNavigationEditor from '../components/forms/SectionNavigationEditor
 import api from '../services/api';
 import { API_BASE_URL } from '../services/apiBaseUrl';
 import { useToast } from '../context/ToastContext';
+import { useConfirm } from '../context/ConfirmContext';
 import { Button } from '../components/ui/Button';
 import { DropdownMenu, DropdownItem } from '../components/ui/DropdownMenu';
 import { PageLoader } from '../components/ui/PageLoader';
@@ -74,6 +75,7 @@ import { Tag as TagIcon } from 'lucide-react';
 export default function EventFormBuilderPage({ embedded = false, onDirtyChange }) {
   const { eventId } = useParams();
   const toast = useToast();
+  const confirm = useConfirm();
   const navigate = useNavigate();
   const { isActive, currentStep, markStepComplete, nextStep } = useOnboarding() || {};
   const [schema, setSchema] = useState(null);
@@ -522,7 +524,7 @@ export default function EventFormBuilderPage({ embedded = false, onDirtyChange }
                     <button type="button" onClick={() => duplicateSection(sIndex)} className="grid h-9 w-9 place-items-center rounded-lg transition-colors hover:bg-surface-hover hover:text-text-primary" title="Duplicar sección"><Copy size={17} /></button>
                     <button type="button" onClick={() => setCollapsedSections((current) => ({ ...current, [section.id]: !current[section.id] }))} className="grid h-9 w-9 place-items-center rounded-lg transition-colors hover:bg-surface-hover hover:text-text-primary" title={collapsedSections[section.id] ? 'Expandir sección' : 'Contraer sección'}>{collapsedSections[section.id] ? <ChevronDown size={18} /> : <ChevronUp size={18} />}</button>
                     {schema.sections.length > 1 && (
-                      <button type="button" className="grid h-9 w-9 place-items-center rounded-lg transition-colors hover:bg-semantic-error/10 hover:text-semantic-error" onClick={() => { if (window.confirm('¿Estás seguro de eliminar esta sección por completo?')) removeSection(sIndex); }} title="Eliminar sección"><Trash2 size={18} /></button>
+                      <button type="button" className="grid h-9 w-9 place-items-center rounded-lg transition-colors hover:bg-semantic-error/10 hover:text-semantic-error" onClick={async () => { if (await confirm({ title: 'Eliminar sección', description: '¿Estás seguro de eliminar esta sección por completo?', confirmLabel: 'Eliminar', confirmVariant: 'destructive' })) removeSection(sIndex); }} title="Eliminar sección"><Trash2 size={18} /></button>
                     )}
                   </div>
                 </div>

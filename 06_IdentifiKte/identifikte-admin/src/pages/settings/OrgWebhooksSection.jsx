@@ -5,6 +5,7 @@ import api from '../../services/api';
 import UpgradeCard from '../../components/entitlements/UpgradeCard';
 import { FEATURE_CODES } from '../../services/featureEntitlementService';
 import { useOrganizationFeatureEntitlement } from '../../hooks/useOrganizationFeatureEntitlement';
+import { useConfirm } from '../../context/ConfirmContext';
 import { Button } from '../../components/ui/Button';
 
 const EMPTY_FORM = { name: '', url: '', eventTypes: [], enabled: true };
@@ -17,6 +18,7 @@ function SecretNotice({ secret }) { if (!secret) return null; return <div classN
 
 export default function OrgWebhooksSection() {
   const { allowed, status: entitlementStatus } = useOrganizationFeatureEntitlement(FEATURE_CODES.OUTBOUND_WEBHOOKS);
+  const confirm = useConfirm();
   const [endpoints, setEndpoints] = useState([]); const [eventTypes, setEventTypes] = useState([]); const [form, setForm] = useState(EMPTY_FORM); const [editing, setEditing] = useState(null); const [showForm, setShowForm] = useState(false);
   const [selected, setSelected] = useState(null); const [deliveries, setDeliveries] = useState([]); const [deliveryFilter, setDeliveryFilter] = useState(''); const [deliveryDetail, setDeliveryDetail] = useState(null);
   const [secretOnce, setSecretOnce] = useState(null); const [loading, setLoading] = useState(false); const [detailLoading, setDetailLoading] = useState(false); const [error, setError] = useState(''); const [notice, setNotice] = useState('');
@@ -26,7 +28,7 @@ export default function OrgWebhooksSection() {
   const openCreate = () => { setEditing(null); setForm(EMPTY_FORM); setShowForm(true); setSecretOnce(null); }; const openEdit = (item) => { setEditing(item); setForm({ name: item.name, url: item.url, eventTypes: item.eventTypes || [], enabled: item.enabled }); setShowForm(true); setSecretOnce(null); };
   const save = async (event) => { event.preventDefault(); setError(''); try { const response = editing ? await api.patch(`/api/organization/webhooks/${editing.id}`, form) : await api.post('/api/organization/webhooks', form); setEndpoints((items) => editing ? items.map((item) => item.id === editing.id ? response.data.data : item) : [response.data.data, ...items]); setSecretOnce(response.data.data.secretOnce || null); setShowForm(false); setEditing(null); setForm(EMPTY_FORM); } catch (err) { setError(safeError(err, 'No pudimos guardar el webhook.')); } };
   const toggle = async (item) => { try { const response = await api.patch(`/api/organization/webhooks/${item.id}`, { enabled: !item.enabled }); setEndpoints((items) => items.map((current) => current.id === item.id ? response.data.data : current)); if (selected?.id === item.id) setSelected(response.data.data); } catch (err) { setError(safeError(err, 'No pudimos cambiar el estado del webhook.')); } };
-  const rotate = async (item) => { if (!window.confirm('Se generará un nuevo secret para las entregas futuras. Las entregas existentes conservarán su secret. ¿Continuar?')) return; try { const response = await api.post(`/api/organization/webhooks/${item.id}/rotate-secret`); setSecretOnce(response.data.data.secretOnce); setNotice('Secret rotado correctamente. Copialo ahora.'); } catch (err) { setError(safeError(err, 'No pudimos rotar el secret.')); } };
+  const rotate = async (item) => { if (!(await confirm({ title: 'Rotar secret', description: 'Se generará un nuevo secret para las entregas futuras. Las entregas existentes conservarán su secret. ¿Continuar?', confirmLabel: 'Rotar' }))) return; try { const response = await api.post(`/api/organization/webhooks/${item.id}/rotate-secret`); setSecretOnce(response.data.data.secretOnce); setNotice('Secret rotado correctamente. Copialo ahora.'); } catch (err) { setError(safeError(err, 'No pudimos rotar el secret.')); } };
   const test = async (item) => { if (!item.enabled) { setError('Activá el webhook antes de probarlo.'); return; } try { await api.post(`/api/organization/webhooks/${item.id}/test`); setNotice('Prueba programada. La entrega aparecerá como “Prueba” en el historial.'); setSelected(item); await loadDeliveries(item); } catch (err) { setError(safeError(err, 'No pudimos programar la prueba.')); } };
   const retry = async (delivery) => { try { await api.post(`/api/organization/webhooks/${selected.id}/deliveries/${delivery.id}/retry`); setNotice('Entrega programada nuevamente.'); await loadDeliveries(); } catch (err) { setError(safeError(err, 'No pudimos reintentar la entrega.')); } };
   const openDelivery = async (delivery) => { try { const response = await api.get(`/api/organization/webhooks/${selected.id}/deliveries/${delivery.id}`); setDeliveryDetail(response.data.data); } catch (err) { setError(safeError(err, 'No pudimos cargar el detalle de la entrega.')); } };

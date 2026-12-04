@@ -3,6 +3,7 @@ import { useOperationalCheckpointSubmission } from './useOperationalCheckpointSu
 import { addAttendanceSummary } from '../utils/operationalCheckpointData.js';
 import { useState, useCallback } from 'react';
 import api from '../services/api';
+import { useConfirm } from '../context/ConfirmContext';
 
 export function useOperationalCheckpoints({
   eventId,
@@ -13,6 +14,8 @@ export function useOperationalCheckpoints({
   routes,
   toast,
 }) {
+  const confirm = useConfirm();
+
   const [checkpoints, setCheckpoints] = useState([]);
 
   const [attendanceControls, setAttendanceControls] = useState([]);
@@ -77,8 +80,13 @@ export function useOperationalCheckpoints({
   );
 
   const deleteCheckpoint = useCallback(
-    (id) => {
-      if (!window.confirm('¿Eliminar este punto de control?')) return;
+    async (id) => {
+      if (!(await confirm({
+        title: 'Eliminar punto de control',
+        description: '¿Eliminar este punto de control?',
+        confirmLabel: 'Eliminar',
+        confirmVariant: 'destructive',
+      }))) return;
       const linked = routes.filter((route) =>
         (route.checkpoint_items || route.checkpoints || []).some(
           (item) => String(item.checkpointId || item.id || item.checkpoint_id) === String(id)
@@ -94,7 +102,7 @@ export function useOperationalCheckpoints({
       const next = checkpoints.filter((c) => c.id !== id);
       saveCheckpoints(next);
     },
-    [routes, checkpoints, saveCheckpoints]
+    [routes, checkpoints, saveCheckpoints, confirm]
   );
 
   const deleteRoutesAndCheckpoint = useCallback(async () => {

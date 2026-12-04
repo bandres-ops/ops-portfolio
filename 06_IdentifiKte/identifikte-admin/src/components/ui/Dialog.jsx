@@ -1,9 +1,12 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { X } from 'lucide-react';
 
-export const Dialog = ({ isOpen, onClose, title, description, children, className = '', size = 'default' }) => {
+export const Dialog = ({ isOpen, onClose, title, description, children, className = '', size = 'default', containerClassName = '', role = 'dialog' }) => {
   const dialogRef = useRef(null);
   const previousFocusRef = useRef(null);
+  const generatedId = useId();
+  const titleId = `${generatedId}-title`;
+  const descriptionId = `${generatedId}-description`;
 
   const onCloseRef = useRef(onClose);
   useEffect(() => {
@@ -96,15 +99,16 @@ export const Dialog = ({ isOpen, onClose, title, description, children, classNam
         />
         <div
           ref={dialogRef}
-          role="dialog"
+          role={role}
           aria-modal="true"
-          aria-labelledby={title ? "dialog-title" : undefined}
+          aria-labelledby={title ? titleId : undefined}
+          aria-describedby={description ? descriptionId : undefined}
           tabIndex={-1}
           className={`relative flex h-dvh max-h-dvh min-h-0 w-full max-w-md flex-col overflow-hidden border-l border-border bg-background shadow-2xl outline-none drawer-enter ${className}`}
         >
           {title && (
             <div className="flex shrink-0 items-center justify-between border-b border-border-subtle p-5 pt-[max(1.25rem,env(safe-area-inset-top))]">
-              <h2 id="dialog-title" className="text-base font-semibold text-text-primary">{title}</h2>
+              <h2 id={titleId} className="text-base font-semibold text-text-primary">{title}</h2>
               <button
                 onClick={onClose}
                 className="p-1.5 text-text-muted hover:text-text-primary hover:bg-surface-hover rounded-lg transition-colors"
@@ -115,7 +119,7 @@ export const Dialog = ({ isOpen, onClose, title, description, children, classNam
             </div>
           )}
           {description && (
-            <p className="px-5 pt-3 text-sm text-text-secondary">{description}</p>
+            <p id={descriptionId} className="px-5 pt-3 text-sm text-text-secondary">{description}</p>
           )}
           <div className="min-h-0 flex-1 overflow-y-auto p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
             {children}
@@ -126,25 +130,26 @@ export const Dialog = ({ isOpen, onClose, title, description, children, classNam
   }
 
   return (
-    <div className="fixed inset-0 z-[90] flex items-center justify-center overflow-y-auto p-[max(0.75rem,env(safe-area-inset-top))]">
-      <div 
+    <div className={`fixed inset-0 ${containerClassName || 'z-[90]'} flex items-center justify-center overflow-y-auto p-[max(0.75rem,env(safe-area-inset-top))]`}>
+      <div
         className="absolute inset-0 bg-black/50 backdrop-blur-sm transition-opacity duration-base ease-standard"
         onClick={onClose}
         aria-hidden="true"
       />
-      
+
       <div
         ref={dialogRef}
-        role="dialog"
+        role={role}
         aria-modal="true"
-        aria-labelledby={title ? "dialog-title" : undefined}
+        aria-labelledby={title ? titleId : undefined}
+        aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
         className={`relative z-[91] my-auto w-full ${sizeClasses[size] || sizeClasses.default} max-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom)-1.5rem)] overflow-y-auto rounded-2xl border border-border-strong bg-background shadow-[0_28px_90px_rgba(0,0,0,0.52)] outline-none ${className}`}
       >
         <div className="sticky top-0 z-10 flex items-start justify-between gap-5 border-b border-border-subtle bg-background/95 px-6 py-5 backdrop-blur-md">
           <div className="min-w-0">
-            {title && <h2 id="dialog-title" className="text-xl font-bold tracking-tight text-text-primary">{title}</h2>}
-            {description && <p className="mt-1.5 max-w-3xl text-sm leading-6 text-text-secondary">{description}</p>}
+            {title && <h2 id={titleId} className="text-xl font-bold tracking-tight text-text-primary">{title}</h2>}
+            {description && <p id={descriptionId} className="mt-1.5 max-w-3xl text-sm leading-6 text-text-secondary">{description}</p>}
           </div>
           <button type="button" onClick={onClose} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-transparent text-text-secondary transition-colors hover:border-border hover:bg-surface-hover hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary" aria-label="Cerrar">
             <X size={21} aria-hidden="true" />

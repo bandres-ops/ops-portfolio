@@ -25,6 +25,7 @@ import { LiveOperationsLayout } from '../components/operations/LiveOperationsLay
 import { OperationsStaffView } from '../components/operations/OperationsStaffView';
 import { buildLatestLocations, buildViewLocations, DEFAULT_CENTER, LOCATION_STATUS_LABELS } from '../utils/mapUtils';
 import { useToast } from '../context/ToastContext';
+import { useConfirm } from '../context/ConfirmContext';
 import { checkpointEnteredToastMessage, subscribeToCheckpointAlerts } from '../utils/checkpointAlerts';
 import { buildAttentionItems, notifyIncidentUpdate, subscribeToOperationsRealtime } from '../utils/operationsRealtime';
 import { formatOperationalAge, formatOperationalTimestamp } from '../utils/operationalFreshness';
@@ -128,6 +129,7 @@ function IncidentDetail({ detail, staff, loading, onClose, onUpdate, eventId, in
 }
 
 function RouteAssignmentDialog({ eventId, route, open, onClose, onChanged }) {
+  const confirm = useConfirm();
   const [staff, setStaff] = useState([]);
   const [assignedStaff, setAssignedStaff] = useState([]);
   const [selectedStaffId, setSelectedStaffId] = useState('');
@@ -154,7 +156,11 @@ function RouteAssignmentDialog({ eventId, route, open, onClose, onChanged }) {
   useEffect(() => { if (open) void load(); }, [load, open]);
 
   const changeAssignment = async (staffId, assigned) => {
-    if (route.status === 'ACTIVE' && !window.confirm('Esta ruta está activa. El cambio será visible inmediatamente en Operación en vivo. ¿Continuar?')) return;
+    if (route.status === 'ACTIVE' && !(await confirm({
+      title: 'Ruta activa',
+      description: 'Esta ruta está activa. El cambio será visible inmediatamente en Operación en vivo. ¿Continuar?',
+      confirmLabel: 'Continuar',
+    }))) return;
     setBusyStaffId(staffId); setError('');
     try {
       const action = assigned ? 'post' : 'delete';
@@ -227,6 +233,7 @@ function VehiclePanel({ eventId }) {
 
 export default function LiveOperationsPage() {
   const toast = useToast();
+  const confirm = useConfirm();
   const { eventId } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
@@ -344,7 +351,7 @@ export default function LiveOperationsPage() {
   }, [eventId, loadOverview, loadIncidents, loadRoutes, needsIncidents, needsRoutes, toast]);
 
   const saveRoute = async (form) => { setRouteLoading(true); setRouteError(''); try { const payload = { name: form.name, description: form.description, checkpointIds: form.ids }; if (routeEditor) await api.patch(`/api/events/${eventId}/operations/routes/${routeEditor.id}`, payload); else await api.post(`/api/events/${eventId}/operations/routes`, payload); setRouteCreatorOpen(false); setRouteEditor(null); await loadRoutes(); } catch (requestError) { setRouteError(requestError.response?.data?.error?.message || 'No pudimos guardar la ruta.'); } finally { setRouteLoading(false); } };
-  const commandRoute = async (route, command) => { if (command === 'delete' && !window.confirm(`¿Borrar la ruta “${route.name}”?`)) return; setRouteLoading(true); setRouteError(''); try { if (command === 'delete') await api.delete(`/api/events/${eventId}/operations/routes/${route.id}`); else await api.post(`/api/events/${eventId}/operations/routes/${route.id}/${command}`); await loadRoutes(); } catch (requestError) { setRouteError(requestError.response?.data?.error?.message || 'No pudimos actualizar la ruta.'); } finally { setRouteLoading(false); } };
+  const commandRoute = async (route, command) => { if (command === 'delete' && !(await confirm({ title: 'Borrar ruta', description: `¿Borrar la ruta “${route.name}”?`, confirmLabel: 'Borrar', confirmVariant: 'destructive' }))) return; setRouteLoading(true); setRouteError(''); try { if (command === 'delete') await api.delete(`/api/events/${eventId}/operations/routes/${route.id}`); else await api.post(`/api/events/${eventId}/operations/routes/${route.id}/${command}`); await loadRoutes(); } catch (requestError) { setRouteError(requestError.response?.data?.error?.message || 'No pudimos actualizar la ruta.'); } finally { setRouteLoading(false); } };
 
   useEffect(() => {
     if ((!incidentFormOpen && !incidentDetail) || staffLoaded) return;

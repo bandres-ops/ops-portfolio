@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import api from '../../services/api';
+import { useConfirm } from '../../context/ConfirmContext';
 import { Button } from '../ui/Button';
 import EmergencyControlsModal from './EmergencyControlsModal';
 
@@ -39,6 +40,7 @@ const toSnakeCase = (value) => value.replace(/[A-Z]/g, (letter) => `_${letter.to
 
 export default function EmergencyControlsSection({ eventId, scope = 'event', title, description, collapsed = false }) {
   const config = scopeConfig[scope] || scopeConfig.event;
+  const confirm = useConfirm();
   const [state, setState] = useState(null);
   const [flags, setFlags] = useState(initialFlags);
   const [reason, setReason] = useState('');
@@ -85,8 +87,19 @@ export default function EmergencyControlsSection({ eventId, scope = 'event', tit
   };
 
   const revoke = async () => {
-    const revokeReason = window.prompt('Motivo para revertir el control (mínimo 5 caracteres):', 'Operación normal restablecida');
-    if (!revokeReason || revokeReason.trim().length < 5 || !active) return;
+    if (!active) return;
+    const revokeReason = await confirm({
+      title: 'Revertir control de emergencia',
+      prompt: true,
+      promptLabel: 'Motivo para revertir el control',
+      promptInitialValue: 'Operación normal restablecida',
+      promptRequired: true,
+      promptMinLength: 5,
+      promptMultiline: true,
+      confirmLabel: 'Revertir control',
+      confirmVariant: 'destructive',
+    });
+    if (revokeReason === null) return;
     setLoading(true);
     setError('');
     try {

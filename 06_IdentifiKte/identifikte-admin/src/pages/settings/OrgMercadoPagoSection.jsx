@@ -2,10 +2,12 @@ import { useEffect, useState } from 'react';
 import { Link, ExternalLink, Info } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
 import { useToast } from '../../context/ToastContext';
+import { useConfirm } from '../../context/ConfirmContext';
 import api from '../../services/api';
 
 export default function OrgMercadoPagoSection() {
   const toast = useToast();
+  const confirm = useConfirm();
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -45,7 +47,12 @@ export default function OrgMercadoPagoSection() {
   };
 
   const handleDisconnect = async () => {
-    if (!window.confirm('¿Seguro que deseas desconectar tu cuenta de Mercado Pago? No podrás vender entradas pagas hasta volver a conectarla.')) return;
+    if (!(await confirm({
+      title: 'Desconectar Mercado Pago',
+      description: '¿Seguro que deseas desconectar tu cuenta de Mercado Pago? No podrás vender entradas pagas hasta volver a conectarla.',
+      confirmLabel: 'Desconectar',
+      confirmVariant: 'destructive',
+    }))) return;
     try {
       setActionLoading(true);
       await api.delete('/api/organization/billing/mercadopago/disconnect');

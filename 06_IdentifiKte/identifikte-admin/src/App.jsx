@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { SessionTimeout } from './components/layout/SessionTimeout';
 import { ToastProvider } from './context/ToastContext';
+import { ConfirmProvider } from './context/ConfirmContext';
 import { canAccessScanner, getLandingRoute, hasAllPermissions, canUseCashless } from './utils/access';
 import { PageLoader } from './components/ui/PageLoader';
 import { FeatureGate } from './components/entitlements/FeatureGate';
@@ -511,12 +512,14 @@ export default function App() {
         <AuthProvider>
           <OnboardingProvider>
             <ToastProvider>
-              <SessionTimeout timeout={19 * 60 * 1000} />
-              <NotificationProvider>
-                <AppRoutes />
-              </NotificationProvider>
-              <OnboardingWelcomeModal />
-              <OnboardingOverlay />
+              <ConfirmProvider>
+                <SessionTimeout timeout={19 * 60 * 1000} />
+                <NotificationProvider>
+                  <AppRoutes />
+                </NotificationProvider>
+                <OnboardingWelcomeModal />
+                <OnboardingOverlay />
+              </ConfirmProvider>
             </ToastProvider>
           </OnboardingProvider>
         </AuthProvider>

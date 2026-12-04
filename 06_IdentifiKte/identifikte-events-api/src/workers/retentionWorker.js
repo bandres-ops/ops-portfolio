@@ -41,13 +41,13 @@ const main = async () => {
     logger.info({ job: 'retention:all', dryRun: true, candidates: 0, processed: 0, skippedLegalHold: 0, errors: 0 }, 'Retention worker disabled');
   } else {
     const byJob = Object.fromEntries(result.summaries.map((summary) => [summary.job, summary]));
-    console.log(`GPS candidates: ${byJob['retention:gps']?.candidateCount || 0} (review only: GPS policy pending)`);
-    console.log(`Scan candidates: ${byJob['retention:scans']?.candidateCount || 0}; affected: ${byJob['retention:scans']?.affectedCount || 0}; processed: ${byJob['retention:scans']?.processedCount || 0}`);
-    console.log(`Private files candidates: ${byJob['retention:private-files']?.candidateCount || 0}`);
-    console.log(`PII candidates: ${byJob['retention:attendee-pii']?.candidateCount || 0}`);
-    console.log(`Legal holds skipped: ${result.totals.skippedLegalHold}`);
-    console.log(`TOTAL candidates: ${result.totals.candidates}`);
-    console.log(result.dryRun ? 'NO DATA MODIFIED' : `TOTAL processed: ${result.totals.processed}`);
+    logger.info(`GPS candidates: ${byJob['retention:gps']?.candidateCount || 0} (review only: GPS policy pending)`);
+    logger.info(`Scan candidates: ${byJob['retention:scans']?.candidateCount || 0}; affected: ${byJob['retention:scans']?.affectedCount || 0}; processed: ${byJob['retention:scans']?.processedCount || 0}`);
+    logger.info(`Private files candidates: ${byJob['retention:private-files']?.candidateCount || 0}`);
+    logger.info(`PII candidates: ${byJob['retention:attendee-pii']?.candidateCount || 0}`);
+    logger.info(`Legal holds skipped: ${result.totals.skippedLegalHold}`);
+    logger.info(`TOTAL candidates: ${result.totals.candidates}`);
+    logger.info(result.dryRun ? 'NO DATA MODIFIED' : `TOTAL processed: ${result.totals.processed}`);
   }
 };
 

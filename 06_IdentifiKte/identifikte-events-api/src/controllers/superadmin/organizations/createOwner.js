@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const db = require('../../../config/database');
 const { AppError } = require('../../../middleware/errorHandler');
+const { logger } = require('../../../config/logger');
 const bcrypt = require('bcryptjs');
 const { BCRYPT_ROUNDS } = require('../../../services/controllerSupport/superadmin/BCRYPT_ROUNDS.js');
 const { queueAdminWelcomeEmail } = require('../../../services/adminWelcomeEmail');
@@ -55,7 +56,7 @@ const createOwner = async (req, res, next) => {
       },
       { correlationId: req.correlationId }
     ).catch((err) => {
-      console.error('Error encolando owner welcome email', { err, userId: newOwner.id });
+      logger.error({ err, userId: newOwner.id }, 'Error encolando owner welcome email');
     });
 
     res.status(201).json({

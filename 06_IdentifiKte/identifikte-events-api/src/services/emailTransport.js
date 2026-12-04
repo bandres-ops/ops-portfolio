@@ -1,4 +1,5 @@
 const db = require('../config/database');
+const { logger } = require('../config/logger');
 const { tenantStore } = require('../middleware/tenantContext');
 const EmailProviderFactory = require('./email/providers/EmailProviderFactory');
 const { getMailerConfig } = require('./email/defaultMailer'); // We need to extract the old default config logic
@@ -102,7 +103,7 @@ const sendMail = async ({ to, subject, text, html, replyTo, fromName, fromEmail,
       allowlist: STAGING_EMAIL_ALLOWLIST,
     });
     if (!allowed) {
-      console.warn(`[STAGING] Blocked email to ${redactEmail(emailTo)}; recipient is not explicitly allowed.`);
+      logger.warn(`[STAGING] Blocked email to ${redactEmail(emailTo)}; recipient is not explicitly allowed.`);
       throw new AppError('El destinatario no está habilitado para email en staging.', 503, 'EMAIL_STAGING_RECIPIENT_BLOCKED');
     }
   }

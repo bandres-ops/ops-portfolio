@@ -1,5 +1,6 @@
 const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_FROM, RESEND_API_KEY } = require('../../config/env');
 const db = require('../../config/database');
+const { logger } = require('../../config/logger');
 const {
   classifyCredentialStorage,
   decryptStoredCredentials,
@@ -49,7 +50,7 @@ const getMailerConfig = async () => {
       || err?.code === 'EMAIL_CREDENTIALS_INVALID') {
       throw err;
     }
-    console.error('Failed to read global_email from DB, falling back to ENV', err);
+    logger.error({ err }, 'Failed to read global_email from DB, falling back to ENV');
   }
 
   if (!SMTP_HOST || !SMTP_PORT || !SMTP_USER || !SMTP_PASS || !SMTP_FROM) {

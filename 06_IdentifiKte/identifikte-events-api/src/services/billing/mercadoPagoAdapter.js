@@ -1,6 +1,7 @@
 const GatewayAdapter = require('./gatewayAdapter');
 const { AppError } = require('../../middleware/errorHandler');
 const db = require('../../config/database');
+const { logger } = require('../../config/logger');
 const { decrypt } = require('../cryptoService');
 const {
   MERCADOPAGO_ACCESS_TOKEN,
@@ -35,7 +36,7 @@ class MercadoPagoBillingAdapter extends GatewayAdapter {
         }
       }
     } catch (err) {
-      console.error('Failed to read MP token from DB, falling back to ENV', err);
+      logger.error({ err }, 'Failed to read MP token from DB, falling back to ENV');
     }
 
     const token = MERCADOPAGO_ACCESS_TOKEN?.trim();

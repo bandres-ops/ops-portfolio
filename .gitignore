@@ -34,3 +34,6 @@ prev_*.jsx
 replace_*.js
 fix_headers.cjs
 update_css_tokens*.cjs
+
+# Internal audit reports — keep out of the public repo
+docs/audits/

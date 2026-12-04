@@ -174,10 +174,27 @@ export function ConfirmProvider({ children }) {
   );
 }
 
+/**
+ * Graceful degradation when no <ConfirmProvider> is mounted above the caller.
+ *
+ * The whole app is wrapped in <ConfirmProvider> (see App.jsx), so in production
+ * this path is never taken and users always get the accessible dialog. It exists
+ * so that components can be unit-tested in isolation (and any stray usage keeps
+ * working) by falling back to the native confirm/prompt, preserving the original
+ * Promise-based contract: Promise<boolean>, or Promise<string|null> when prompt.
+ */
+const fallbackConfirm = (opts = {}) => {
+  const merged = { ...DEFAULTS, ...opts };
+  if (merged.prompt) {
+    const message = merged.promptLabel || merged.description || merged.title;
+    const result = window.prompt(message, merged.promptInitialValue || '');
+    return Promise.resolve(result === null ? null : result);
+  }
+  const message = merged.description || merged.title;
+  return Promise.resolve(window.confirm(message));
+};
+
 export const useConfirm = () => {
   const context = useContext(ConfirmContext);
-  if (!context) {
-    throw new Error('useConfirm must be used within a ConfirmProvider');
-  }
-  return context;
+  return context || fallbackConfirm;
 };

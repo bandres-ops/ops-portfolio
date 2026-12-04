@@ -21,3 +21,16 @@ Thumbs.db
 
 # IDE
 .vscode/
+
+# npm cache (never commit)
+.npm-cache/
+
+# Scratch / one-off dev artifacts (keep out of the public repo)
+*.patch
+runs*.json
+full_schema_temp.sql
+sql_files.txt
+prev_*.jsx
+replace_*.js
+fix_headers.cjs
+update_css_tokens*.cjs

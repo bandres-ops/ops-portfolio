@@ -45,8 +45,14 @@ const verifyQrPayload = (payload, secret) => {
   if (!Number.isInteger(generation) || generation < 1) return { valid: false, reason: 'Generación QR inválida', eventId };
   
   const expectedPayload = generateQrPayload(eventId, registrationId, secret, generation);
-  
-  if (payload !== expectedPayload) {
+
+  // Constant-time comparison to avoid leaking the signature via timing.
+  const payloadBuffer = Buffer.from(payload, 'utf8');
+  const expectedBuffer = Buffer.from(expectedPayload, 'utf8');
+  const signatureMatches = payloadBuffer.length === expectedBuffer.length
+    && crypto.timingSafeEqual(payloadBuffer, expectedBuffer);
+
+  if (!signatureMatches) {
     return { valid: false, reason: 'Firma incorrecta', eventId };
   }
   

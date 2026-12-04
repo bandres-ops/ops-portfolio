@@ -32,6 +32,6 @@ describe('IdentifiKte design system primitives', () => {
 
     expect(container.querySelector('header')).toHaveTextContent('Eventos');
     expect(screen.getByText('1.250')).toHaveClass('financial-value');
-    expect(container.querySelector('[data-compact="false"]')).toBeInTheDocument();
+    expect(screen.getByText('Inscripciones')).toHaveClass('eyebrow');
   });
 });

@@ -13,7 +13,7 @@ export default function CardPrintHistoryPage() {
   const [search, setSearch] = useState(''), [status, setStatus] = useState(''), [page, setPage] = useState(1), [selectedJob, setSelectedJob] = useState(null);
   const params = useMemo(() => ({ search, page, ...(status ? { status } : {}), ...(profileId ? { profileId } : {}) }), [search, status, page, profileId]);
   const { data, error, loading, reload } = useCardPrintHistory('/api/organization/card-print-history', params);
-  return <div className="flex min-h-screen bg-background text-text-primary"><Sidebar/><main className="min-w-0 flex-1 p-4 pt-20 sm:px-8 md:py-10"><div className="mx-auto max-w-6xl space-y-7">
+  return <div className="flex min-h-screen bg-background text-text-primary"><Sidebar/><main className="min-w-0 flex-1 p-4 pt-20 sm:px-8 md:py-10"><div className="w-full space-y-7">
     <header className="flex flex-wrap items-start justify-between gap-4"><div>
       <p className="mb-3 text-xs text-text-muted"><Link to="/participants" className="hover:text-brand-primary">Identidad</Link><span className="mx-2" aria-hidden="true">/</span>Carnets y lotes</p>
       <h1 className="text-3xl font-bold tracking-tight">Carnets y lotes</h1><p className="mt-2 text-sm text-text-secondary">Encontrá un carnet y consultá en qué lote se generó.</p>

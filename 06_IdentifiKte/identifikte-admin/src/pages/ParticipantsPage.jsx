@@ -181,7 +181,7 @@ export default function ParticipantsPage() {
     <div className="flex h-screen overflow-hidden bg-background text-text-primary">
       <Sidebar className="z-10" />
       <main className="min-w-0 flex-1 overflow-y-auto p-4 pt-[calc(env(safe-area-inset-top)+4.75rem)] sm:p-6 sm:pt-6 md:p-8">
-      <div className="mx-auto max-w-7xl">
+      <div className="w-full">
         <header className="mb-8 flex flex-wrap items-start justify-between gap-4 border-b border-border-subtle pb-6"><div className="min-w-0"><h1 className="text-[1.625rem] font-extrabold tracking-tight text-text-primary sm:text-3xl">Participantes</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-text-secondary">Buscá personas que se inscribieron en tus eventos, revisá su historial y gestioná sus carnets.</p></div><Link to="/card-templates" className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg border border-border px-4 text-sm font-semibold text-text-secondary transition-colors hover:border-border-strong hover:bg-surface-hover hover:text-text-primary"><CreditCard size={16} aria-hidden="true" />Ver plantillas de carnet</Link></header>
         {error && <div role="alert" className="mb-4 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm">{error}</div>}
         <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(340px,0.85fr)]">

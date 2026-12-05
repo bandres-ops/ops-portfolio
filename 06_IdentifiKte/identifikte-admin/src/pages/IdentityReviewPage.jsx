@@ -21,7 +21,7 @@ export default function IdentityReviewPage() {
     <div className="flex min-h-screen bg-background text-text-primary">
       <Sidebar />
       <main className="min-w-0 flex-1 p-4 sm:p-8">
-        <div className="page-transition-enter mx-auto max-w-5xl space-y-6">
+        <div className="page-transition-enter w-full space-y-6">
           <header className="border-b border-border-subtle pb-6">
             <Link to="/participants" className="inline-flex items-center gap-1.5 text-sm font-medium text-text-secondary transition-colors hover:text-text-primary">
               <ArrowLeft size={15} aria-hidden="true" /> Volver a participantes

@@ -4,7 +4,8 @@ import FinanceMovementPanels from './FinanceMovementPanels.jsx';
 import { deriveRevenueProgress } from './financialSummaryMetrics.js';
 import { derivePaymentSources } from './financialSummaryMetrics.js';
 import { deriveCollectionMetrics } from './financialSummaryMetrics.js';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import api from '../../../services/api';
 import { formatCurrencyBreakdown } from '../../../utils/financialReportFormatting.js';
 import { DollarSign } from 'lucide-react';
 import { Wallet } from 'lucide-react';
@@ -16,7 +17,22 @@ import { platformFeeDetail } from './platformFeeDetail.js';
 export default function OrganizationFinanceReport({ report, eventView = false }) {
   const [chartRange, setChartRange] = useState('monthly-12');
   const [selectedEventId, setSelectedEventId] = useState('');
-  const { summary, currency, collectionBase, collectionRate } = deriveCollectionMetrics({ report });
+  const [scopedReport, setScopedReport] = useState(null);
+  const [scopedLoading, setScopedLoading] = useState(false);
+
+  useEffect(() => {
+    if (eventView || !selectedEventId) { setScopedReport(null); return undefined; }
+    let cancelled = false;
+    setScopedLoading(true);
+    api.get(`/api/events/${selectedEventId}/finance-dashboard`)
+      .then((response) => { if (!cancelled) setScopedReport(response.data?.data || null); })
+      .catch(() => { if (!cancelled) setScopedReport(null); })
+      .finally(() => { if (!cancelled) setScopedLoading(false); });
+    return () => { cancelled = true; };
+  }, [eventView, selectedEventId]);
+
+  const activeReport = !eventView && selectedEventId ? (scopedReport || report) : report;
+  const { summary, currency, collectionBase, collectionRate } = deriveCollectionMetrics({ report: activeReport });
   const { totalSources, sources } = derivePaymentSources({ summary });
   const { projected, actual, projectionRate } = deriveRevenueProgress({ summary });
   const sourceLabel = {
@@ -51,9 +67,9 @@ export default function OrganizationFinanceReport({ report, eventView = false })
     {
       label: 'Adicionales cobrados',
       value: formatCurrencyBreakdown(
-        report?.addons?.income,
+        activeReport?.addons?.income,
         currency,
-        report?.addons?.incomeTotalsByCurrency,
+        activeReport?.addons?.incomeTotalsByCurrency,
         'amount'
       ),
       icon: PlusCircle,
@@ -80,9 +96,10 @@ export default function OrganizationFinanceReport({ report, eventView = false })
         selectedEventId={selectedEventId}
         setSelectedEventId={setSelectedEventId}
       />
+      <div className={`space-y-5 ${scopedLoading ? 'opacity-60 transition-opacity' : ''}`} aria-busy={scopedLoading}>
       <FinanceMetricCards financeCards={financeCards} />
       <FinanceEvolutionPanels
-        report={report}
+        report={activeReport}
         currency={currency}
         chartRange={chartRange}
         setChartRange={setChartRange}
@@ -93,7 +110,7 @@ export default function OrganizationFinanceReport({ report, eventView = false })
         collectionBase={collectionBase}
       />
       <FinanceMovementPanels
-        report={report}
+        report={activeReport}
         currency={currency}
         sourceLabel={sourceLabel}
         actual={actual}
@@ -101,6 +118,7 @@ export default function OrganizationFinanceReport({ report, eventView = false })
         projected={projected}
         projectionRate={projectionRate}
       />
+      </div>
     </div>
   );
 }

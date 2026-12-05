@@ -10,17 +10,15 @@ import { DollarSign } from 'lucide-react';
 import { Wallet } from 'lucide-react';
 import { PlusCircle } from 'lucide-react';
 import { ReceiptText } from 'lucide-react';
-import OnlinePaymentReconciliation from './OnlinePaymentReconciliation.jsx';
 import { FinancialPeriodFilters } from '../FinancialReportFilters';
 import { platformFeeDetail } from './platformFeeDetail.js';
 
-export default function OrganizationFinanceReport({ report, eventView = false, eventId }) {
+export default function OrganizationFinanceReport({ report, eventView = false }) {
   const [chartRange, setChartRange] = useState('monthly-12');
   const [selectedEventId, setSelectedEventId] = useState('');
   const { summary, currency, collectionBase, collectionRate } = deriveCollectionMetrics({ report });
   const { totalSources, sources } = derivePaymentSources({ summary });
   const { projected, actual, projectionRate } = deriveRevenueProgress({ summary });
-  const onlineSummaryEventId = eventView ? eventId || report?.events?.[0]?.eventId : selectedEventId;
   const sourceLabel = {
     bank_transfer: 'Transferencia',
     transfer: 'Transferencia',
@@ -74,7 +72,6 @@ export default function OrganizationFinanceReport({ report, eventView = false, e
 
   return (
     <div className="space-y-5">
-      <OnlinePaymentReconciliation eventId={onlineSummaryEventId} />
       <FinancialPeriodFilters
         report={report}
         eventView={eventView}

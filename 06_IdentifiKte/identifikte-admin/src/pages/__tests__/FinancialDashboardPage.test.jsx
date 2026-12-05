@@ -114,9 +114,6 @@ describe('FinancialDashboardPage characterization', () => {
     async (url) => {
       const view = mount(url);
       await waitFor(() => expect(screen.queryByText('Cargando dashboard financiero...')).toBeNull());
-      if (url.includes('tab=sales')) {
-        await screen.findByText('No hay pagos online registrados para este alcance.');
-      }
       const markup = view.container.cloneNode(true);
       for (const element of markup.querySelectorAll('*')) {
         for (const attribute of element.attributes) {

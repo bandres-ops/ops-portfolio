@@ -16,7 +16,7 @@ function ReviewSection({ section }) {
 export default function EventReadinessPage() {
   const { eventId } = useParams();
   const { data, loading, error, reload } = useEventReadiness(eventId);
-  return <div className="flex min-h-screen bg-background text-text-primary"><Sidebar /><main className="min-w-0 flex-1 p-4 sm:p-8"><div className="mx-auto max-w-5xl space-y-5">
+  return <div className="flex min-h-screen bg-background text-text-primary"><Sidebar eventId={eventId} /><main className="min-w-0 flex-1 p-4 sm:p-8"><div className="w-full space-y-5">
     <header><Link to={`/event/${eventId}`} className="text-sm text-brand-primary underline">Volver a inscripciones</Link><h1 className="mt-3 text-2xl font-bold">Revisión del evento</h1><p className="mt-2 text-sm text-text-secondary">Pagos, correos, datos, carnets y equipo en una sola consulta. Se actualiza cada minuto mientras esta pantalla está visible.</p><button onClick={reload} disabled={loading} className="mt-4 rounded bg-brand-primary px-4 py-2 text-background">Actualizar revisión</button></header>
     {loading && <p role="status">Revisando el evento…</p>}
     {error && <p role="alert" className="rounded border border-red-400 p-4">{error} El estado actual queda sin verificar.</p>}

@@ -368,7 +368,7 @@ export default function PublicEventPageAdmin({ canManageInformation = true }) {
   const tabs = [['information', 'Información'], ['registration', 'Inscripción'], ['preview', 'Vista previa']].filter(([tab]) => availableTabs.includes(tab));
 
   return <div className="flex min-h-screen bg-background"><Sidebar eventId={eventId} /><main className="min-w-0 flex-1 overflow-y-auto px-5 pb-28 pt-5 md:px-7">
-    <div className="mx-auto grid min-h-[calc(100vh-2.5rem)] max-w-[1680px] grid-cols-1 items-start">
+    <div className="grid min-h-[calc(100vh-2.5rem)] w-full grid-cols-1 items-start">
     <div className="min-w-0">
     <header className="mb-3 flex flex-wrap items-start justify-between gap-3 border-b border-border-subtle pb-3">
       <div className="min-w-0"><div className="flex flex-wrap items-center gap-3"><h1 className="text-2xl font-bold tracking-tight text-text-primary md:text-[28px]">Página pública</h1>{canManageInformation && <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold ${page.isPublished ? 'bg-brand-primary/15 text-brand-primary' : 'bg-amber-500/15 text-amber-300'}`}><span className={`h-1.5 w-1.5 rounded-full ${page.isPublished ? 'bg-brand-primary' : 'bg-amber-300'}`} />{page.isPublished ? 'Publicada' : 'Borrador'}</span>}</div><p className="mt-1 text-sm text-text-secondary">{eventName}</p></div>

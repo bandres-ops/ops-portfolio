@@ -1,6 +1,5 @@
 import { Sidebar } from '../../layout/Sidebar';
 import { SettingsHeader } from './SettingsHeader.jsx';
-import { SettingsNav } from './SettingsNav.jsx';
 import { Card } from './Card.jsx';
 import { Input } from '../../ui/Input';
 import { Lock } from 'lucide-react';
@@ -16,8 +15,7 @@ export function CommunicationPage({ eventId, event, settings, setSettings, savin
         <div className="min-w-0 flex-1 overflow-y-auto custom-scrollbar">
           <div className="w-full px-6 py-7 md:px-9">
             <SettingsHeader eventId={eventId} />
-            <div className="mt-6 grid gap-5 xl:grid-cols-[235px_minmax(0,1fr)_minmax(330px,0.55fr)]">
-              <SettingsNav activeTab="communication" onTabChange={onTabChange} />
+            <div className="mt-6 grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(330px,0.55fr)]">
               <Card className="p-6">
                 <div className="mb-7">
                   <h2 className="text-3xl font-bold text-text-primary">Comunicación</h2>

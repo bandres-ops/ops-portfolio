@@ -53,6 +53,7 @@ export function useEventConfiguration() {
       return;
     }
     if (TABS.some(([id]) => id === requestedTab)) setTab(requestedTab);
+    else if (!requestedTab && eventId) navigate(`/event/${eventId}/settings?tab=general`, { replace: true });
   }, [eventId, location.search, navigate]);
   const {
     status: integrationStatus,

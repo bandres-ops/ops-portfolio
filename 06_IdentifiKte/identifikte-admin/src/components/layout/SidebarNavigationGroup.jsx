@@ -8,9 +8,18 @@ export default function SidebarNavigationGroup({ item, isCollapsed }) {
   const trigger = useRef(null);
   const panel = useRef(null);
   const id = useId();
-  const { pathname } = useLocation();
+  const location = useLocation();
   const Icon = item.icon;
-  const active = item.children.some(({ to }) => pathname === to || pathname.startsWith(`${to}/`));
+  const childMatch = (to) => {
+    const [path, search] = to.split('?');
+    if (location.pathname !== path && !location.pathname.startsWith(`${path}/`)) return false;
+    if (!search) return true;
+    const target = new URLSearchParams(search);
+    const current = new URLSearchParams(location.search);
+    for (const [key, value] of target) { if (current.get(key) !== value) return false; }
+    return true;
+  };
+  const active = item.children.some(({ to }) => childMatch(to));
 
   useEffect(() => {
     if (!position) return undefined;
@@ -56,10 +65,10 @@ export default function SidebarNavigationGroup({ item, isCollapsed }) {
     {position && createPortal(<nav ref={panel} id={id} aria-label={`Opciones de ${item.label}`} style={position}
       className="fixed z-[100] max-h-[calc(100dvh-24px)] overflow-y-auto rounded-2xl border border-white/10 bg-[#10191a] p-2 text-text-primary shadow-[0_16px_60px_rgba(0,0,0,0.5)]">
       <p className="px-3 pb-2 pt-3 text-[10px] font-bold uppercase tracking-[0.16em] text-text-muted">{item.label}</p>
-      {item.children.map(({ to, label, icon: ChildIcon }) => <NavLink key={to} to={to} onClick={() => setPosition(null)}
-        className={({ isActive }) => `flex min-h-12 items-center gap-3 rounded-xl px-3 py-3 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary ${isActive ? 'bg-brand-primary/10 font-semibold text-brand-primary' : 'text-text-secondary hover:bg-white/5 hover:text-text-primary'}`}>
+      {item.children.map(({ to, label, icon: ChildIcon }) => { const childActive = childMatch(to); return <NavLink key={to} to={to} onClick={() => setPosition(null)} aria-current={childActive ? 'page' : undefined}
+        className={`flex min-h-12 items-center gap-3 rounded-xl px-3 py-3 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary ${childActive ? 'bg-brand-primary/10 font-semibold text-brand-primary' : 'text-text-secondary hover:bg-white/5 hover:text-text-primary'}`}>
         <ChildIcon size={18} aria-hidden="true" /><span className="flex-1">{label}</span><ChevronRight size={14} aria-hidden="true" />
-      </NavLink>)}
+      </NavLink>; })}
     </nav>, document.body)}
   </>;
 }

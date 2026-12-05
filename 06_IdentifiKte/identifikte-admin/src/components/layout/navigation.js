@@ -1,4 +1,4 @@
-import { BarChart3, Calendar, CreditCard, Globe2, History, Palette, RadioTower, Settings, Shield, Store, Users, Webhook, Workflow, Zap, QrCode } from 'lucide-react';
+import { BarChart3, Calendar, CreditCard, Globe2, History, Link2, Mail, Palette, RadioTower, Settings, Shield, ShieldCheck, Store, Ticket, Users, Webhook, Workflow, Zap, QrCode } from 'lucide-react';
 import { canAccessScanner, canUseCashless, canUseEventSection } from '../../utils/access';
 import { getEventAdministrativeStatusLabel } from '../../utils/eventCompletion';
 
@@ -31,10 +31,17 @@ export const eventNavigationTemplate = [
     show: (user) => ROLE_SCOPES.includes(user?.accessScope),
   },
   {
-    to: (eventId) => `/event/${eventId}/settings`,
+    type: 'group',
     label: 'Configuración',
     icon: Settings,
     show: (user) => ROLE_SCOPES.includes(user?.accessScope),
+    children: [
+      { to: (eventId) => `/event/${eventId}/settings?tab=general`, label: 'General', icon: ShieldCheck },
+      { to: (eventId) => `/event/${eventId}/settings?tab=tickets`, label: 'Entradas y precios', icon: Ticket },
+      { to: (eventId) => `/event/${eventId}/settings?tab=billing`, label: 'Cobros', icon: CreditCard },
+      { to: (eventId) => `/event/${eventId}/settings?tab=communication`, label: 'Comunicación', icon: Mail },
+      { to: (eventId) => `/event/${eventId}/settings?tab=integrations`, label: 'Integraciones', icon: Link2 },
+    ],
   },
   { type: 'section', label: 'Gestionar' },
   {
@@ -80,7 +87,10 @@ export const eventNavigationTemplate = [
 export function buildEventNavigation(eventId, user) {
   const links = eventNavigationTemplate.flatMap((item) => {
     if (item.type === 'section') return [{ ...item }];
-    if (!item.show(user)) return [];
+    if (item.show && !item.show(user)) return [];
+    if (item.type === 'group') {
+      return [{ type: 'group', label: item.label, icon: item.icon, children: item.children.map((child) => ({ to: child.to(eventId), label: child.label, icon: child.icon })) }];
+    }
     return [{ to: item.to(eventId), label: item.label, icon: item.icon, premium: item.premium }];
   });
 

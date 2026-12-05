@@ -1,6 +1,5 @@
 import { Sidebar } from '../../layout/Sidebar';
 import { SettingsHeader } from './SettingsHeader.jsx';
-import { SettingsNav } from './SettingsNav.jsx';
 import { Card } from './Card.jsx';
 import { CircleDollarSign } from 'lucide-react';
 import { Toggle } from './Toggle.jsx';
@@ -18,8 +17,7 @@ export function BillingPage({ eventId, settings, updatePayment, saving, onSave, 
         <div className="min-w-0 flex-1 overflow-y-auto custom-scrollbar">
           <div className="w-full px-6 py-7 md:px-9">
             <SettingsHeader eventId={eventId} />
-            <div className="mt-6 grid gap-5 xl:grid-cols-[235px_minmax(0,1fr)_330px]">
-              <SettingsNav activeTab="billing" onTabChange={onTabChange} />
+            <div className="mt-6 grid gap-5 xl:grid-cols-[minmax(0,1fr)_330px]">
               <Card>
                 <div className="p-6">
                   <h2 className="text-3xl font-bold text-text-primary">Cobros</h2>

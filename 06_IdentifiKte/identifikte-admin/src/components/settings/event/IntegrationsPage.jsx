@@ -1,7 +1,6 @@
 import EventIntegrationConnections from './EventIntegrationConnections.jsx';
 import { Sidebar } from '../../layout/Sidebar';
 import { SettingsHeader } from './SettingsHeader.jsx';
-import { SettingsNav } from './SettingsNav.jsx';
 import { Card } from './Card.jsx';
 import PageErrorBanner from '../../PageErrorBanner';
 import { PageLoader } from '../../ui/PageLoader';
@@ -34,8 +33,7 @@ export function IntegrationsPage({ eventId, status, allowed, retry, toast, onTab
           <SettingsHeader eventId={eventId} />
 
           {status === 'error' || status !== 'ready' ? (
-            <div className="mt-6 grid gap-5 xl:grid-cols-[235px_minmax(0,1fr)]">
-              <SettingsNav activeTab="integrations" onTabChange={onTabChange} />
+            <div className="mt-6">
               <Card className="flex min-h-[520px] items-center justify-center p-6">
                 {status === 'error' ? (
                   <PageErrorBanner
@@ -48,8 +46,7 @@ export function IntegrationsPage({ eventId, status, allowed, retry, toast, onTab
               </Card>
             </div>
           ) : !allowed ? (
-            <div className="mt-6 grid gap-5 xl:grid-cols-[235px_minmax(0,1fr)]">
-              <SettingsNav activeTab="integrations" onTabChange={onTabChange} />
+            <div className="mt-6">
               <Card className="min-h-[610px] p-6">
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div>
@@ -113,8 +110,7 @@ export function IntegrationsPage({ eventId, status, allowed, retry, toast, onTab
               </Card>
             </div>
           ) : (
-            <div className="mt-6 grid gap-5 xl:grid-cols-[235px_minmax(0,1fr)_330px]">
-              <SettingsNav activeTab="integrations" onTabChange={onTabChange} />
+            <div className="mt-6 grid gap-5 xl:grid-cols-[minmax(0,1fr)_330px]">
               <EventIntegrationConnections toast={toast} webhooks={webhooks} />
               <Card className="h-fit p-6">
                 <h2 className="text-xl font-bold text-text-primary">Actividad reciente</h2>

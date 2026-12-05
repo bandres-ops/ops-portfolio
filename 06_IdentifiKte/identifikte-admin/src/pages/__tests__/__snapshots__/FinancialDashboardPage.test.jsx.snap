@@ -1437,7 +1437,7 @@ exports[`FinancialDashboardPage characterization > preserves the rendered report
                     <p
                       class="mt-2 text-xs text-text-secondary"
                     >
-                      Comisión IdentifiKte: importe histórico no disponible
+                      − 8% IdentifiKte · $ 800,00 ARS
                     </p>
                   </div>
                 </div>
@@ -2037,7 +2037,7 @@ exports[`FinancialDashboardPage characterization > preserves the rendered report
                 <p
                   class="mt-2 text-xs text-text-secondary"
                 >
-                  Comisión IdentifiKte: importe histórico no disponible
+                  − 8% IdentifiKte · $ 800,00 ARS
                 </p>
               </div>
             </div>
@@ -3196,7 +3196,7 @@ exports[`FinancialDashboardPage characterization > preserves the rendered report
                     <p
                       class="mt-2 text-xs text-text-secondary"
                     >
-                      Comisión IdentifiKte: importe histórico no disponible
+                      − 8% IdentifiKte · $ 800,00 ARS
                     </p>
                   </div>
                 </div>

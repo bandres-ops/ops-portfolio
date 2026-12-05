@@ -120,7 +120,11 @@ export default function OrgBillingPage() {
   const handleContactSales = () => window.open('https://wa.me/5491100000000?text=Hola,%20me%20interesa%20el%20plan%20Enterprise%20de%20IDENTIFIKTE.', '_blank', 'noopener,noreferrer');
   const limits = planLimits(subscription);
   const periodEnd = getSubscriptionPeriodDisplay(subscription);
-  const paymentMethod = subscription?.payment_method_last4 ? `Tarjeta terminada en ${subscription.payment_method_last4}` : 'Método de pago gestionado por la suscripción';
+  const planCardLast4 = subscription?.payment_method_last4;
+  const planNeedsPayment = !subscription || periodEnd.hasPassed || subscription?.status !== 'active';
+  const paymentMethod = planCardLast4
+    ? `Tarjeta terminada en ${planCardLast4}`
+    : 'El plan se cobra por Mercado Pago al activarlo o renovarlo. IdentifiKte no guarda ninguna tarjeta: cada pago se completa en el checkout de Mercado Pago.';
 
   if (loading) return <div className="space-y-4"><Skeleton className="h-32 w-full rounded-2xl" /><Skeleton className="h-56 w-full rounded-2xl" /><Skeleton className="h-48 w-full rounded-2xl" /></div>;
 
@@ -155,7 +159,7 @@ export default function OrgBillingPage() {
       <section className="py-5 md:py-7">
         <h2 className="text-base font-bold text-text-primary">Facturación</h2>
         <div className="mt-4 divide-y divide-border-subtle">
-          <div className="flex flex-col gap-3 py-4 first:pt-0 sm:flex-row sm:items-center sm:justify-between"><div className="flex items-center gap-3"><CreditCard size={19} className="text-text-secondary" /><div><p className="text-sm font-medium text-text-primary">Método de pago del plan</p><p className="mt-0.5 text-sm text-text-secondary">{paymentMethod}</p></div></div></div>
+          <div className="flex flex-col gap-3 py-4 first:pt-0 sm:flex-row sm:items-start sm:justify-between sm:gap-6"><div className="flex items-start gap-3"><CreditCard size={19} className="mt-0.5 shrink-0 text-text-secondary" /><div><p className="text-sm font-medium text-text-primary">Método de pago del plan</p><p className="mt-0.5 max-w-xl text-sm leading-6 text-text-secondary">{paymentMethod}</p></div></div><div className="shrink-0 sm:pt-0.5">{planNeedsPayment ? <Button variant="outline" size="compact" onClick={() => setPlansOpen(true)}>Renovar plan</Button> : <span className="inline-flex items-center rounded-md bg-success/10 px-2.5 py-1 text-xs font-bold text-success">Al día</span>}</div></div>
           <div className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between"><div className="flex items-center gap-3"><Link2 size={19} className="text-text-secondary" /><div><p className="text-sm font-medium text-text-primary">Cuenta para cobrar entradas</p><p className="mt-0.5 text-sm text-text-secondary">Conectá la cuenta de Mercado Pago de tu organización.</p></div></div><Button variant="outline" size="compact" onClick={() => setMercadoPagoOpen(true)}>Configurar Mercado Pago</Button></div>
           <div className="flex flex-col gap-3 py-4 last:pb-0 sm:flex-row sm:items-center sm:justify-between"><div className="flex items-center gap-3"><FileText size={19} className="text-text-secondary" /><div><p className="text-sm font-medium text-text-primary">Historial de facturación</p><p className="mt-0.5 text-sm text-text-secondary">{invoices.length ? `${invoices.length} comprobante${invoices.length === 1 ? '' : 's'} disponible${invoices.length === 1 ? '' : 's'}` : 'Todavía no hay comprobantes.'}</p></div></div><Button variant="outline" size="compact" onClick={() => setInvoicesOpen(true)} disabled={invoices.length === 0}>Ver comprobantes</Button></div>
         </div>

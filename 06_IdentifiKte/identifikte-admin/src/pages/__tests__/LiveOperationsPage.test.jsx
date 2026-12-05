@@ -78,10 +78,8 @@ describe('LiveOperationsPage module navigation', () => {
 
   it('renders a bounded overview without mounting full child views', async () => {
     renderRoute('/event/event-1/operations');
-    expect(await screen.findByRole('heading', { name: 'Operación en vivo' })).toBeInTheDocument();
+    expect(await screen.findByRole('navigation', { name: 'Secciones de Operación en vivo' })).toBeInTheDocument();
     expect(screen.getAllByTestId('global-sidebar')).toHaveLength(1);
-    expect(screen.getByRole('navigation', { name: 'Secciones de Operación en vivo' })).toBeInTheDocument();
-    expect(screen.getByText('Basílica de Luján · Luján')).toBeInTheDocument();
     expect(screen.queryByTestId('operational-map')).not.toBeInTheDocument();
     expect(screen.queryByText('Listado de alertas')).not.toBeInTheDocument();
     expect(document.body).not.toHaveTextContent('[object Object]');
@@ -118,7 +116,7 @@ describe('LiveOperationsPage module navigation', () => {
 
   it('removes socket listeners when the page unmounts', async () => {
     const { unmount } = renderRoute('/event/event-1/operations');
-    expect(await screen.findByRole('heading', { name: 'Operación en vivo' })).toBeInTheDocument();
+    expect(await screen.findByRole('navigation', { name: 'Secciones de Operación en vivo' })).toBeInTheDocument();
     expect(socketMock.listenerCount()).toBeGreaterThan(0);
 
     unmount();

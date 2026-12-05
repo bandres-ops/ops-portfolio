@@ -304,7 +304,7 @@ export default function OrganizationPaymentsCenter() {
   };
 
   return (
-    <section className="space-y-5" aria-label="Centro de pagos online">
+    <section className="space-y-6" aria-label="Centro de pagos online">
       <header className="flex justify-end">
         <button type="button" onClick={() => void load()} disabled={loading} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-semibold text-text-primary hover:bg-surface-hover disabled:opacity-50">
           <RefreshCw size={15} aria-hidden="true" className={loading ? 'animate-spin' : ''} />Actualizar
@@ -325,7 +325,7 @@ export default function OrganizationPaymentsCenter() {
         </button>
       </div>}
 
-      <section className="border-y border-border-subtle py-4" aria-labelledby="mp-fee-report-title">
+      <section className="rounded-2xl border border-border-subtle bg-surface p-5 md:p-6" aria-labelledby="mp-fee-report-title">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div><h3 id="mp-fee-report-title" className="text-sm font-bold text-text-primary">Conciliar comisiones con un reporte de Mercado Pago</h3><p className="mt-1 max-w-3xl text-xs leading-5 text-text-secondary">Descargá el reporte de liquidaciones desde Mercado Pago y cargalo acá. Se validará el ID del vendedor conectado; solo se confirman filas vinculadas sin ambigüedades a pagos de esta organización. El archivo no se conserva.</p></div>
         </div>
@@ -339,10 +339,11 @@ export default function OrganizationPaymentsCenter() {
         {feeReportMovements.length > 0 && <div className="mt-3 overflow-x-auto border-y border-border-subtle"><table className="w-full min-w-[650px] text-left text-xs"><thead className="text-text-muted"><tr><th className="py-2 pr-3">Fecha</th><th className="px-3">Movimiento</th><th className="px-3">Referencia MP</th><th className="px-3">Comisión reportada</th><th className="py-2 pl-3">Conciliación</th></tr></thead><tbody className="divide-y divide-border-subtle">{feeReportMovements.map((item) => <tr key={item.id}><td className="py-2 pr-3 text-text-secondary">{dateTime(item.transactionDate)}</td><td className="px-3 text-text-secondary">{item.transactionType}</td><td className="px-3 text-text-secondary">{item.providerPaymentId || '—'}</td><td className="px-3 font-medium text-text-primary">{money(item.marketplaceFeeAmount, item.transactionCurrency)}</td><td className="py-2 pl-3"><span className={item.matchStatus === 'matched' ? 'text-brand-primary' : item.matchStatus === 'superseded' ? 'text-text-muted' : 'text-warning'}>{item.matchStatus === 'matched' ? 'Confirmada' : item.matchStatus === 'superseded' ? 'Conciliada en un reporte posterior' : item.matchStatus === 'duplicate' ? 'Duplicada' : item.matchStatus === 'unsupported' ? 'Tipo no admitido' : ({ payment_not_found: 'Pago no encontrado', currency_mismatch: 'Moneda distinta', amount_mismatch: 'Importe distinto', settlement_not_found: 'Liquidación base pendiente', reversal_exceeds_payment: 'Reversión supera el pago', report_conflict: 'Valores distintos en reportes' }[item.matchReason] || 'Pendiente de revisión')}</span></td></tr>)}</tbody></table></div>}
       </section>
 
-      <section aria-label="Resumen de pagos online" className="border-y border-border-subtle py-4 md:py-5">
-        {summary.length ? summary.map((item) => <div key={item.currency} className="border-b border-border-subtle py-4 first:pt-0 last:border-0 last:pb-0">
+      <section aria-label="Resumen de pagos online" className="rounded-2xl border border-border-subtle bg-surface p-5 md:p-6">
+        <h3 className="mb-4 text-sm font-bold text-text-primary">Resumen de cobros online</h3>
+        {summary.length ? summary.map((item) => <div key={item.currency} className="border-b border-border-subtle py-5 first:pt-0 last:border-0 last:pb-0">
           <p className="mb-3 text-xs font-semibold text-text-secondary">Importes en {item.currency}</p>
-          <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2 xl:grid-cols-6">
+          <dl className="grid gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
             <div><dt className="text-xs text-text-muted">Cobros online aprobados</dt><dd className="financial-value mt-1 text-lg font-bold text-text-primary">{money(item.grossConfirmed, item.currency)}</dd></div>
             <div><dt className="text-xs text-text-muted">Comisión solicitada</dt><dd className="financial-value mt-1 text-lg font-semibold text-text-primary">{money(item.platformFeeRequested, item.currency)}</dd><p className="mt-1 text-xs text-text-muted">Calculada al iniciar el checkout; no confirma cobro</p></div>
             <div><dt className="text-xs text-text-muted">Comisión confirmada</dt><dd className="financial-value mt-1 text-lg font-semibold text-text-primary">{money(item.platformFeeConfirmed, item.currency)}</dd><p className="mt-1 text-xs text-text-muted">{item.platformFeeUnknownCount || 0} operaciones sin conciliación</p></div>
@@ -357,10 +358,10 @@ export default function OrganizationPaymentsCenter() {
         </div>) : summaryError
           ? <p className="text-sm text-text-muted">No se pudo mostrar el resumen hasta que se recupere la consulta.</p>
           : <p className="text-sm text-text-secondary">Todavía no hay operaciones online para resumir. Los cobros manuales y las inscripciones gratuitas no se incluyen.</p>}
+        <p className="mt-5 max-w-3xl border-t border-border-subtle pt-4 text-xs leading-5 text-text-muted">Mercado Pago administra la disponibilidad del dinero según las condiciones de la cuenta vendedora. Una fecha prevista de liberación no confirma que el dinero ya esté disponible. IdentifiKte no custodia ni libera estos fondos.</p>
       </section>
-      <p className="text-xs leading-5 text-text-muted">Mercado Pago administra la disponibilidad del dinero según las condiciones de la cuenta vendedora. Una fecha prevista de liberación no confirma que el dinero ya esté disponible. IdentifiKte no custodia ni libera estos fondos.</p>
 
-      <section className="border-y border-border-subtle py-4" aria-labelledby="online-refunds-title">
+      <section className="rounded-2xl border border-border-subtle bg-surface p-5 md:p-6" aria-labelledby="online-refunds-title">
         <div className="flex flex-wrap items-baseline justify-between gap-2"><h3 id="online-refunds-title" className="text-sm font-bold text-text-primary">Reembolsos informados por Mercado Pago</h3><span className="text-xs text-text-muted">Separados de las ventas brutas</span></div>
         {summaryError ? <p className="mt-2 text-sm text-text-muted">Reembolsos pendientes de consultar.</p> : summary.length === 0 ? <p className="mt-2 text-sm text-text-muted">No hay importes online resumidos.</p> : <div className="mt-3 divide-y divide-border-subtle">{summary.map((item) => {
           const refund = refundsByCurrency.find((row) => row.currency === item.currency);
@@ -368,13 +369,13 @@ export default function OrganizationPaymentsCenter() {
         })}</div>}
       </section>
 
-      <section className="rounded-xl border border-border-subtle p-4" aria-labelledby="online-disputes-title">
+      <section className="rounded-2xl border border-border-subtle bg-surface p-5 md:p-6" aria-labelledby="online-disputes-title">
         <div className="flex flex-wrap items-baseline justify-between gap-2"><h3 id="online-disputes-title" className="text-sm font-bold text-text-primary">Reclamos y contracargos</h3><span className="text-xs text-text-muted">Consulta de solo lectura</span></div>
-        <p className="mt-1 text-xs leading-5 text-text-secondary">Un reclamo abierto no significa que haya una pérdida confirmada. El vendedor asume los contracargos; Mercado Pago administra cualquier saldo negativo en la cuenta del vendedor. IdentifiKte no retiene ni libera los fondos de las entradas.</p>
+        <p className="mt-1 max-w-3xl text-xs leading-5 text-text-secondary">Un reclamo abierto no significa que haya una pérdida confirmada. El vendedor asume los contracargos; Mercado Pago administra cualquier saldo negativo en la cuenta del vendedor. IdentifiKte no retiene ni libera los fondos de las entradas.</p>
         {disputesError ? <p role="alert" className="mt-3 text-sm text-danger">{disputesError}</p> : disputes.length === 0 ? <p className="mt-3 text-sm text-text-muted">No hay reclamos registrados por Mercado Pago.</p> : <div className="mt-3 divide-y divide-border-subtle border-y border-border-subtle">{disputes.map((dispute, index) => <article key={`${dispute.caseType}-${dispute.eventName}-${dispute.updatedAt}-${index}`} className="flex flex-wrap items-start justify-between gap-3 py-3"><div><p className="text-sm font-semibold text-text-primary">{dispute.eventName || 'Evento'}</p><p className="mt-1 text-xs text-text-secondary">{dispute.caseType === 'chargeback' ? 'Contracargo' : 'Reclamo'} · Pago del {dateTime(dispute.paymentDate || dispute.registrationDate)}</p><p className="mt-1 text-xs text-text-muted">Actualizado {dateTime(dispute.updatedAt || dispute.lastVerifiedAt)}</p>{dispute.resolution && <p className="mt-1 text-xs text-text-secondary">Resolución: {typeof dispute.resolution === 'string' ? dispute.resolution : dispute.resolution.type || dispute.resolution.status || 'Informada por Mercado Pago'}</p>}</div><div className="text-right"><span className="rounded-full border border-border px-2.5 py-1 text-xs font-semibold text-text-secondary">{disputeStatusLabels[dispute.status] || dispute.providerStatus || 'Estado desconocido'}</span><p className="mt-2 text-sm font-semibold text-text-primary">{money(dispute.amount, dispute.currency)}</p></div></article>)}</div>}
       </section>
 
-      <section className="rounded-2xl border border-border bg-surface p-4 md:p-5" aria-labelledby="online-payment-list-title">
+      <section className="rounded-2xl border border-border-subtle bg-surface p-5 md:p-6" aria-labelledby="online-payment-list-title">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div><h3 id="online-payment-list-title" className="text-base font-bold text-text-primary">Operaciones de Mercado Pago</h3><p className="mt-1 text-sm text-text-secondary">Solo aparecen pagos online con proveedor y referencia verificables.</p></div>
           <span className="rounded-full border border-border px-2.5 py-1 text-xs text-text-secondary">{total} {total === 1 ? 'pago' : 'pagos'}</span>
@@ -446,7 +447,7 @@ export default function OrganizationPaymentsCenter() {
         <div className="mt-4 flex items-center justify-between text-sm text-text-secondary"><span>Página {page} de {pages}</span><div className="flex gap-2"><button type="button" disabled={page <= 1 || loading} onClick={() => setPage((value) => value - 1)} className="min-h-9 rounded-lg border border-border px-3 disabled:opacity-40">Anterior</button><button type="button" disabled={page >= pages || loading} onClick={() => setPage((value) => value + 1)} className="min-h-9 rounded-lg border border-border px-3 disabled:opacity-40">Siguiente</button></div></div>
       </section>
 
-      <section className="rounded-2xl border border-border bg-surface p-4 md:p-5" aria-labelledby="online-support-cases-title">
+      <section className="rounded-2xl border border-border-subtle bg-surface p-5 md:p-6" aria-labelledby="online-support-cases-title">
         <h3 id="online-support-cases-title" className="text-sm font-bold text-text-primary">Casos de soporte</h3>
         {casesError ? <p role="alert" className="mt-3 text-sm text-danger">{casesError}</p> : cases.length ? <div className="mt-3 divide-y divide-border-subtle border-y border-border-subtle">{cases.map((item) => <article key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
           <div><p className="text-sm font-semibold text-text-primary">{item.event_name || 'Consulta de la organización'} · {caseCategoryLabels[item.category] || 'Consulta'}</p><p className="mt-1 text-xs text-text-muted">Actualizado {dateTime(item.updated_at)}</p><button type="button" onClick={() => void openCase(item.id)} className="mt-1 text-xs font-semibold text-brand-primary hover:underline">Ver conversación</button></div>

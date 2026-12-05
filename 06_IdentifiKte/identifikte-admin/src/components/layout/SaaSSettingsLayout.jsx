@@ -47,13 +47,13 @@ export default function SaaSSettingsLayout() {
       <Sidebar />
       <main className="min-w-0 flex-1 overflow-y-auto custom-scrollbar">
         <header className="border-b border-border-subtle bg-header-background">
-          <div className="mx-auto w-full max-w-5xl px-4 py-7 sm:px-6 md:px-8 md:py-9 xl:px-10">
+          <div className="w-full px-4 py-7 sm:px-6 md:px-8 md:py-9 xl:px-10">
             <h1 className="text-[1.625rem] font-extrabold tracking-tight text-text-primary sm:text-3xl">{title}</h1>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-text-secondary">{description} · {user?.organization?.name || 'Tu organización'}</p>
           </div>
         </header>
 
-        <div className="mx-auto w-full max-w-5xl px-4 py-7 sm:px-6 md:px-8 md:py-10 xl:px-10">
+        <div className="w-full px-4 py-7 sm:px-6 md:px-8 md:py-10 xl:px-10">
           <section className="min-w-0">
             <div key={location.pathname} className="min-w-0"><Outlet /></div>
           </section>

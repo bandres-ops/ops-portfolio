@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { CalendarDays, CreditCard, FileText, Link2, Users } from 'lucide-react';
+import { AlertTriangle, CalendarDays, CreditCard, FileText, Link2, Users } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
 import { Dialog } from '../../components/ui/Dialog';
 import { useToast } from '../../context/ToastContext';
@@ -140,7 +140,7 @@ export default function OrgBillingPage() {
             {subscription && <Button variant="danger" size="compact" onClick={handleCancelPlan} disabled={actionLoading || subscription.cancel_at_period_end}>{subscription.cancel_at_period_end ? 'Cancelación programada' : 'Cancelar plan'}</Button>}
           </div>
         </div>
-        {periodEnd.hasPassed && subscription?.status === 'active' && <p role="status" className="mt-4 border-l-2 border-warning pl-3 text-sm text-warning">El período de la suscripción venció. Las funciones de este plan requieren una suscripción vigente; los permisos comprados por evento se conservan. Podés consultar tu cuenta y los comprobantes en Historial de facturación.</p>}
+        {periodEnd.hasPassed && subscription?.status === 'active' && <div role="status" className="mt-5 flex items-start gap-3 rounded-xl border border-warning/25 bg-warning/[0.08] px-4 py-3"><AlertTriangle size={18} className="mt-0.5 shrink-0 text-warning" /><p className="text-sm leading-6 text-text-secondary">El período de la suscripción venció. Las funciones de este plan requieren una suscripción vigente; los permisos comprados por evento se conservan. Podés consultar tu cuenta y los comprobantes en Historial de facturación.</p></div>}
       </section>
 
       <section className="border-b border-border-subtle py-5 md:py-7">

@@ -1,4 +1,4 @@
-import { BarChart3, Calendar, CreditCard, Globe2, History, RadioTower, Settings, Store, Users, Workflow, Zap, QrCode } from 'lucide-react';
+import { BarChart3, Calendar, CreditCard, Globe2, History, Palette, RadioTower, Settings, Shield, Store, Users, Webhook, Workflow, Zap, QrCode } from 'lucide-react';
 import { canAccessScanner, canUseCashless, canUseEventSection } from '../../utils/access';
 import { getEventAdministrativeStatusLabel } from '../../utils/eventCompletion';
 
@@ -108,7 +108,13 @@ export function buildOrganizationNavigation() {
     { to: '/reports', label: 'Reportes', icon: BarChart3 },
     { to: '/finance/payments', label: 'Pagos online', icon: CreditCard },
     { type: 'section', label: 'Organización' },
-    { to: '/settings/billing', label: 'Workspace', icon: Settings },
+    { type: 'group', label: 'Workspace', icon: Settings, children: [
+      { to: '/settings/billing', label: 'Plan y facturación', icon: CreditCard },
+      { to: '/settings/identity', label: 'Marca y comunicaciones', icon: Palette },
+      { to: '/settings/security', label: 'Seguridad de la organización', icon: Shield },
+      { to: '/settings/integrations', label: 'Integraciones', icon: Webhook },
+      { to: '/settings/automations', label: 'Automatizaciones', icon: Zap },
+    ] },
   ];
 }
 

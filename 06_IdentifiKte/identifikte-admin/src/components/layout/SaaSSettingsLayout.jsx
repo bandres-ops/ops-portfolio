@@ -1,4 +1,4 @@
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
 import { CreditCard, Palette, Shield, Webhook, Zap } from 'lucide-react';
 import { Sidebar } from './Sidebar';
 import { useAuth } from '../../context/AuthContext';
@@ -46,39 +46,17 @@ export default function SaaSSettingsLayout() {
     <div className="flex h-screen min-h-0 overflow-hidden bg-background">
       <Sidebar />
       <main className="min-w-0 flex-1 overflow-y-auto custom-scrollbar">
-        <header className="border-b border-border bg-header-background">
-          <div className="w-full px-4 py-6 sm:px-6 md:px-8 md:py-8 xl:px-10">
-            <div className="flex items-start gap-4">
-              <div className="min-w-0">
-                <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-brand-primary">Workspace</p>
-                <h1 className="mt-1 text-2xl font-bold tracking-tight text-text-primary md:text-[28px]">{title}</h1>
-                <p className="mt-1 max-w-2xl text-sm text-text-secondary">{description} · {user?.organization?.name || 'Tu organización'}</p>
-              </div>
-            </div>
+        <header className="border-b border-border-subtle bg-header-background">
+          <div className="mx-auto w-full max-w-5xl px-4 py-7 sm:px-6 md:px-8 md:py-9 xl:px-10">
+            <h1 className="text-[1.625rem] font-extrabold tracking-tight text-text-primary sm:text-3xl">{title}</h1>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-text-secondary">{description} · {user?.organization?.name || 'Tu organización'}</p>
           </div>
         </header>
 
-        <div className="w-full px-4 py-7 sm:px-6 md:px-8 md:py-10 xl:px-10">
-          <div className="grid min-w-0 gap-7 xl:grid-cols-[260px_minmax(0,1fr)] xl:gap-9">
-            <nav aria-label="Secciones de configuración" className="rounded-2xl border border-border bg-surface p-2.5 xl:self-start">
-              {SECTIONS.map(({ id, label, icon: Icon, path, enterprise }) => (
-                <NavLink
-                  key={id}
-                  to={path}
-                  end
-                  aria-current={activeId === id ? 'page' : undefined}
-                  className={() => `group mb-1 flex min-h-12 items-center gap-3 rounded-xl px-3 text-sm font-semibold transition-colors last:mb-0 ${activeId === id ? 'bg-brand-primary/15 text-brand-primary shadow-[inset_3px_0_0_0_var(--color-brand-primary)]' : 'text-text-secondary hover:bg-surface-hover hover:text-text-primary'}`}
-                >
-                  <Icon size={18} aria-hidden="true" />
-                  <span className="min-w-0 flex-1 truncate">{label}</span>
-                  {enterprise && <span className="rounded-md border border-brand-primary/35 bg-brand-primary/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-brand-primary">Enterprise</span>}
-                </NavLink>
-              ))}
-            </nav>
-            <section className="min-w-0">
-              <div key={location.pathname} className="min-w-0"><Outlet /></div>
-            </section>
-          </div>
+        <div className="mx-auto w-full max-w-5xl px-4 py-7 sm:px-6 md:px-8 md:py-10 xl:px-10">
+          <section className="min-w-0">
+            <div key={location.pathname} className="min-w-0"><Outlet /></div>
+          </section>
         </div>
       </main>
     </div>

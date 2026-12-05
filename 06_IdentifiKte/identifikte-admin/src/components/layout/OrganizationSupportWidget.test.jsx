@@ -14,8 +14,8 @@ describe('OrganizationSupportWidget responsive access', () => {
     api.get.mockResolvedValue({ data: { data: { cases: [] } } });
   });
 
-  it('has no fixed launcher and opens from navigation with focus management and Escape close', async () => {
-    render(<MemoryRouter><button type="button" onClick={(event) => window.dispatchEvent(new CustomEvent('identifikte:open-support', { detail: { opener: event.currentTarget } }))}>Abrir soporte de IdentifiKte</button><OrganizationSupportWidget /></MemoryRouter>);
+  it('opens from its floating launcher with focus management and Escape close', async () => {
+    render(<MemoryRouter><OrganizationSupportWidget /></MemoryRouter>);
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     const opener = screen.getByRole('button', { name: 'Abrir soporte de IdentifiKte' });
@@ -29,21 +29,19 @@ describe('OrganizationSupportWidget responsive access', () => {
     await waitFor(() => expect(opener).toHaveFocus());
   });
 
-  it('does not render a floating support launcher', () => {
-    const { container } = render(<MemoryRouter><OrganizationSupportWidget /></MemoryRouter>);
-    expect(screen.queryByRole('button', { name: 'Abrir soporte de IdentifiKte' })).not.toBeInTheDocument();
-    expect(container.querySelector('.fixed')).not.toBeInTheDocument();
+  it('renders a floating support launcher', () => {
+    render(<MemoryRouter><OrganizationSupportWidget /></MemoryRouter>);
+    expect(screen.getByRole('button', { name: 'Abrir soporte de IdentifiKte' })).toBeInTheDocument();
   });
 
   it('opens from contextual navigation on the operational map too', async () => {
     render(<MemoryRouter initialEntries={['/event/event-1/operations/map']}><OrganizationSupportWidget /></MemoryRouter>);
-    expect(screen.queryByRole('button', { name: 'Abrir soporte de IdentifiKte' })).not.toBeInTheDocument();
     act(() => window.dispatchEvent(new Event('identifikte:open-support')));
     expect(await screen.findByRole('dialog', { name: 'Soporte de IdentifiKte' })).toBeInTheDocument();
   });
 
   it('keeps the organizer guide distinct within support and lets its X close only the guide', async () => {
-    render(<MemoryRouter><button type="button" onClick={(event) => window.dispatchEvent(new CustomEvent('identifikte:open-support', { detail: { opener: event.currentTarget } }))}>Abrir soporte de IdentifiKte</button><OrganizationSupportWidget /></MemoryRouter>);
+    render(<MemoryRouter><OrganizationSupportWidget /></MemoryRouter>);
     fireEvent.click(screen.getByRole('button', { name: 'Abrir soporte de IdentifiKte' }));
     const supportDialog = await screen.findByRole('dialog', { name: 'Soporte de IdentifiKte' });
     fireEvent.click(screen.getByRole('button', { name: 'Guía para organizar tu evento' }));
@@ -57,7 +55,7 @@ describe('OrganizationSupportWidget responsive access', () => {
   });
 
   it('does not close the support drawer when Escape dismisses the guide', async () => {
-    render(<MemoryRouter><button type="button" onClick={(event) => window.dispatchEvent(new CustomEvent('identifikte:open-support', { detail: { opener: event.currentTarget } }))}>Abrir soporte de IdentifiKte</button><OrganizationSupportWidget /></MemoryRouter>);
+    render(<MemoryRouter><OrganizationSupportWidget /></MemoryRouter>);
     fireEvent.click(screen.getByRole('button', { name: 'Abrir soporte de IdentifiKte' }));
     await screen.findByRole('dialog', { name: 'Soporte de IdentifiKte' });
     fireEvent.click(screen.getByRole('button', { name: 'Guía para organizar tu evento' }));

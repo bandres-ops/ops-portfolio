@@ -46,7 +46,7 @@ export default function PendingOperationsPage() {
     <div className="flex min-h-screen bg-background text-text-primary">
       <Sidebar />
       <main className="min-w-0 flex-1 p-4 sm:p-8">
-        <div className="page-transition-enter mx-auto max-w-6xl space-y-6">
+        <div className="page-transition-enter w-full space-y-6">
           <header className="border-b border-border-subtle pb-6">
             <h1 className="text-[1.625rem] font-extrabold tracking-tight text-text-primary sm:text-3xl">Operaciones pendientes</h1>
             <p className="mt-2 max-w-3xl text-sm leading-6 text-text-secondary">

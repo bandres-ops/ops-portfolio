@@ -30,7 +30,36 @@ const enterpriseCapabilities = [
 
 function LockedAutomations() {
   const [enterpriseOpen, setEnterpriseOpen] = useState(false);
-  return <><section className="overflow-hidden rounded-2xl border border-border bg-surface p-5 md:p-7"><div className="grid gap-7 xl:grid-cols-[minmax(0,1fr)_18rem]"><div><div className="flex items-start gap-4 border-b border-border-subtle pb-6"><span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-brand-primary/15 text-brand-primary"><Zap size={34} /></span><div><div className="flex flex-wrap items-center gap-3"><h2 className="text-xl font-bold text-text-primary">Automatizaciones del workspace</h2><span className="rounded-full border border-brand-primary px-2.5 py-1 text-xs font-semibold text-brand-primary">Enterprise</span></div><p className="mt-2 text-sm text-text-secondary">Creá reglas que se aplican a todos tus eventos desde un solo lugar.</p></div></div><div className="mt-4 space-y-3">{enterpriseCapabilities.map(({ title, description, icon: Icon }) => <div key={title} className="flex flex-col gap-3 rounded-xl border border-border-subtle bg-background/35 p-4 sm:flex-row sm:items-center sm:justify-between"><div className="flex min-w-0 items-center gap-4"><span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-surface-elevated text-text-primary"><Icon size={24} /></span><div><h3 className="font-semibold text-text-primary">{title}</h3><p className="mt-1 text-sm text-text-secondary">{description}</p></div></div><span className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-surface-elevated px-3 py-2 text-sm text-text-secondary"><LockKeyhole size={16} />Disponible en Enterprise</span></div>)}</div></div><aside className="flex flex-col border-t border-border-subtle pt-6 xl:border-l xl:border-t-0 xl:pl-7 xl:pt-7"><p className="text-sm text-text-secondary">Tu plan actual:</p><p className="mt-2 text-3xl font-bold text-text-primary">Pro</p><p className="mt-3 text-sm leading-6 text-text-secondary">Desbloqueá automatizaciones del workspace y llevá tu operación al siguiente nivel.</p><Button className="mt-6" onClick={() => setEnterpriseOpen(true)}>Conocer Enterprise <span aria-hidden="true" className="ml-2">›</span></Button><Link to="/settings/billing?plans=true" className="mt-3 inline-flex min-h-12 items-center justify-center rounded-xl border border-border px-4 text-sm font-semibold text-text-primary transition-colors hover:bg-surface-hover">Comparar planes</Link></aside></div><div className="mt-7 flex items-center gap-3 rounded-xl border border-border-subtle bg-background/35 px-4 py-3 text-sm text-text-secondary"><Info size={18} className="shrink-0" />Las automatizaciones por evento se gestionan desde cada evento.</div></section><Dialog isOpen={enterpriseOpen} onClose={() => setEnterpriseOpen(false)} title="Automatizaciones Enterprise" description="Creá reglas compartidas y simplificá la operación de todos tus eventos."><p className="text-sm leading-6 text-text-secondary">Enterprise habilita mensajes automáticos, reglas de inscripción y avisos operativos a nivel workspace.</p><div className="mt-6 flex justify-end"><Button onClick={() => setEnterpriseOpen(false)}>Entendido</Button></div></Dialog></>;
+  return (
+    <div className="w-full">
+      <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_18rem]">
+        <div>
+          <div className="flex flex-wrap items-center gap-3"><h2 className="text-base font-bold text-text-primary">Automatizaciones del workspace</h2><span className="rounded-md border border-brand-primary/40 bg-brand-primary/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-brand-primary">Enterprise</span></div>
+          <p className="mt-1 text-sm text-text-secondary">Creá reglas que se aplican a todos tus eventos desde un solo lugar.</p>
+          <div className="mt-4 divide-y divide-border-subtle">
+            {enterpriseCapabilities.map(({ title, description, icon: Icon }) => (
+              <div key={title} className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
+                <div className="flex min-w-0 items-start gap-3"><Icon size={19} className="mt-0.5 shrink-0 text-text-secondary" /><div><p className="text-sm font-medium text-text-primary">{title}</p><p className="mt-0.5 text-sm text-text-secondary">{description}</p></div></div>
+                <span className="inline-flex shrink-0 items-center gap-2 text-xs font-semibold text-text-secondary"><LockKeyhole size={15} />Disponible en Enterprise</span>
+              </div>
+            ))}
+          </div>
+        </div>
+        <aside className="border-t border-border-subtle pt-6 xl:border-l xl:border-t-0 xl:pl-8 xl:pt-0">
+          <p className="text-sm text-text-secondary">Tu plan actual</p>
+          <p className="mt-2 text-2xl font-bold text-text-primary">Pro</p>
+          <p className="mt-3 text-sm leading-6 text-text-secondary">Desbloqueá automatizaciones del workspace y llevá tu operación al siguiente nivel.</p>
+          <Button className="mt-5 w-full" onClick={() => setEnterpriseOpen(true)}>Conocer Enterprise <span aria-hidden="true" className="ml-1">›</span></Button>
+          <Link to="/settings/billing?plans=true" className="mt-4 block text-center text-sm font-semibold text-brand-primary underline-offset-4 hover:underline">Comparar planes</Link>
+        </aside>
+      </div>
+      <div className="mt-6 flex items-start gap-3 rounded-xl border border-border-subtle bg-surface px-4 py-3 text-sm text-text-secondary"><Info size={18} className="mt-0.5 shrink-0" />Las automatizaciones por evento se gestionan desde cada evento.</div>
+      <Dialog isOpen={enterpriseOpen} onClose={() => setEnterpriseOpen(false)} title="Automatizaciones Enterprise" description="Creá reglas compartidas y simplificá la operación de todos tus eventos.">
+        <p className="text-sm leading-6 text-text-secondary">Enterprise habilita mensajes automáticos, reglas de inscripción y avisos operativos a nivel workspace.</p>
+        <div className="mt-6 flex justify-end"><Button onClick={() => setEnterpriseOpen(false)}>Entendido</Button></div>
+      </Dialog>
+    </div>
+  );
 }
 
 export default function OrganizationAutomationsSection() {
@@ -41,9 +70,67 @@ export default function OrganizationAutomationsSection() {
   useEffect(() => { if (allowed) { void loadRules(); api.get('/api/organization/automations/members?limit=50').then((response) => setMembers(response.data?.data?.items || [])).catch(() => {}); api.get('/api/organization/webhooks').then((response) => setWebhookEndpoints(response.data?.data || [])).catch(() => {}); } }, [allowed]);
   useEffect(() => { if (tab === 'history' && allowed) void loadHistory(); }, [tab, allowed, loadHistory]);
   const saveRule = async (draft) => { setSaving(true); try { const steps = draft.steps || []; const actions = steps.filter((step) => step.type !== 'DELAY'); const payload = { name: draft.name.trim(), scope: 'ORGANIZATION', triggerType: draft.triggerType, triggerConfig: draft.triggerConfig || {}, conditionTree: draft.conditionTree, conditions: draft.conditionTree?.children || [], actionType: actions[0]?.type, actionConfig: actions.length === 1 ? actions[0]?.config || {} : { actions }, actions, steps }; if (draft.id) await api.patch(`/api/organization/automations/${draft.id}`, payload); else await api.post('/api/organization/automations', payload); setEditor(null); await loadRules(); } catch (requestError) { setError(safeError(requestError)); } finally { setSaving(false); } };
-  if (status === 'loading') return <div className="p-5 text-sm text-text-secondary">Verificando Automatizaciones avanzadas…</div>;
-  if (status === 'error') return <div className="rounded-lg border border-danger/30 bg-danger/10 p-4 text-sm text-danger">No pudimos verificar Automatizaciones avanzadas. <button type="button" className="underline" onClick={retry}>Reintentar</button></div>;
+
+  if (status === 'loading') return <div className="py-5 text-sm text-text-secondary">Verificando Automatizaciones avanzadas…</div>;
+  if (status === 'error') return <div className="rounded-xl border border-danger/30 bg-danger/10 p-4 text-sm text-danger">No pudimos verificar Automatizaciones avanzadas. <button type="button" className="underline" onClick={retry}>Reintentar</button></div>;
   if (!allowed) return <LockedAutomations />;
+
   const rules = data?.rules || [];
-  return <section className="space-y-6"><div className="rounded-2xl border border-border bg-surface p-5 md:flex md:items-center md:justify-between md:gap-6 md:p-6"><div className="flex items-center gap-4"><span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border border-brand-primary bg-brand-primary/10 text-brand-primary"><Zap size={34} /></span><div><p className="flex items-center gap-2 text-sm font-semibold text-brand-primary"><span className="h-2.5 w-2.5 rounded-full bg-brand-primary" />Enterprise activo</p><p className="mt-2 text-sm text-text-secondary">Las automatizaciones del workspace están habilitadas.</p></div></div><Button className="mt-5 w-full md:mt-0 md:w-auto" onClick={() => setEditor(emptyRule())}><Plus size={16} /> Crear automatización</Button></div>{error && <p role="alert" className="rounded-lg border border-danger/30 bg-danger/10 p-3 text-sm text-danger">{error}</p>}{tab === 'history' ? <div className="rounded-2xl border border-border bg-surface p-5"><div className="mb-5 flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-xl font-bold text-text-primary">Historial de ejecuciones</h3><p className="mt-1 text-sm text-text-secondary">Revisá las últimas ejecuciones de tus reglas.</p></div><Button variant="secondary" size="compact" onClick={() => setTab('rules')}>Volver a reglas</Button></div><div className="mb-4 flex flex-wrap gap-2"><select aria-label="Filtrar regla" value={historyFilters.ruleId} onChange={(e) => setHistoryFilters({ ...historyFilters, ruleId: e.target.value })} className="h-9 rounded-lg border border-border bg-input-background px-2 text-xs text-text-primary"><option value="">Todas las reglas</option>{rules.map((rule) => <option key={rule.id} value={rule.id}>{rule.name}</option>)}</select><select aria-label="Filtrar resultado" value={historyFilters.status} onChange={(e) => setHistoryFilters({ ...historyFilters, status: e.target.value })} className="h-9 rounded-lg border border-border bg-input-background px-2 text-xs text-text-primary"><option value="">Todos los resultados</option>{Object.entries(labels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select><input aria-label="Filtrar evento" placeholder="ID de evento" value={historyFilters.eventId} onChange={(e) => setHistoryFilters({ ...historyFilters, eventId: e.target.value })} className="h-9 rounded-lg border border-border bg-input-background px-3 text-xs text-text-primary" /></div><div className="overflow-x-auto rounded-xl border border-border-subtle">{!history?.items?.length ? <p className="p-8 text-center text-sm text-text-secondary">Todavía no hay ejecuciones.</p> : <table className="w-full min-w-[760px] text-left text-sm"><thead className="border-b border-border-subtle text-xs uppercase text-text-muted"><tr><th className="px-4 py-3">Fecha</th><th className="px-4 py-3">Regla</th><th className="px-4 py-3">Evento origen</th><th className="px-4 py-3">Disparador</th><th className="px-4 py-3">Resultado</th></tr></thead><tbody>{history.items.map((item) => <tr key={item.id} className="border-b border-border-subtle last:border-0"><td className="px-4 py-3 text-text-secondary">{item.createdAt ? new Date(item.createdAt).toLocaleString('es-AR') : '—'}</td><td className="px-4 py-3 text-text-primary">{item.ruleName || item.ruleSnapshot?.name || item.automationRuleId}</td><td className="px-4 py-3 text-text-secondary">{item.eventName || item.ruleSnapshot?.eventName || item.eventId || 'Organización'}</td><td className="px-4 py-3 text-text-primary">{item.triggerType}</td><td className="px-4 py-3">{labels[item.status] || item.status}</td></tr>)}</tbody></table>}</div></div> : <><div><h3 className="text-xl font-bold text-text-primary">Reglas activas</h3></div><div className="overflow-hidden rounded-2xl border border-border bg-surface">{!rules.length ? <div className="p-10 text-center"><Zap className="mx-auto text-brand-primary" size={28} /><h3 className="mt-3 font-semibold text-text-primary">Todavía no hay reglas activas</h3><p className="mt-2 text-sm text-text-secondary">Creá una automatización para operar varios eventos desde un mismo lugar.</p><Button className="mt-4" onClick={() => setEditor(emptyRule())}><Plus size={15} /> Crear automatización</Button></div> : <div className="divide-y divide-border-subtle">{rules.map((rule) => { const Icon = ruleIcon(rule); return <article key={rule.id} className="flex items-center gap-4 p-4 md:px-6"><span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-surface-elevated text-text-primary"><Icon size={25} /></span><div className="min-w-0 flex-1"><h4 className="font-semibold text-text-primary">{rule.name}</h4><p className="mt-1 text-sm text-text-secondary">{triggerDescription(rule)}</p></div><span className={`hidden shrink-0 items-center gap-2 rounded-full border px-3 py-2 text-sm font-medium sm:inline-flex ${rule.enabled ? 'border-success/40 bg-success/10 text-success' : 'border-border bg-surface-elevated text-text-secondary'}`}><span className={`h-2.5 w-2.5 rounded-full ${rule.enabled ? 'bg-success' : 'bg-text-muted'}`} />{rule.enabled ? 'Activa' : 'Pausada'}</span><button type="button" aria-label={`Editar ${rule.name}`} onClick={() => setEditor(rule)} className="rounded-lg p-2 text-text-secondary transition-colors hover:bg-surface-hover hover:text-text-primary"><MoreVertical size={21} /></button></article>; })}</div>}</div><Button variant="secondary" onClick={() => setTab('history')}><History size={17} /> Ver historial de ejecuciones</Button></>}<div className="flex items-center gap-3 rounded-xl border border-border bg-surface px-4 py-4 text-sm text-text-secondary"><Info size={20} className="shrink-0" />Las automatizaciones por evento se gestionan desde cada evento.</div>{editor && <AdvancedAutomationBuilder initial={editor} metadata={data} scope="ORGANIZATION" onCancel={() => !saving && setEditor(null)} onSave={saveRule} saving={saving} advancedAllowed={allowed} vehicleAllowed={false} webhookEndpoints={webhookEndpoints} organizationMembers={members} />}</section>;
+  const fieldClass = 'h-9 rounded-lg border border-border bg-input-background px-2 text-xs text-text-primary';
+
+  return (
+    <div className="w-full">
+      <section className="flex flex-col gap-4 border-b border-border-subtle py-5 first:pt-0 md:flex-row md:items-center md:justify-between md:py-7">
+        <div><p className="inline-flex items-center gap-2 text-sm font-semibold text-brand-primary"><span className="h-2.5 w-2.5 rounded-full bg-brand-primary" />Enterprise activo</p><p className="mt-1 text-sm text-text-secondary">Las automatizaciones del workspace están habilitadas.</p></div>
+        <Button className="w-full md:w-auto" onClick={() => setEditor(emptyRule())}><Plus size={16} /> Crear automatización</Button>
+      </section>
+
+      {error && <p role="alert" className="mt-5 rounded-xl border border-danger/30 bg-danger/10 p-3 text-sm text-danger">{error}</p>}
+
+      {tab === 'history' ? (
+        <section className="py-5 md:py-7">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div><h2 className="text-base font-bold text-text-primary">Historial de ejecuciones</h2><p className="mt-1 text-sm text-text-secondary">Revisá las últimas ejecuciones de tus reglas.</p></div>
+            <Button variant="secondary" size="compact" onClick={() => setTab('rules')}>Volver a reglas</Button>
+          </div>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <select aria-label="Filtrar regla" value={historyFilters.ruleId} onChange={(e) => setHistoryFilters({ ...historyFilters, ruleId: e.target.value })} className={fieldClass}><option value="">Todas las reglas</option>{rules.map((rule) => <option key={rule.id} value={rule.id}>{rule.name}</option>)}</select>
+            <select aria-label="Filtrar resultado" value={historyFilters.status} onChange={(e) => setHistoryFilters({ ...historyFilters, status: e.target.value })} className={fieldClass}><option value="">Todos los resultados</option>{Object.entries(labels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
+            <input aria-label="Filtrar evento" placeholder="ID de evento" value={historyFilters.eventId} onChange={(e) => setHistoryFilters({ ...historyFilters, eventId: e.target.value })} className="h-9 rounded-lg border border-border bg-input-background px-3 text-xs text-text-primary" />
+          </div>
+          <div className="mt-4 overflow-x-auto rounded-xl border border-border-subtle">{!history?.items?.length ? <p className="p-8 text-center text-sm text-text-secondary">Todavía no hay ejecuciones.</p> : <table className="w-full min-w-[760px] text-left text-sm"><thead className="border-b border-border-subtle text-xs uppercase text-text-muted"><tr><th className="px-4 py-3">Fecha</th><th className="px-4 py-3">Regla</th><th className="px-4 py-3">Evento origen</th><th className="px-4 py-3">Disparador</th><th className="px-4 py-3">Resultado</th></tr></thead><tbody>{history.items.map((item) => <tr key={item.id} className="border-b border-border-subtle last:border-0"><td className="px-4 py-3 text-text-secondary">{item.createdAt ? new Date(item.createdAt).toLocaleString('es-AR') : '—'}</td><td className="px-4 py-3 text-text-primary">{item.ruleName || item.ruleSnapshot?.name || item.automationRuleId}</td><td className="px-4 py-3 text-text-secondary">{item.eventName || item.ruleSnapshot?.eventName || item.eventId || 'Organización'}</td><td className="px-4 py-3 text-text-primary">{item.triggerType}</td><td className="px-4 py-3">{labels[item.status] || item.status}</td></tr>)}</tbody></table>}</div>
+        </section>
+      ) : (
+        <section className="py-5 md:py-7">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-base font-bold text-text-primary">Reglas activas</h2>
+            <Button variant="secondary" size="compact" onClick={() => setTab('history')}><History size={16} /> Ver historial</Button>
+          </div>
+          {!rules.length ? (
+            <div className="mt-5 flex flex-col items-center rounded-xl border border-border-subtle bg-surface px-6 py-12 text-center">
+              <Zap className="text-brand-primary" size={28} />
+              <p className="mt-3 text-sm font-semibold text-text-primary">Todavía no hay reglas activas</p>
+              <p className="mt-2 max-w-md text-sm text-text-secondary">Creá una automatización para operar varios eventos desde un mismo lugar.</p>
+              <Button className="mt-5" onClick={() => setEditor(emptyRule())}><Plus size={15} /> Crear automatización</Button>
+            </div>
+          ) : (
+            <div className="mt-4 divide-y divide-border-subtle">
+              {rules.map((rule) => { const Icon = ruleIcon(rule); return (
+                <article key={rule.id} className="flex items-center gap-4 py-4 first:pt-0 last:pb-0">
+                  <Icon size={20} className="shrink-0 text-text-secondary" />
+                  <div className="min-w-0 flex-1"><p className="text-sm font-medium text-text-primary">{rule.name}</p><p className="mt-0.5 text-sm text-text-secondary">{triggerDescription(rule)}</p></div>
+                  <span className={`hidden shrink-0 items-center gap-2 rounded-md px-2.5 py-1 text-xs font-bold sm:inline-flex ${rule.enabled ? 'bg-success/10 text-success' : 'bg-surface-sunken text-text-secondary'}`}><span className={`h-2 w-2 rounded-full ${rule.enabled ? 'bg-success' : 'bg-text-muted'}`} />{rule.enabled ? 'Activa' : 'Pausada'}</span>
+                  <button type="button" aria-label={`Editar ${rule.name}`} onClick={() => setEditor(rule)} className="rounded-lg p-2 text-text-secondary transition-colors hover:bg-surface-hover hover:text-text-primary"><MoreVertical size={21} /></button>
+                </article>
+              ); })}
+            </div>
+          )}
+        </section>
+      )}
+
+      <div className="flex items-start gap-3 rounded-xl border border-border-subtle bg-surface px-4 py-3 text-sm text-text-secondary"><Info size={18} className="mt-0.5 shrink-0" />Las automatizaciones por evento se gestionan desde cada evento.</div>
+
+      {editor && <AdvancedAutomationBuilder initial={editor} metadata={data} scope="ORGANIZATION" onCancel={() => !saving && setEditor(null)} onSave={saveRule} saving={saving} advancedAllowed={allowed} vehicleAllowed={false} webhookEndpoints={webhookEndpoints} organizationMembers={members} />}
+    </div>
+  );
 }

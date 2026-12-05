@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { CheckCircle2, History, Info, KeyRound, Laptop, LockKeyhole, Mail, Monitor, ShieldCheck } from 'lucide-react';
+import { CheckCircle2, Info, KeyRound, Laptop, LockKeyhole, Mail, Monitor } from 'lucide-react';
 import EmergencyControlsSection from '../../components/settings/EmergencyControlsSection';
 import { Dialog } from '../../components/ui/Dialog';
 import { Loader } from '../../components/ui/Loader';
@@ -90,43 +90,43 @@ export default function WorkspaceSecurityPage() {
   };
 
   return (
-    <div className="w-full space-y-4">
-      <section className="overflow-hidden rounded-2xl border border-border bg-surface">
-        <div className="flex items-start gap-4 p-5 md:p-6">
-          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-brand-primary/15 text-brand-primary"><ShieldCheck size={29} /></span>
-          <div><h3 className="text-lg font-bold text-text-primary">Seguridad de la cuenta</h3><p className="mt-1 text-sm text-text-secondary">Mantené tu cuenta segura con métodos de autenticación y un correo de acceso actualizado.</p></div>
-        </div>
-        <div className="divide-y divide-border-subtle border-t border-border-subtle">
-          <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between md:px-6">
-            <div className="flex items-start gap-4"><KeyRound size={22} className="mt-0.5 shrink-0 text-text-secondary" /><div><div className="flex flex-wrap items-center gap-3"><h4 className="font-semibold text-text-primary">Autenticación en dos pasos</h4><span className={`rounded-full px-2.5 py-1 text-xs font-medium ${mfaEnabled ? 'bg-brand-primary/10 text-brand-primary' : 'bg-input-background text-text-secondary'}`}>{mfaEnabled ? 'Configurada' : 'No configurada'}</span></div><p className="mt-2 text-sm text-text-secondary">Agregá una capa extra de seguridad a tu cuenta.</p></div></div>
+    <div className="w-full">
+      <section className="border-b border-border-subtle py-5 first:pt-0 md:py-7">
+        <h2 className="text-base font-bold text-text-primary">Seguridad de la cuenta</h2>
+        <p className="mt-1 text-sm text-text-secondary">Mantené tu cuenta segura con métodos de autenticación y un correo de acceso actualizado.</p>
+        <div className="mt-4 divide-y divide-border-subtle">
+          <div className="flex flex-col gap-4 py-4 first:pt-0 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
+            <div className="flex items-start gap-3"><KeyRound size={19} className="mt-0.5 shrink-0 text-text-secondary" /><div><div className="flex flex-wrap items-center gap-3"><p className="text-sm font-medium text-text-primary">Autenticación en dos pasos</p><span className={`rounded-md px-2 py-0.5 text-xs font-bold ${mfaEnabled ? 'bg-brand-primary/10 text-brand-primary' : 'bg-surface-sunken text-text-secondary'}`}>{mfaEnabled ? 'Configurada' : 'No configurada'}</span></div><p className="mt-0.5 text-sm text-text-secondary">Agregá una capa extra de seguridad a tu cuenta.</p></div></div>
             <ActionLink to="/profile/security" state={{ backgroundLocation: location }}>{mfaEnabled ? 'Administrar 2FA' : 'Configurar 2FA'}</ActionLink>
           </div>
-          <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between md:px-6">
-            <div className="flex min-w-0 items-start gap-4"><Mail size={22} className="mt-0.5 shrink-0 text-text-secondary" /><div className="min-w-0"><div className="flex flex-wrap items-center gap-3"><h4 className="font-semibold text-text-primary">Correo de acceso</h4><p className="break-all text-sm text-text-secondary">{email}</p>{emailVerified && <span className="inline-flex items-center gap-1 text-sm font-medium text-brand-primary"><CheckCircle2 size={16} />Verificado</span>}</div><p className="mt-2 text-sm text-text-secondary">Este correo se usa para iniciar sesión y recibir notificaciones importantes.</p></div></div>
+          <div className="flex flex-col gap-4 py-4 last:pb-0 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
+            <div className="flex min-w-0 items-start gap-3"><Mail size={19} className="mt-0.5 shrink-0 text-text-secondary" /><div className="min-w-0"><div className="flex flex-wrap items-center gap-3"><p className="text-sm font-medium text-text-primary">Correo de acceso</p><p className="break-all text-sm text-text-secondary">{email}</p>{emailVerified && <span className="inline-flex items-center gap-1 text-xs font-semibold text-brand-primary"><CheckCircle2 size={14} />Verificado</span>}</div><p className="mt-0.5 text-sm text-text-secondary">Este correo se usa para iniciar sesión y recibir notificaciones importantes.</p></div></div>
             <ActionButton onClick={() => setEmailOpen(true)}>Gestionar</ActionButton>
           </div>
         </div>
       </section>
 
-      <section className="overflow-hidden rounded-2xl border border-border bg-surface">
-        <div className="flex items-start gap-4 p-5 md:p-6"><span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-brand-primary/15 text-brand-primary"><Monitor size={28} /></span><div><h3 className="text-lg font-bold text-text-primary">Sesiones</h3><p className="mt-1 text-sm text-text-secondary">Revisá los dispositivos donde tu cuenta tiene acceso activo.</p></div></div>
-        <div className="flex flex-col gap-4 border-t border-border-subtle p-5 sm:flex-row sm:items-center sm:justify-between md:px-6"><div className="flex items-center gap-4"><Laptop size={22} className="shrink-0 text-text-secondary" /><div><h4 className="font-semibold text-text-primary">Sesiones activas</h4><p className="mt-1 text-sm text-text-secondary">Administrá los dispositivos conectados y cerrá las sesiones que no reconozcas.</p></div></div><ActionButton onClick={() => setSessionsOpen(true)}>Revisar sesiones</ActionButton></div>
+      <section className="border-b border-border-subtle py-5 md:py-7">
+        <h2 className="text-base font-bold text-text-primary">Sesiones</h2>
+        <p className="mt-1 text-sm text-text-secondary">Revisá los dispositivos donde tu cuenta tiene acceso activo.</p>
+        <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between sm:gap-6"><div className="flex items-start gap-3"><Laptop size={19} className="mt-0.5 shrink-0 text-text-secondary" /><div><p className="text-sm font-medium text-text-primary">Sesiones activas</p><p className="mt-0.5 text-sm text-text-secondary">Administrá los dispositivos conectados y cerrá las sesiones que no reconozcas.</p></div></div><ActionButton onClick={() => setSessionsOpen(true)}>Revisar sesiones</ActionButton></div>
       </section>
 
-      <div className="border-t border-border-subtle pt-5">
-        <h3 className="text-lg font-bold text-text-primary">Seguridad de la organización</h3>
+      <section className="border-b border-border-subtle py-5 md:py-7">
+        <h2 className="text-base font-bold text-text-primary">Seguridad de la organización</h2>
         <p className="mt-1 text-sm text-text-secondary">Estos controles protegen el workspace y sus operaciones; no cambian la seguridad personal de tu cuenta.</p>
-      </div>
-      <EmergencyControlsSection scope="organization" collapsed title="Controles de emergencia" description="Pausá temporalmente operaciones de toda la organización." />
+        <div className="mt-4"><EmergencyControlsSection scope="organization" collapsed title="Controles de emergencia" description="Pausá temporalmente operaciones de toda la organización." /></div>
+      </section>
 
-      <section className="overflow-hidden rounded-2xl border border-border bg-surface">
-        <div className="flex items-start gap-4 p-5 md:p-6"><span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-brand-primary/15 text-brand-primary"><History size={27} /></span><div><h3 className="text-lg font-bold text-text-primary">Actividad de seguridad</h3><p className="mt-1 text-sm text-text-secondary">Cambios recientes de acceso y controles de esta organización.</p></div></div>
-        <div className="divide-y divide-border-subtle border-t border-border-subtle">
-          {activity.length ? activity.map((item, index) => <div key={`${item.date}-${index}`} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 text-sm md:px-6"><p className="text-text-secondary">{item.description}</p><time className="shrink-0 text-xs text-text-muted">{item.date ? new Date(item.date).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' }) : '—'}</time></div>) : <p className="px-5 py-4 text-sm text-text-secondary md:px-6">Todavía no hay actividad de seguridad registrada.</p>}
+      <section className="py-5 md:py-7">
+        <h2 className="text-base font-bold text-text-primary">Actividad de seguridad</h2>
+        <p className="mt-1 text-sm text-text-secondary">Cambios recientes de acceso y controles de esta organización.</p>
+        <div className="mt-4 divide-y divide-border-subtle">
+          {activity.length ? activity.map((item, index) => <div key={`${item.date}-${index}`} className="flex flex-wrap items-center justify-between gap-3 py-4 text-sm first:pt-0 last:pb-0"><p className="text-text-secondary">{item.description}</p><time className="shrink-0 text-xs text-text-muted">{item.date ? new Date(item.date).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' }) : '—'}</time></div>) : <p className="py-4 text-sm text-text-secondary first:pt-0">Todavía no hay actividad de seguridad registrada.</p>}
         </div>
       </section>
 
-      <div className="flex items-center gap-3 rounded-xl border border-border bg-surface px-5 py-4 text-sm text-text-secondary"><Info size={19} className="shrink-0" />Estas acciones quedan registradas en la auditoría del workspace.</div>
+      <div className="flex items-start gap-3 rounded-xl border border-border-subtle bg-surface px-4 py-3 text-sm text-text-secondary"><Info size={19} className="mt-0.5 shrink-0" />Estas acciones quedan registradas en la auditoría del workspace.</div>
 
       <Dialog isOpen={emailOpen} onClose={closeEmailDialog} title="Gestionar correo de acceso" description="Actualizá la dirección que usás para iniciar sesión y recibir avisos importantes." size="wide">
         <div className="mb-6 flex items-center gap-4 rounded-xl border border-border-subtle bg-surface/60 p-4">
